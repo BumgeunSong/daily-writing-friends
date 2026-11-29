@@ -21,7 +21,7 @@ const AUTHOR_ID = 'author-1';
 const VIEWER_ID = 'viewer-1';
 const CURRENT_POST_ID = 'current';
 
-let signedInUid = VIEWER_ID;
+let signedInUid: string | undefined = VIEWER_ID;
 
 vi.mock('@/shared/hooks/useAuth', async () => {
   const actual = await vi.importActual<typeof import('@/shared/hooks/useAuth')>(
@@ -30,7 +30,9 @@ vi.mock('@/shared/hooks/useAuth', async () => {
   return {
     ...actual,
     useAuth: () => ({
-      currentUser: { uid: signedInUid, email: 'viewer@test.local', displayName: 'Viewer', photoURL: null },
+      currentUser: signedInUid
+        ? { uid: signedInUid, email: 'viewer@test.local', displayName: 'Viewer', photoURL: null }
+        : null,
       loading: false,
     }),
     AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -181,6 +183,27 @@ describe('MoreFromAuthor', () => {
 
     await expectSectionHidden();
     expect(screen.queryByText('그사이 차단한 작성자의 글')).not.toBeInTheDocument();
+  });
+
+  it('독자가 아직 확인되지 않았다면 차단 확인 없이 글을 보여주지 않는다', async () => {
+    signedInUid = undefined;
+    try {
+      const requests: URL[] = [];
+      server.use(
+        authorPostsHandler({
+          posts: [makeAuthorPost({ id: 'a', title: '독자 확인 전의 글' })],
+          onRequest: (url) => requests.push(url),
+        }),
+        blocksHandler(),
+      );
+      renderMoreFromAuthor();
+
+      await expectSectionHidden();
+      expect(screen.queryByText('독자 확인 전의 글')).not.toBeInTheDocument();
+      expect(requests).toHaveLength(0);
+    } finally {
+      signedInUid = VIEWER_ID;
+    }
   });
 
   it('차단 목록을 불러오지 못하면 섹션을 숨긴다', async () => {

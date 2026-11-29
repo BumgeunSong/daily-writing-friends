@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useMoreFromAuthor } from '@/post/hooks/useMoreFromAuthor';
 import type { MoreFromAuthorCard } from '@/post/utils/moreFromAuthor';
 import { Link } from '@/shared/navigation';
@@ -27,7 +28,7 @@ export function MoreFromAuthor({ authorId, postId }: MoreFromAuthorProps) {
   );
 }
 
-function MoreFromAuthorSection({ children }: { children: React.ReactNode }) {
+function MoreFromAuthorSection({ children }: { children: ReactNode }) {
   return (
     <Stack asChild gap='md'>
       <section aria-labelledby='more-from-author-heading'>

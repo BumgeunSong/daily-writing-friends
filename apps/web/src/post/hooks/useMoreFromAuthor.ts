@@ -15,14 +15,20 @@ interface UseMoreFromAuthorResult {
 }
 
 /**
+ * 독자를 알 수 없으면 차단 여부를 확인할 수 없으므로 아무것도 조회하지 않고 비운다.
  * 차단 목록이 확정되기 전에는 카드를 내지 않는다. 늦게 도착한 차단 목록이 이미 그린
  * 카드를 뒤늦게 지우는 깜빡임을 막고, 차단 조회가 실패하면 숨기는 쪽으로 닫는다.
  */
 export function useMoreFromAuthor(authorId: string, currentPostId: string): UseMoreFromAuthorResult {
   const { currentUser } = useAuth();
-  const blockedByQuery = useBlockedByUsers(currentUser?.uid);
-  const blockedQuery = useBlockedUsers(currentUser?.uid);
-  const rowsQuery = useQuery(moreFromAuthorQueryKey(currentUser?.uid, authorId), () => fetchMoreFromAuthorRows(authorId));
+  const viewerId = currentUser?.uid;
+  const blockedByQuery = useBlockedByUsers(viewerId);
+  const blockedQuery = useBlockedUsers(viewerId);
+  const rowsQuery = useQuery(moreFromAuthorQueryKey(viewerId, authorId), () => fetchMoreFromAuthorRows(authorId), {
+    enabled: !!viewerId,
+  });
+
+  if (!viewerId) return { cards: [], isLoading: false };
 
   const isLoading = rowsQuery.isLoading || blockedByQuery.isInitialLoading || blockedQuery.isInitialLoading;
   const hasError = rowsQuery.isError || blockedByQuery.isError || blockedQuery.isError;
