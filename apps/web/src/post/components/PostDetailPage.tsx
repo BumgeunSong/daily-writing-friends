@@ -22,6 +22,7 @@ import { PostContent } from './PostContent';
 import { PostDetailHeader } from './PostDetailHeader';
 import { PostDetailLayout } from './PostDetailLayout';
 import { PostLikeButton } from './PostLikeButton';
+import { MoreFromAuthor } from './MoreFromAuthor';
 import { PostMetaHelmet } from './PostMetaHelmet';
 
 export default function PostDetailPage() {
@@ -94,6 +95,11 @@ export default function PostDetailPage() {
           <PostLikeButton boardId={boardId} postId={postId} authorId={post.authorId} />
           <PostAdjacentButtons boardId={boardId} postId={postId} />
         </PostDetailLayout.Actions>
+      )}
+      {postId && (
+        <PostDetailLayout.More>
+          <MoreFromAuthor authorId={post.authorId} postId={postId} />
+        </PostDetailLayout.More>
       )}
       {boardId && postId && (
         <PostDetailLayout.Comments>
