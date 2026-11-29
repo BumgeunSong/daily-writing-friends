@@ -332,6 +332,15 @@ describe('MoreFromAuthor', () => {
       expect(link).toHaveTextContent(/첫 문단 내용/);
     });
 
+    it('링크 이름은 제목만이고 발췌문은 설명으로 따로 읽힌다', async () => {
+      renderSection({
+        posts: [makeAuthorPost({ id: 'a', title: '이름은 제목뿐', content_preview: '<p>설명으로 읽힐 발췌문</p>' })],
+      });
+
+      const link = await screen.findByRole('link', { name: '이름은 제목뿐' });
+      expect(link).toHaveAccessibleDescription('설명으로 읽힐 발췌문');
+    });
+
     it('미리보기가 비면 제목만 보여주고 본문으로 대체하지 않는다', async () => {
       const requests: URL[] = [];
       server.use(

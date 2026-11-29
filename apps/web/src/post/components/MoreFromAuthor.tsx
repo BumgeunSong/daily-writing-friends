@@ -42,16 +42,26 @@ function MoreFromAuthorSection({ children }: { children: ReactNode }) {
 }
 
 function MoreFromAuthorTile({ card }: { card: MoreFromAuthorCard }) {
+  const titleId = `more-from-author-title-${card.postId}`;
+  const excerptId = `more-from-author-excerpt-${card.postId}`;
   return (
     <Link
       to={`/board/${card.boardId}/post/${card.postId}`}
+      aria-labelledby={titleId}
+      aria-describedby={card.excerpt ? excerptId : undefined}
       className='reading-hover reading-focus flex min-h-11 flex-col gap-2 rounded-lg border border-border bg-muted p-4 transition-[transform,background-color] duration-200 active:scale-[0.99]'
     >
-      <span className='line-clamp-2 text-balance text-base font-semibold leading-snug text-foreground'>
+      <span
+        id={titleId}
+        className='line-clamp-2 text-balance text-base font-semibold leading-snug text-foreground'
+      >
         {card.title}
       </span>
       {card.excerpt && (
-        <span className='text-reading-sm line-clamp-2 text-pretty text-sm text-muted-foreground md:line-clamp-4'>
+        <span
+          id={excerptId}
+          className='text-reading-sm line-clamp-2 text-pretty text-sm text-muted-foreground md:line-clamp-4'
+        >
           {card.excerpt}
         </span>
       )}
