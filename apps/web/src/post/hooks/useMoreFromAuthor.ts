@@ -3,6 +3,7 @@ import { fetchMoreFromAuthorRows } from '@/post/external/moreFromAuthor.api';
 import { type MoreFromAuthorCard, selectMoreFromAuthorCards } from '@/post/utils/moreFromAuthor';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { useBlockedByUsers } from '@/user/hooks/useBlockedByUsers';
+import { useBlockedUsers } from '@/user/hooks/useBlockedUsers';
 
 export const moreFromAuthorQueryKey = (authorId: string) => ['moreFromAuthor', authorId] as const;
 
@@ -17,17 +18,19 @@ interface UseMoreFromAuthorResult {
  */
 export function useMoreFromAuthor(authorId: string, currentPostId: string): UseMoreFromAuthorResult {
   const { currentUser } = useAuth();
-  const blockedQuery = useBlockedByUsers(currentUser?.uid);
+  const blockedByQuery = useBlockedByUsers(currentUser?.uid);
+  const blockedQuery = useBlockedUsers(currentUser?.uid);
   const rowsQuery = useQuery(moreFromAuthorQueryKey(authorId), () => fetchMoreFromAuthorRows(authorId));
 
-  const isLoading = rowsQuery.isLoading || blockedQuery.isInitialLoading;
-  if (isLoading || rowsQuery.isError || blockedQuery.isError) return { cards: [], isLoading };
+  const isLoading = rowsQuery.isLoading || blockedByQuery.isInitialLoading || blockedQuery.isInitialLoading;
+  const hasError = rowsQuery.isError || blockedByQuery.isError || blockedQuery.isError;
+  if (isLoading || hasError) return { cards: [], isLoading };
 
   const cards = selectMoreFromAuthorCards({
     rows: rowsQuery.data ?? [],
     currentPostId,
     authorId,
-    blockedByUsers: blockedQuery.data ?? [],
+    blockedAuthorIds: [...(blockedByQuery.data ?? []), ...(blockedQuery.data ?? [])],
   });
   return { cards, isLoading: false };
 }

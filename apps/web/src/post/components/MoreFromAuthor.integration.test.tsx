@@ -41,8 +41,16 @@ function makeAuthorPost(overrides: Partial<PostRow>): PostRow {
   return makePostRow({ author_id: AUTHOR_ID, ...overrides });
 }
 
-function renderSection({ posts, blockerIds = [] }: { posts: PostRow[]; blockerIds?: string[] }) {
-  server.use(authorPostsHandler({ posts }), blocksHandler({ blockerIds }));
+function renderSection({
+  posts,
+  blockerIds = [],
+  blockedIds = [],
+}: {
+  posts: PostRow[];
+  blockerIds?: string[];
+  blockedIds?: string[];
+}) {
+  server.use(authorPostsHandler({ posts }), blocksHandler({ blockerIds, blockedIds }));
   return renderMoreFromAuthor();
 }
 
@@ -137,6 +145,16 @@ describe('MoreFromAuthor', () => {
 
     await expectSectionHidden();
     expect(screen.queryByText('차단된 작성자의 글')).not.toBeInTheDocument();
+  });
+
+  it('내가 차단한 작성자라면 섹션을 숨긴다', async () => {
+    renderSection({
+      posts: [makeAuthorPost({ id: 'a', title: '내가 차단한 작성자의 글' })],
+      blockedIds: [AUTHOR_ID],
+    });
+
+    await expectSectionHidden();
+    expect(screen.queryByText('내가 차단한 작성자의 글')).not.toBeInTheDocument();
   });
 
   it('차단 목록을 불러오지 못하면 섹션을 숨긴다', async () => {

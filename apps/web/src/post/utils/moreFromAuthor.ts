@@ -25,8 +25,8 @@ interface SelectMoreFromAuthorCardsInput {
   rows: MoreFromAuthorRow[];
   currentPostId: string;
   authorId: string;
-  /** 나를 차단한 사용자 id 목록. 피드 목록과 같은 기준이다. */
-  blockedByUsers: string[];
+  /** 독자와 차단 관계(어느 방향이든)에 있는 사용자 id 목록. 작성자가 여기 있으면 섹션을 비운다. */
+  blockedAuthorIds: string[];
 }
 
 function toExcerpt(contentPreview: string | null): string | null {
@@ -48,9 +48,9 @@ export function selectMoreFromAuthorCards({
   rows,
   currentPostId,
   authorId,
-  blockedByUsers,
+  blockedAuthorIds,
 }: SelectMoreFromAuthorCardsInput): MoreFromAuthorCard[] {
-  if (blockedByUsers.includes(authorId)) return [];
+  if (blockedAuthorIds.includes(authorId)) return [];
 
   return rows
     .filter((row) => row.id !== currentPostId)
