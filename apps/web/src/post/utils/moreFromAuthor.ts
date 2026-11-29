@@ -25,8 +25,8 @@ interface SelectMoreFromAuthorCardsInput {
   rows: MoreFromAuthorRow[];
   currentPostId: string;
   authorId: string;
-  /** 독자와 차단 관계(어느 방향이든)에 있는 사용자 id 목록. 작성자가 여기 있으면 섹션을 비운다. */
-  blockedAuthorIds: string[];
+  /** 독자가 차단한 사용자 id 목록. 작성자가 여기 있으면 섹션을 비운다. */
+  blockedUserIds: string[];
 }
 
 const DANGLING_TAG_AT_END = /<[^>]*$/;
@@ -60,9 +60,9 @@ export function selectMoreFromAuthorCards({
   rows,
   currentPostId,
   authorId,
-  blockedAuthorIds,
+  blockedUserIds,
 }: SelectMoreFromAuthorCardsInput): MoreFromAuthorCard[] {
-  if (blockedAuthorIds.includes(authorId)) return [];
+  if (blockedUserIds.includes(authorId)) return [];
 
   return rows
     .filter((row) => row.id !== currentPostId)

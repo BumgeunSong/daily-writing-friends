@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchMoreFromAuthorRows } from '@/post/external/moreFromAuthor.api';
 import { type MoreFromAuthorCard, selectMoreFromAuthorCards } from '@/post/utils/moreFromAuthor';
 import { useAuth } from '@/shared/hooks/useAuth';
-import { useBlockedByUsers } from '@/user/hooks/useBlockedByUsers';
 import { useBlockedUsers } from '@/user/hooks/useBlockedUsers';
 
 /** 결과가 독자의 보드 접근 권한에 따라 달라지므로 독자별로 캐시를 나눈다. */
@@ -22,7 +21,6 @@ interface UseMoreFromAuthorResult {
 export function useMoreFromAuthor(authorId: string, currentPostId: string): UseMoreFromAuthorResult {
   const { currentUser } = useAuth();
   const viewerId = currentUser?.uid;
-  const blockedByQuery = useBlockedByUsers(viewerId);
   const blockedQuery = useBlockedUsers(viewerId);
   const rowsQuery = useQuery(moreFromAuthorQueryKey(viewerId, authorId), () => fetchMoreFromAuthorRows(authorId), {
     enabled: !!viewerId,
@@ -30,15 +28,15 @@ export function useMoreFromAuthor(authorId: string, currentPostId: string): UseM
 
   if (!viewerId) return { cards: [], isLoading: false };
 
-  const isLoading = rowsQuery.isLoading || blockedByQuery.isInitialLoading || blockedQuery.isInitialLoading;
-  const hasError = rowsQuery.isError || blockedByQuery.isError || blockedQuery.isError;
+  const isLoading = rowsQuery.isLoading || blockedQuery.isInitialLoading;
+  const hasError = rowsQuery.isError || blockedQuery.isError;
   if (isLoading || hasError) return { cards: [], isLoading };
 
   const cards = selectMoreFromAuthorCards({
     rows: rowsQuery.data ?? [],
     currentPostId,
     authorId,
-    blockedAuthorIds: [...(blockedByQuery.data ?? []), ...(blockedQuery.data ?? [])],
+    blockedUserIds: blockedQuery.data ?? [],
   });
   return { cards, isLoading: false };
 }

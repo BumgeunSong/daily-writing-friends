@@ -17,12 +17,12 @@ function makeRow(overrides: Partial<MoreFromAuthorRow> = {}): MoreFromAuthorRow 
 
 const AUTHOR_ID = 'author-1';
 
-function select(rows: MoreFromAuthorRow[], overrides: { currentPostId?: string; blockedAuthorIds?: string[] } = {}) {
+function select(rows: MoreFromAuthorRow[], overrides: { currentPostId?: string; blockedUserIds?: string[] } = {}) {
   return selectMoreFromAuthorCards({
     rows,
     currentPostId: 'current',
     authorId: AUTHOR_ID,
-    blockedAuthorIds: [],
+    blockedUserIds: [],
     ...overrides,
   });
 }
@@ -62,14 +62,14 @@ describe('selectMoreFromAuthorCards', () => {
     expect(select([makeRow({ id: 'current' })])).toEqual([]);
   });
 
-  it('작성자가 차단 목록에 있으면 비어 있다', () => {
-    const cards = select([makeRow({ id: 'a' })], { blockedAuthorIds: ['x', AUTHOR_ID] });
+  it('독자가 차단한 작성자면 비어 있다', () => {
+    const cards = select([makeRow({ id: 'a' })], { blockedUserIds: ['x', AUTHOR_ID] });
 
     expect(cards).toEqual([]);
   });
 
-  it('차단 목록에 없는 작성자는 영향이 없다', () => {
-    const cards = select([makeRow({ id: 'a' })], { blockedAuthorIds: ['someone-else'] });
+  it('독자가 차단하지 않은 작성자는 영향이 없다', () => {
+    const cards = select([makeRow({ id: 'a' })], { blockedUserIds: ['someone-else'] });
 
     expect(cards).toHaveLength(1);
   });

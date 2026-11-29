@@ -43,16 +43,8 @@ function makeAuthorPost(overrides: Partial<PostRow>): PostRow {
   return makePostRow({ author_id: AUTHOR_ID, ...overrides });
 }
 
-function renderSection({
-  posts,
-  blockerIds = [],
-  blockedIds = [],
-}: {
-  posts: PostRow[];
-  blockerIds?: string[];
-  blockedIds?: string[];
-}) {
-  server.use(authorPostsHandler({ posts }), blocksHandler({ blockerIds, blockedIds }));
+function renderSection({ posts, blockedIds = [] }: { posts: PostRow[]; blockedIds?: string[] }) {
+  server.use(authorPostsHandler({ posts }), blocksHandler({ blockedIds }));
   return renderMoreFromAuthor();
 }
 
@@ -139,14 +131,19 @@ describe('MoreFromAuthor', () => {
     expect(screen.queryByText('비공개 글')).not.toBeInTheDocument();
   });
 
-  it('작성자가 나를 차단했다면 섹션을 숨긴다', async () => {
-    renderSection({
-      posts: [makeAuthorPost({ id: 'a', title: '차단된 작성자의 글' })],
-      blockerIds: [AUTHOR_ID],
-    });
+  it('독자가 차단한 목록만 조회하고 나를 차단한 목록은 조회하지 않는다', async () => {
+    const projectedColumns: Array<string | null> = [];
+    server.use(
+      authorPostsHandler({ posts: [makeAuthorPost({ id: 'a', title: '아무 글' })] }),
+      http.get(BLOCKS_URL, ({ request }) => {
+        projectedColumns.push(new URL(request.url).searchParams.get('select'));
+        return HttpResponse.json([]);
+      }),
+    );
+    renderMoreFromAuthor();
 
-    await expectSectionHidden();
-    expect(screen.queryByText('차단된 작성자의 글')).not.toBeInTheDocument();
+    await screen.findByRole('link', { name: /아무 글/ });
+    expect(projectedColumns).toEqual(['blocked_id']);
   });
 
   it('내가 차단한 작성자라면 섹션을 숨긴다', async () => {
@@ -223,7 +220,7 @@ describe('MoreFromAuthor', () => {
       authorPostsHandler({ posts: [makeAuthorPost({ id: 'a', title: '차단 확인 전의 글' })] }),
       http.get(BLOCKS_URL, async () => {
         await blocksResponse.promise;
-        return HttpResponse.json([{ blocker_id: AUTHOR_ID }]);
+        return HttpResponse.json([{ blocked_id: AUTHOR_ID }]);
       }),
     );
     renderMoreFromAuthor();
