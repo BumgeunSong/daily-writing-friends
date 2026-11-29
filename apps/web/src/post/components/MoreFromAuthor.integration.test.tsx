@@ -9,7 +9,7 @@ import { blocksHandler } from '@/test/msw/handlers/blocks';
 import { authorPostsErrorHandler, authorPostsHandler } from '@/test/msw/handlers/authorPosts';
 import { server } from '@/test/msw/server';
 import { deferred } from '@/test/utils/deferred';
-import { withProviders } from '@/test/utils/withProviders';
+import { createTestQueryClient, withProviders } from '@/test/utils/withProviders';
 
 /**
  * 글 상세의 '더보기' 섹션. 대상 선정, 접근 제한(공개 글만), 차단, 빈 미리보기, 0개 숨김을
@@ -155,6 +155,32 @@ describe('MoreFromAuthor', () => {
 
     await expectSectionHidden();
     expect(screen.queryByText('내가 차단한 작성자의 글')).not.toBeInTheDocument();
+  });
+
+  it('섹션을 다시 열었을 때 그사이 차단한 작성자의 글은 이전 캐시로 보이지 않는다', async () => {
+    const queryClient = createTestQueryClient();
+    const posts = [makeAuthorPost({ id: 'a', title: '그사이 차단한 작성자의 글' })];
+    const mountSection = () => {
+      const { Wrapper } = withProviders({ queryClient });
+      return render(
+        <MemoryRouter>
+          <Wrapper>
+            <MoreFromAuthor authorId={AUTHOR_ID} postId={CURRENT_POST_ID} />
+          </Wrapper>
+        </MemoryRouter>,
+      );
+    };
+    server.use(authorPostsHandler({ posts }), blocksHandler());
+    const firstVisit = mountSection();
+    expect(await screen.findByRole('link', { name: /그사이 차단한 작성자의 글/ })).toBeInTheDocument();
+    firstVisit.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    server.use(blocksHandler({ blockedIds: [AUTHOR_ID] }));
+    mountSection();
+
+    await expectSectionHidden();
+    expect(screen.queryByText('그사이 차단한 작성자의 글')).not.toBeInTheDocument();
   });
 
   it('차단 목록을 불러오지 못하면 섹션을 숨긴다', async () => {

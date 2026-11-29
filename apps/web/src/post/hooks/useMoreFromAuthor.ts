@@ -5,7 +5,9 @@ import { useAuth } from '@/shared/hooks/useAuth';
 import { useBlockedByUsers } from '@/user/hooks/useBlockedByUsers';
 import { useBlockedUsers } from '@/user/hooks/useBlockedUsers';
 
-export const moreFromAuthorQueryKey = (authorId: string) => ['moreFromAuthor', authorId] as const;
+/** 결과가 독자의 보드 접근 권한에 따라 달라지므로 독자별로 캐시를 나눈다. */
+export const moreFromAuthorQueryKey = (viewerId: string | undefined, authorId: string) =>
+  ['moreFromAuthor', viewerId, authorId] as const;
 
 interface UseMoreFromAuthorResult {
   cards: MoreFromAuthorCard[];
@@ -20,7 +22,7 @@ export function useMoreFromAuthor(authorId: string, currentPostId: string): UseM
   const { currentUser } = useAuth();
   const blockedByQuery = useBlockedByUsers(currentUser?.uid);
   const blockedQuery = useBlockedUsers(currentUser?.uid);
-  const rowsQuery = useQuery(moreFromAuthorQueryKey(authorId), () => fetchMoreFromAuthorRows(authorId));
+  const rowsQuery = useQuery(moreFromAuthorQueryKey(currentUser?.uid, authorId), () => fetchMoreFromAuthorRows(authorId));
 
   const isLoading = rowsQuery.isLoading || blockedByQuery.isInitialLoading || blockedQuery.isInitialLoading;
   const hasError = rowsQuery.isError || blockedByQuery.isError || blockedQuery.isError;
