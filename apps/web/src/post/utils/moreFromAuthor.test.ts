@@ -127,6 +127,13 @@ describe('selectMoreFromAuthorCards', () => {
     });
 
     describe('HTML이 아닌 레거시 평문 본문은 500자 미만이면 잘린 게 아니므로 그대로 둔다', () => {
+      it('499자에서 끝나는 &는 잘린 파편이 아니다', () => {
+        const contentPreview = `${'가'.repeat(498)}&`;
+        const [card] = select([makeRow({ contentPreview })]);
+
+        expect(card.excerpt).toBe(contentPreview);
+      });
+
       it.each([
         ['부등호', 'a < b 이면 참', 'a < b 이면 참'],
         ['앰퍼샌드', 'Q&A 시간', 'Q&A 시간'],
