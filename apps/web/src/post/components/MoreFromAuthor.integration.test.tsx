@@ -1,0 +1,204 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+
+import { MoreFromAuthor } from './MoreFromAuthor';
+import { makePostRow, type PostRow } from '@/test/fixtures/post';
+import { blocksHandler } from '@/test/msw/handlers/blocks';
+import { authorPostsErrorHandler, authorPostsHandler } from '@/test/msw/handlers/authorPosts';
+import { server } from '@/test/msw/server';
+import { withProviders } from '@/test/utils/withProviders';
+
+/**
+ * 글 상세의 '더보기' 섹션. 대상 선정, 접근 제한(공개 글만), 차단, 빈 미리보기, 0개 숨김을
+ * 화면 결과로 고정한다. 인증은 사용자 식별만 필요한 하위 경계라 useAuth를 대체한다.
+ */
+
+const AUTHOR_ID = 'author-1';
+const VIEWER_ID = 'viewer-1';
+const CURRENT_POST_ID = 'current';
+
+let signedInUid = VIEWER_ID;
+
+vi.mock('@/shared/hooks/useAuth', async () => {
+  const actual = await vi.importActual<typeof import('@/shared/hooks/useAuth')>(
+    '@/shared/hooks/useAuth',
+  );
+  return {
+    ...actual,
+    useAuth: () => ({
+      currentUser: { uid: signedInUid, email: 'viewer@test.local', displayName: 'Viewer', photoURL: null },
+      loading: false,
+    }),
+    AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  };
+});
+
+function makeAuthorPost(overrides: Partial<PostRow>): PostRow {
+  return makePostRow({ author_id: AUTHOR_ID, ...overrides });
+}
+
+function renderSection({ posts, blockerIds = [] }: { posts: PostRow[]; blockerIds?: string[] }) {
+  server.use(authorPostsHandler({ posts }), blocksHandler({ blockerIds }));
+  return renderMoreFromAuthor();
+}
+
+function renderMoreFromAuthor() {
+  const { Wrapper } = withProviders();
+  return render(
+    <MemoryRouter>
+      <Wrapper>
+        <MoreFromAuthor authorId={AUTHOR_ID} postId={CURRENT_POST_ID} />
+      </Wrapper>
+    </MemoryRouter>,
+  );
+}
+
+async function expectSectionHidden() {
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  expect(screen.queryByRole('heading', { name: '더보기' })).not.toBeInTheDocument();
+}
+
+describe('MoreFromAuthor', () => {
+  it('작성자의 다른 글을 최신순으로 보여주고 현재 글은 뺀다', async () => {
+    renderSection({
+      posts: [
+        makeAuthorPost({ id: CURRENT_POST_ID, title: '지금 읽는 글', created_at: '2026-03-04T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'old', title: '가장 오래된 글', created_at: '2026-03-01T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'new', title: '가장 최근 글', created_at: '2026-03-03T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'mid', title: '중간 글', created_at: '2026-03-02T00:00:00.000Z' }),
+      ],
+    });
+
+    const links = await screen.findAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      expect.stringContaining('가장 최근 글'),
+      expect.stringContaining('중간 글'),
+      expect.stringContaining('가장 오래된 글'),
+    ]);
+    expect(screen.queryByText('지금 읽는 글')).not.toBeInTheDocument();
+  });
+
+  it('현재 글이 최신이어도 다른 글을 3개 채운다', async () => {
+    const olderPosts = ['a', 'b', 'c'].map((id, index) =>
+      makeAuthorPost({ id, title: `글 ${id}`, created_at: `2026-03-0${index + 1}T00:00:00.000Z` }),
+    );
+    renderSection({
+      posts: [
+        makeAuthorPost({ id: CURRENT_POST_ID, title: '지금 읽는 글', created_at: '2026-04-01T00:00:00.000Z' }),
+        ...olderPosts,
+      ],
+    });
+
+    expect(await screen.findAllByRole('link')).toHaveLength(3);
+  });
+
+  it('다른 사람의 글은 섞이지 않는다', async () => {
+    renderSection({
+      posts: [
+        makeAuthorPost({ id: 'mine', title: '작성자의 글' }),
+        makePostRow({ id: 'theirs', author_id: 'someone-else', title: '남의 글' }),
+      ],
+    });
+
+    expect(await screen.findByRole('link', { name: /작성자의 글/ })).toBeInTheDocument();
+    expect(screen.queryByText('남의 글')).not.toBeInTheDocument();
+  });
+
+  it('다른 보드의 글도 그 보드의 상세로 연결한다', async () => {
+    renderSection({
+      posts: [makeAuthorPost({ id: 'p9', board_id: 'other-board', title: '다른 보드 글' })],
+    });
+
+    const link = await screen.findByRole('link', { name: /다른 보드 글/ });
+    expect(link).toHaveAttribute('href', '/board/other-board/post/p9');
+  });
+
+  it('비공개 글은 보여주지 않는다', async () => {
+    renderSection({
+      posts: [
+        makeAuthorPost({ id: 'private', title: '비공개 글', visibility: 'private', created_at: '2026-03-05T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'public', title: '공개 글', created_at: '2026-03-01T00:00:00.000Z' }),
+      ],
+    });
+
+    expect(await screen.findByRole('link', { name: /공개 글/ })).toBeInTheDocument();
+    expect(screen.queryByText('비공개 글')).not.toBeInTheDocument();
+  });
+
+  it('작성자가 나를 차단했다면 섹션을 숨긴다', async () => {
+    renderSection({
+      posts: [makeAuthorPost({ id: 'a', title: '차단된 작성자의 글' })],
+      blockerIds: [AUTHOR_ID],
+    });
+
+    await expectSectionHidden();
+    expect(screen.queryByText('차단된 작성자의 글')).not.toBeInTheDocument();
+  });
+
+  it('작성자 본인이 봐도 똑같이 보여준다', async () => {
+    signedInUid = AUTHOR_ID;
+    try {
+      renderSection({ posts: [makeAuthorPost({ id: 'a', title: '내 다른 글' })] });
+
+      expect(await screen.findByRole('link', { name: /내 다른 글/ })).toBeInTheDocument();
+    } finally {
+      signedInUid = VIEWER_ID;
+    }
+  });
+
+  it('글이 1개뿐이면 그 1개만 보여준다', async () => {
+    renderSection({ posts: [makeAuthorPost({ id: 'a', title: '유일한 다른 글' })] });
+
+    expect(await screen.findAllByRole('link')).toHaveLength(1);
+  });
+
+  it('다른 글이 하나도 없으면 섹션 전체를 숨긴다', async () => {
+    renderSection({ posts: [makeAuthorPost({ id: CURRENT_POST_ID, title: '지금 읽는 글' })] });
+
+    await expectSectionHidden();
+  });
+
+  it('불러오지 못하면 섹션을 숨긴다', async () => {
+    server.use(authorPostsErrorHandler(), blocksHandler());
+    renderMoreFromAuthor();
+
+    await expectSectionHidden();
+  });
+
+  describe('발췌문', () => {
+    it('미리보기가 있으면 제목과 함께 보여준다', async () => {
+      renderSection({
+        posts: [makeAuthorPost({ id: 'a', title: '발췌 있는 글', content_preview: '<p>첫 문단 내용</p>' })],
+      });
+
+      const link = await screen.findByRole('link', { name: /발췌 있는 글/ });
+      expect(link).toHaveTextContent(/첫 문단 내용/);
+    });
+
+    it('미리보기가 비면 제목만 보여주고 본문으로 대체하지 않는다', async () => {
+      const requests: URL[] = [];
+      server.use(
+        authorPostsHandler({
+          posts: [makeAuthorPost({ id: 'a', title: '제목만 있는 글', content_preview: '' })],
+          onRequest: (url) => requests.push(url),
+        }),
+        blocksHandler(),
+      );
+      renderMoreFromAuthor();
+
+      const link = await screen.findByRole('link', { name: '제목만 있는 글' });
+      expect(link).toHaveTextContent(/^제목만 있는 글$/);
+      expect(requests.every((url) => !/\bcontent\b/.test(url.searchParams.get('select') ?? ''))).toBe(true);
+    });
+  });
+
+  it('불러오는 동안 스켈레톤을 보여준다', async () => {
+    server.use(authorPostsHandler({ posts: [makeAuthorPost({ id: 'a', title: '글' })] }), blocksHandler());
+    renderMoreFromAuthor();
+
+    expect(screen.getByRole('status', { name: /더보기/ })).toBeInTheDocument();
+    await screen.findByRole('link', { name: /글/ });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});
