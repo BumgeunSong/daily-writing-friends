@@ -314,6 +314,7 @@ describe('MoreFromAuthor', () => {
       posts: [
         makeAuthorPost({ id: 'blank', title: '', created_at: '2026-03-09T00:00:00.000Z' }),
         makeAuthorPost({ id: 'spaces', title: '   ', created_at: '2026-03-08T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'tab', title: '\t', created_at: '2026-03-07T12:00:00.000Z' }),
         makeAuthorPost({ id: 'n1', title: '제목 있는 글 하나', created_at: '2026-03-07T00:00:00.000Z' }),
         makeAuthorPost({ id: 'n2', title: '제목 있는 글 둘', created_at: '2026-03-06T00:00:00.000Z' }),
         makeAuthorPost({ id: 'n3', title: '제목 있는 글 셋', created_at: '2026-03-05T00:00:00.000Z' }),
