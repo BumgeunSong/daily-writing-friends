@@ -1,12 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchMoreFromAuthorRows } from '@/post/external/moreFromAuthor.api';
 import { type MoreFromAuthorCard, selectMoreFromAuthorCards } from '@/post/utils/moreFromAuthor';
+import { moreFromAuthorQueryKey } from '@/post/utils/postQueryKeys';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { useBlockedUsers } from '@/user/hooks/useBlockedUsers';
-
-/** 결과가 독자의 보드 접근 권한에 따라 달라지므로 독자별로 캐시를 나눈다. */
-export const moreFromAuthorQueryKey = (viewerId: string | undefined, authorId: string) =>
-  ['moreFromAuthor', viewerId, authorId] as const;
 
 interface UseMoreFromAuthorResult {
   cards: MoreFromAuthorCard[];

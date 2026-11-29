@@ -21,8 +21,13 @@ vi.mock('@/shared/utils/dateUtils', () => ({
 }));
 
 // Import after mocking
-import { optimisticallyUpdatePostingStreak, seedPostCache } from './postCacheUtils';
-import { postQueryKey } from './postQueryKeys';
+import {
+  invalidateMoreFromAuthorCaches,
+  invalidatePostCaches,
+  optimisticallyUpdatePostingStreak,
+  seedPostCache,
+} from './postCacheUtils';
+import { moreFromAuthorQueryKey, postQueryKey } from './postQueryKeys';
 
 const makePost = (over: Partial<Post> = {}): Post => ({
   id: 'p1',
@@ -163,5 +168,41 @@ describe('optimisticallyUpdatePostingStreak', () => {
 
       expect(invalidateSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('더보기 캐시 무효화', () => {
+  const seedMoreFromAuthor = (viewerId: string, authorId: string) => {
+    const key = moreFromAuthorQueryKey(viewerId, authorId);
+    queryClient.setQueryData(key, []);
+    return () => queryClient.getQueryState(key)?.isInvalidated;
+  };
+
+  beforeEach(() => {
+    queryClient = new QueryClient();
+  });
+
+  it('글을 발행한 뒤에는 더보기 목록이 낡은 것으로 표시된다', () => {
+    const isInvalidated = seedMoreFromAuthor('author-1', 'author-1');
+
+    invalidatePostCaches('b1', 'author-1');
+
+    expect(isInvalidated()).toBe(true);
+  });
+
+  it('글을 고치거나 지운 뒤에도 더보기 목록이 낡은 것으로 표시된다', () => {
+    const isInvalidated = seedMoreFromAuthor('viewer-1', 'author-1');
+
+    invalidateMoreFromAuthorCaches();
+
+    expect(isInvalidated()).toBe(true);
+  });
+
+  it('더보기와 무관한 캐시는 건드리지 않는다', () => {
+    queryClient.setQueryData(['unrelated', 'x'], 1);
+
+    invalidateMoreFromAuthorCaches();
+
+    expect(queryClient.getQueryState(['unrelated', 'x'])?.isInvalidated).toBe(false);
   });
 });

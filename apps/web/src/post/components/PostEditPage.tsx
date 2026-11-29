@@ -3,7 +3,7 @@ import { Save } from 'lucide-react';
 import type React from 'react';
 import { useState, Suspense } from 'react';
 import { useNavigate, useRequiredParams } from '@/shared/navigation';
-import { postQueryKey } from '@/post/utils/postQueryKeys';
+import { MORE_FROM_AUTHOR_QUERY_ROOT, postQueryKey } from '@/post/utils/postQueryKeys';
 import { fetchPost, updatePost } from '@/post/utils/postUtils';
 import type { ProseMirrorDoc } from '@/post/model/Post';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
@@ -87,6 +87,7 @@ function PostEditForm({ boardId, postId }: { boardId: string; postId: string }) 
       navigate(`/board/${boardId}/post/${postId}`);
       // Invalidate after navigation to avoid unnecessary refetching on edit page
       queryClient.invalidateQueries(postQueryKey(boardId, postId));
+      queryClient.invalidateQueries(MORE_FROM_AUTHOR_QUERY_ROOT);
     } catch (error) {
       console.error('Error updating post:', error);
       toast.error('게시물 수정에 실패했습니다.', { position: 'bottom-center' });

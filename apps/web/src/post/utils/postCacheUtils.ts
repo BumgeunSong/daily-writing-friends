@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Post } from '@/post/model/Post';
-import { postQueryKey } from '@/post/utils/postQueryKeys';
+import { MORE_FROM_AUTHOR_QUERY_ROOT, postQueryKey } from '@/post/utils/postQueryKeys';
 import { queryClient } from '@/shared/lib/queryClient';
 import { isWorkingDay } from '@/shared/utils/dateUtils';
 import { streakQueryKey } from '@/stats/utils/statsQueryKeys';
@@ -24,6 +24,12 @@ export function invalidatePostCaches(boardId: string, authorId: string) {
   queryClient.invalidateQueries({ queryKey: ['posts', boardId] });
   queryClient.invalidateQueries({ queryKey: ['bestPosts', boardId] });
   queryClient.invalidateQueries({ queryKey: ['userPostings', authorId] });
+  invalidateMoreFromAuthorCaches();
+}
+
+/** 글을 발행·수정·삭제하면 어떤 작성자의 더보기 목록도 낡을 수 있어 접두 키로 한 번에 낡게 표시한다. */
+export function invalidateMoreFromAuthorCaches() {
+  queryClient.invalidateQueries({ queryKey: MORE_FROM_AUTHOR_QUERY_ROOT });
 }
 
 export function invalidateDraftCaches(authorId: string, draftId: string, boardId: string) {
