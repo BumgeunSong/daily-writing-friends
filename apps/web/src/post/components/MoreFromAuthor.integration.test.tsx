@@ -214,6 +214,34 @@ describe('MoreFromAuthor', () => {
     }
   });
 
+  it('같은 화면에서 다른 작성자의 글로 넘어가면 이전 작성자의 카드가 남지 않는다', async () => {
+    const OTHER_AUTHOR_ID = 'author-2';
+    server.use(
+      authorPostsHandler({
+        posts: [
+          makeAuthorPost({ id: 'a1', title: '첫 작성자의 다른 글' }),
+          makePostRow({ id: 'b1', author_id: OTHER_AUTHOR_ID, title: '두 번째 작성자의 다른 글' }),
+        ],
+      }),
+      blocksHandler(),
+    );
+    const { Wrapper } = withProviders();
+    const renderFor = (authorId: string) => (
+      <MemoryRouter>
+        <Wrapper>
+          <MoreFromAuthor authorId={authorId} postId={CURRENT_POST_ID} />
+        </Wrapper>
+      </MemoryRouter>
+    );
+    const { rerender } = render(renderFor(AUTHOR_ID));
+    expect(await screen.findByRole('link', { name: /첫 작성자의 다른 글/ })).toBeInTheDocument();
+
+    rerender(renderFor(OTHER_AUTHOR_ID));
+
+    expect(await screen.findByRole('link', { name: /두 번째 작성자의 다른 글/ })).toBeInTheDocument();
+    expect(screen.queryByText('첫 작성자의 다른 글')).not.toBeInTheDocument();
+  });
+
   it('독자가 아직 확인되지 않았다면 차단 확인 없이 글을 보여주지 않는다', async () => {
     signedInUid = undefined;
     try {
