@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +8,7 @@ import { makePostRow, type PostRow } from '@/test/fixtures/post';
 import { blocksHandler } from '@/test/msw/handlers/blocks';
 import { authorPostsErrorHandler, authorPostsHandler } from '@/test/msw/handlers/authorPosts';
 import { server } from '@/test/msw/server';
+import { deferred } from '@/test/utils/deferred';
 import { withProviders } from '@/test/utils/withProviders';
 
 /**
@@ -14,6 +16,7 @@ import { withProviders } from '@/test/utils/withProviders';
  * 화면 결과로 고정한다. 인증은 사용자 식별만 필요한 하위 경계라 useAuth를 대체한다.
  */
 
+const BLOCKS_URL = `${import.meta.env.VITE_SUPABASE_URL ?? 'http://localhost:54321'}/rest/v1/blocks`;
 const AUTHOR_ID = 'author-1';
 const VIEWER_ID = 'viewer-1';
 const CURRENT_POST_ID = 'current';
@@ -134,6 +137,35 @@ describe('MoreFromAuthor', () => {
 
     await expectSectionHidden();
     expect(screen.queryByText('차단된 작성자의 글')).not.toBeInTheDocument();
+  });
+
+  it('차단 목록을 불러오지 못하면 섹션을 숨긴다', async () => {
+    server.use(
+      authorPostsHandler({ posts: [makeAuthorPost({ id: 'a', title: '확인 못 한 작성자의 글' })] }),
+      http.get(BLOCKS_URL, () => HttpResponse.json({ message: 'boom' }, { status: 500 })),
+    );
+    renderMoreFromAuthor();
+
+    await expectSectionHidden();
+    expect(screen.queryByText('확인 못 한 작성자의 글')).not.toBeInTheDocument();
+  });
+
+  it('차단 목록이 도착하기 전에는 글을 먼저 보여주지 않는다', async () => {
+    const blocksResponse = deferred<void>();
+    server.use(
+      authorPostsHandler({ posts: [makeAuthorPost({ id: 'a', title: '차단 확인 전의 글' })] }),
+      http.get(BLOCKS_URL, async () => {
+        await blocksResponse.promise;
+        return HttpResponse.json([{ blocker_id: AUTHOR_ID }]);
+      }),
+    );
+    renderMoreFromAuthor();
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByText('차단 확인 전의 글')).not.toBeInTheDocument();
+
+    blocksResponse.resolve();
+    await expectSectionHidden();
   });
 
   it('작성자 본인이 봐도 똑같이 보여준다', async () => {
