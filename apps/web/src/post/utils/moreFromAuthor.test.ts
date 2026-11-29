@@ -88,17 +88,26 @@ describe('selectMoreFromAuthorCards', () => {
     });
 
     describe('content_preview가 500자에서 잘려 태그나 엔티티가 끊긴 경우', () => {
-      it.each([
-        ['여는 태그의 속성 중간', '<p>가나다<a href="https://exam', '가나다'],
-        ['여는 태그 이름 중간', '<p>가나다<a', '가나다'],
-        ['닫는 태그 중간', '<p>가나다</', '가나다'],
-        ['태그 시작 기호만', '<p>가나다<', '가나다'],
-        ['엔티티 중간', '<p>가나다 &am', '가나다'],
-        ['숫자 엔티티 중간', '<p>가나다 &#39', '가나다'],
-      ])('%s에서 끊겨도 파편을 발췌문에 남기지 않는다', (_label, contentPreview, expectedExcerpt) => {
-        const [card] = select([makeRow({ contentPreview })]);
+      const PREVIEW_LIMIT = 500;
+      const BODY_TEXT = '가';
+      const fillToPreviewLimit = (head: string, truncatedTail: string) =>
+        head + BODY_TEXT.repeat(PREVIEW_LIMIT - head.length - truncatedTail.length) + truncatedTail;
+      const bodyTextLength = (head: string, truncatedTail: string) =>
+        PREVIEW_LIMIT - head.length - truncatedTail.length;
 
-        expect(card.excerpt).toBe(expectedExcerpt);
+      it.each([
+        ['여는 태그의 속성 중간', '<a href="https://exam'],
+        ['여는 태그 이름 중간', '<a'],
+        ['닫는 태그 중간', '</'],
+        ['태그 시작 기호만', '<'],
+        ['엔티티 중간', '&am'],
+        ['숫자 엔티티 중간', '&#39'],
+        ['단독 &', '&'],
+      ])('%s에서 끊겨도 파편을 발췌문에 남기지 않는다', (_label, truncatedTail) => {
+        const head = '<p>';
+        const [card] = select([makeRow({ contentPreview: fillToPreviewLimit(head, truncatedTail) })]);
+
+        expect(card.excerpt).toBe(BODY_TEXT.repeat(bodyTextLength(head, truncatedTail)));
       });
 
       it('완결된 태그와 엔티티는 그대로 해석한다', () => {
@@ -108,9 +117,25 @@ describe('selectMoreFromAuthorCards', () => {
       });
 
       it('끊긴 파편만 남는 미리보기는 발췌문이 없다', () => {
-        const [card] = select([makeRow({ contentPreview: '<img src="https://exam' })]);
+        const tail = '<img src="https://exam';
+        const room = PREVIEW_LIMIT - tail.length;
+        const emptyMarkup = '<br>'.repeat(Math.floor(room / 4)) + ' '.repeat(room % 4);
+        const [card] = select([makeRow({ contentPreview: emptyMarkup + tail })]);
 
         expect(card.excerpt).toBeNull();
+      });
+    });
+
+    describe('HTML이 아닌 레거시 평문 본문은 500자 미만이면 잘린 게 아니므로 그대로 둔다', () => {
+      it.each([
+        ['부등호', 'a < b 이면 참', 'a < b 이면 참'],
+        ['앰퍼샌드', 'Q&A 시간', 'Q&A 시간'],
+        ['끝이 앰퍼샌드', '잠깐 Q&', '잠깐 Q&'],
+        ['꺾쇠가 닫히지 않은 수식', '5 > 3 and 2 < 3 plain', '5 > 3 and 2 < 3 plain'],
+      ])('%s', (_label, contentPreview, expectedExcerpt) => {
+        const [card] = select([makeRow({ contentPreview })]);
+
+        expect(card.excerpt).toBe(expectedExcerpt);
       });
     });
 

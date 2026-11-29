@@ -29,6 +29,8 @@ interface SelectMoreFromAuthorCardsInput {
   blockedUserIds: string[];
 }
 
+/** posts.content_preview는 `left(content, 500)`이라 이 길이에서만 끊긴 파편이 생긴다. */
+const CONTENT_PREVIEW_MAX_LENGTH = 500;
 const DANGLING_TAG_AT_END = /<[^>]*$/;
 const DANGLING_ENTITY_AT_END = /&#?[a-zA-Z0-9]*$/;
 
@@ -36,8 +38,11 @@ const DANGLING_ENTITY_AT_END = /&#?[a-zA-Z0-9]*$/;
  * `content_preview`는 본문 앞 500자를 그대로 잘라 만들어 태그나 엔티티 중간에서 끊길 수 있다.
  * 완결된 HTML에서는 `<`와 `&`가 항상 이스케이프되므로 끝에 남은 `<…`/`&…`는 파편이다.
  * 같은 변환을 쓰는 복사 핸들러는 완결된 HTML만 받으므로 이 처리는 여기에만 둔다.
+ * 레거시 평문 본문은 `<`나 `&`가 이스케이프되지 않은 채 들어 있으므로, 잘렸을 가능성이 있는
+ * 최대 길이일 때만 파편으로 취급한다(`Q&A`, `a < b`를 지우지 않는다).
  */
 function dropTruncatedFragmentAtEnd(contentPreview: string): string {
+  if (contentPreview.length < CONTENT_PREVIEW_MAX_LENGTH) return contentPreview;
   return contentPreview.replace(DANGLING_TAG_AT_END, '').replace(DANGLING_ENTITY_AT_END, '');
 }
 
