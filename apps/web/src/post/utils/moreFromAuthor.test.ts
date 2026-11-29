@@ -40,6 +40,12 @@ describe('selectMoreFromAuthorCards', () => {
     expect(select(rows)).toHaveLength(MORE_FROM_AUTHOR_LIMIT);
   });
 
+  it('현재 글이 중간에 끼어 있어도 순서를 유지하며 뺀다', () => {
+    const rows = ['a', 'current', 'b', 'c'].map((id) => makeRow({ id }));
+
+    expect(select(rows).map((card) => card.postId)).toEqual(['a', 'b', 'c']);
+  });
+
   it('받은 순서(최신순)를 유지하고 최대 3개만 돌려준다', () => {
     const rows = ['a', 'b', 'c', 'd'].map((id) => makeRow({ id }));
 
@@ -78,8 +84,7 @@ describe('selectMoreFromAuthorCards', () => {
     it('HTML 태그를 벗긴 텍스트로 만든다', () => {
       const [card] = select([makeRow({ contentPreview: '<p>첫 문단</p><p>둘째 문단</p>' })]);
 
-      expect(card.excerpt).not.toMatch(/<|>/);
-      expect(card.excerpt).toContain('첫 문단');
+      expect(card.excerpt).toBe('첫 문단\n둘째 문단');
     });
 
     it.each([
