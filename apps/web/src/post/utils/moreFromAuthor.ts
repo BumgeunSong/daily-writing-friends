@@ -46,6 +46,11 @@ function dropTruncatedFragmentAtEnd(contentPreview: string): string {
   return contentPreview.replace(DANGLING_TAG_AT_END, '').replace(DANGLING_ENTITY_AT_END, '');
 }
 
+/** 제목이 비었거나 공백뿐이면 이름 없는 링크가 되므로 카드로 쓰지 않는다. */
+function hasTitle(title: string): boolean {
+  return title.trim() !== '';
+}
+
 function toExcerpt(contentPreview: string | null): string | null {
   if (!contentPreview) return null;
   const plainText = extractPlainText(dropTruncatedFragmentAtEnd(contentPreview));
@@ -71,6 +76,7 @@ export function selectMoreFromAuthorCards({
 
   return rows
     .filter((row) => row.id !== currentPostId)
+    .filter((row) => hasTitle(row.title))
     .slice(0, MORE_FROM_AUTHOR_LIMIT)
     .map(toCard);
 }

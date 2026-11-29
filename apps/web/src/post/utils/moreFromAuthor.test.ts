@@ -46,6 +46,28 @@ describe('selectMoreFromAuthorCards', () => {
     expect(select(rows).map((card) => card.postId)).toEqual(['a', 'b', 'c']);
   });
 
+  describe('제목이 비어 있는 글', () => {
+    it.each([
+      ['빈 문자열', ''],
+      ['공백뿐', '   '],
+      ['줄바꿈과 탭뿐', '\n\t '],
+    ])('제목이 %s이면 카드에서 뺀다', (_label, title) => {
+      const cards = select([makeRow({ id: 'blank', title }), makeRow({ id: 'named', title: '제목 있음' })]);
+
+      expect(cards.map((card) => card.postId)).toEqual(['named']);
+    });
+
+    it('모두 빈 제목이면 카드가 없다', () => {
+      expect(select([makeRow({ id: 'a', title: '' }), makeRow({ id: 'b', title: ' ' })])).toEqual([]);
+    });
+
+    it('빈 제목을 건너뛰고도 최대 개수를 채운다', () => {
+      const rows = [makeRow({ id: 'blank', title: ' ' }), ...['a', 'b', 'c'].map((id) => makeRow({ id }))];
+
+      expect(select(rows).map((card) => card.postId)).toEqual(['a', 'b', 'c']);
+    });
+  });
+
   it('받은 순서(최신순)를 유지하고 최대 3개만 돌려준다', () => {
     const rows = ['a', 'b', 'c', 'd'].map((id) => makeRow({ id }));
 
