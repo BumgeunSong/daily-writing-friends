@@ -182,6 +182,38 @@ describe('MoreFromAuthor', () => {
     expect(screen.queryByText('그사이 차단한 작성자의 글')).not.toBeInTheDocument();
   });
 
+  it('독자가 바뀌면 이전 독자가 받은 글 목록을 캐시로 재사용하지 않는다', async () => {
+    const queryClient = createTestQueryClient();
+    const mountSection = () => {
+      const { Wrapper } = withProviders({ queryClient });
+      return render(
+        <MemoryRouter>
+          <Wrapper>
+            <MoreFromAuthor authorId={AUTHOR_ID} postId={CURRENT_POST_ID} />
+          </Wrapper>
+        </MemoryRouter>,
+      );
+    };
+    server.use(
+      authorPostsHandler({ posts: [makeAuthorPost({ id: 'x', title: '첫 독자에게 보인 글' })] }),
+      blocksHandler(),
+    );
+    const firstReader = mountSection();
+    expect(await screen.findByRole('link', { name: /첫 독자에게 보인 글/ })).toBeInTheDocument();
+    firstReader.unmount();
+
+    server.use(authorPostsHandler({ posts: [makeAuthorPost({ id: 'y', title: '다른 독자에게 보인 글' })] }));
+    signedInUid = 'viewer-2';
+    try {
+      mountSection();
+
+      expect(await screen.findByRole('link', { name: /다른 독자에게 보인 글/ })).toBeInTheDocument();
+      expect(screen.queryByText('첫 독자에게 보인 글')).not.toBeInTheDocument();
+    } finally {
+      signedInUid = VIEWER_ID;
+    }
+  });
+
   it('독자가 아직 확인되지 않았다면 차단 확인 없이 글을 보여주지 않는다', async () => {
     signedInUid = undefined;
     try {
