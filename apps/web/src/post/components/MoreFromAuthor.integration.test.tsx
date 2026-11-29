@@ -309,6 +309,37 @@ describe('MoreFromAuthor', () => {
     expect(await screen.findAllByRole('link')).toHaveLength(1);
   });
 
+  it('제목이 빈 글은 건너뛰고 제목 있는 최근 글로 3개를 채운다', async () => {
+    renderSection({
+      posts: [
+        makeAuthorPost({ id: 'blank', title: '', created_at: '2026-03-09T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'spaces', title: '   ', created_at: '2026-03-08T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'n1', title: '제목 있는 글 하나', created_at: '2026-03-07T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'n2', title: '제목 있는 글 둘', created_at: '2026-03-06T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'n3', title: '제목 있는 글 셋', created_at: '2026-03-05T00:00:00.000Z' }),
+        makeAuthorPost({ id: 'n4', title: '제목 있는 글 넷', created_at: '2026-03-04T00:00:00.000Z' }),
+      ],
+    });
+
+    const links = await screen.findAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/board/b1/post/n1',
+      '/board/b1/post/n2',
+      '/board/b1/post/n3',
+    ]);
+  });
+
+  it('제목 있는 글이 하나도 없으면 섹션 전체를 숨긴다', async () => {
+    renderSection({
+      posts: [
+        makeAuthorPost({ id: 'blank', title: '' }),
+        makeAuthorPost({ id: 'spaces', title: '  ' }),
+      ],
+    });
+
+    await expectSectionHidden();
+  });
+
   it('다른 글이 하나도 없으면 섹션 전체를 숨긴다', async () => {
     renderSection({ posts: [makeAuthorPost({ id: CURRENT_POST_ID, title: '지금 읽는 글' })] });
 
