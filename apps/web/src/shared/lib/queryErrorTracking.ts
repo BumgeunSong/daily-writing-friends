@@ -104,6 +104,7 @@ const QUERY_DESCRIPTIONS = {
   user: (queryKey: unknown[]) => `User ${queryKey[1]}`,
   comments: (queryKey: unknown[]) => `Comments for post ${queryKey[2]}`,
   boards: () => 'Board list',
+  moreFromAuthor: () => 'More from author',
   notifications: () => 'User notifications',
   writingStats: (queryKey: unknown[]) => `Writing stats for user ${queryKey[1]}`,
 } as const;
