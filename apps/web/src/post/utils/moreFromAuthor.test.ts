@@ -87,6 +87,33 @@ describe('selectMoreFromAuthorCards', () => {
       expect(card.excerpt).toBe('첫 문단\n둘째 문단');
     });
 
+    describe('content_preview가 500자에서 잘려 태그나 엔티티가 끊긴 경우', () => {
+      it.each([
+        ['여는 태그의 속성 중간', '<p>가나다<a href="https://exam', '가나다'],
+        ['여는 태그 이름 중간', '<p>가나다<a', '가나다'],
+        ['닫는 태그 중간', '<p>가나다</', '가나다'],
+        ['태그 시작 기호만', '<p>가나다<', '가나다'],
+        ['엔티티 중간', '<p>가나다 &am', '가나다'],
+        ['숫자 엔티티 중간', '<p>가나다 &#39', '가나다'],
+      ])('%s에서 끊겨도 파편을 발췌문에 남기지 않는다', (_label, contentPreview, expectedExcerpt) => {
+        const [card] = select([makeRow({ contentPreview })]);
+
+        expect(card.excerpt).toBe(expectedExcerpt);
+      });
+
+      it('완결된 태그와 엔티티는 그대로 해석한다', () => {
+        const [card] = select([makeRow({ contentPreview: '<p>a &amp; b <strong>c</strong></p>' })]);
+
+        expect(card.excerpt).toBe('a & b c');
+      });
+
+      it('끊긴 파편만 남는 미리보기는 발췌문이 없다', () => {
+        const [card] = select([makeRow({ contentPreview: '<img src="https://exam' })]);
+
+        expect(card.excerpt).toBeNull();
+      });
+    });
+
     it.each([
       ['null', null],
       ['빈 문자열', ''],

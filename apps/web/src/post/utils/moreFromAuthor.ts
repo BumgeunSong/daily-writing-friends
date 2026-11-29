@@ -29,9 +29,21 @@ interface SelectMoreFromAuthorCardsInput {
   blockedAuthorIds: string[];
 }
 
+const DANGLING_TAG_AT_END = /<[^>]*$/;
+const DANGLING_ENTITY_AT_END = /&#?[a-zA-Z0-9]*$/;
+
+/**
+ * `content_preview`는 본문 앞 500자를 그대로 잘라 만들어 태그나 엔티티 중간에서 끊길 수 있다.
+ * 완결된 HTML에서는 `<`와 `&`가 항상 이스케이프되므로 끝에 남은 `<…`/`&…`는 파편이다.
+ * 같은 변환을 쓰는 복사 핸들러는 완결된 HTML만 받으므로 이 처리는 여기에만 둔다.
+ */
+function dropTruncatedFragmentAtEnd(contentPreview: string): string {
+  return contentPreview.replace(DANGLING_TAG_AT_END, '').replace(DANGLING_ENTITY_AT_END, '');
+}
+
 function toExcerpt(contentPreview: string | null): string | null {
   if (!contentPreview) return null;
-  const plainText = extractPlainText(contentPreview);
+  const plainText = extractPlainText(dropTruncatedFragmentAtEnd(contentPreview));
   return plainText === '' ? null : plainText;
 }
 
