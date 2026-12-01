@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -262,6 +262,25 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     await user.type(textarea, '답변3');
     const completeButton = screen.getByRole('button', { name: '제출' });
     await Promise.all([user.click(completeButton), user.click(completeButton)]);
+
+    await screen.findByText('게시글 상세');
+    expect(onInsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call createPost twice when "제출" is clicked twice before React re-renders', async () => {
+    const user = userEvent.setup();
+    const onInsert = vi.fn();
+    server.use(createPostHandler({ onInsert }));
+    renderPage();
+
+    await answerAndAdvance(user, '답변1');
+    await answerAndAdvance(user, '답변2');
+    await user.type(await findEditableTextbox(), '답변3');
+    const submit = screen.getByRole('button', { name: '제출' });
+    act(() => {
+      submit.click();
+      submit.click();
+    });
 
     await screen.findByText('게시글 상세');
     expect(onInsert).toHaveBeenCalledTimes(1);
