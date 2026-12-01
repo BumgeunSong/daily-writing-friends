@@ -86,11 +86,17 @@ function renderPage(queryClient?: QueryClient) {
   );
 }
 
+/** 줄이 쌓이므로 수정 가능한 textbox는 항상 마지막 하나다. */
+async function findEditableTextbox() {
+  const textboxes = await screen.findAllByRole('textbox');
+  return textboxes[textboxes.length - 1];
+}
+
 async function answerAndAdvance(user: ReturnType<typeof userEvent.setup>, text: string) {
-  const textarea = await screen.findByRole('textbox');
+  const textarea = await findEditableTextbox();
   await user.clear(textarea);
   await user.type(textarea, text);
-  await user.click(screen.getByRole('button', { name: /제출|완료/ }));
+  await user.click(screen.getByRole('button', { name: /제출|다음줄/ }));
 }
 
 describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
@@ -126,38 +132,101 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('shows the first question and advances progress after an answer is submitted', async () => {
+  it('shows only the first question, then reveals the next one below after "다음줄"', async () => {
     const user = userEvent.setup();
     renderPage();
 
     expect(await screen.findByText('질문1')).toBeInTheDocument();
-    expect(screen.getByText('1/3')).toBeInTheDocument();
+    expect(screen.queryByText('질문2')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다음줄' })).toBeDisabled();
 
     await answerAndAdvance(user, '답변1');
 
+    expect(screen.getByText('질문1')).toBeInTheDocument();
     expect(screen.getByText('질문2')).toBeInTheDocument();
-    expect(screen.getByText('2/3')).toBeInTheDocument();
+    expect(screen.queryByText('질문3')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
   });
 
-  it('does not show a skipped question again and disables skip once too few questions remain to finish the session', async () => {
+  it('locks earlier lines after "다음줄" so only the newest line can be edited', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await findEditableTextbox();
+    await answerAndAdvance(user, '답변1');
+    await answerAndAdvance(user, '답변2');
+
+    const [first, second, third] = screen.getAllByRole('textbox');
+    expect(first).toBeDisabled();
+    expect(first).toHaveValue('답변1');
+    expect(second).toBeDisabled();
+    expect(second).toHaveValue('답변2');
+    expect(third).toBeEnabled();
+  });
+
+  it('keeps a per-line character counter, including locked lines', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await answerAndAdvance(user, '세글자');
+    const textarea = await findEditableTextbox();
+    await user.type(textarea, '두글');
+
+    expect(screen.getByText('3/30')).toBeInTheDocument();
+    expect(screen.getByText('2/30')).toBeInTheDocument();
+  });
+
+  it('labels the button "다음줄" on lines 1-2 and "제출" on line 3', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await findEditableTextbox();
+    expect(screen.getByRole('button', { name: '다음줄' })).toBeInTheDocument();
+    await answerAndAdvance(user, '답변1');
+    expect(screen.getByRole('button', { name: '다음줄' })).toBeInTheDocument();
+    await answerAndAdvance(user, '답변2');
+
+    expect(screen.getByRole('button', { name: '제출' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다음줄' })).not.toBeInTheDocument();
+  });
+
+  it('swaps only the current line\'s question on "다른 질문", keeping locked lines and a typed answer', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await answerAndAdvance(user, '답변1');
+    const textarea = await findEditableTextbox();
+    await user.type(textarea, '쓰던 답');
+    await user.click(screen.getByRole('button', { name: '다른 질문' }));
+
+    expect(screen.getByText('질문1')).toBeInTheDocument();
+    expect(screen.queryByText('질문2')).not.toBeInTheDocument();
+    expect(screen.getByText('질문3')).toBeInTheDocument();
+    const textboxes = screen.getAllByRole('textbox');
+    expect(textboxes).toHaveLength(2);
+    expect(textboxes[0]).toHaveValue('답변1');
+    expect(textboxes[1]).toHaveValue('쓰던 답');
+  });
+
+  it('does not show a swapped-out question again and disables swap once too few questions remain to finish the session', async () => {
     const user = userEvent.setup();
     renderPage();
 
     expect(await screen.findByText('질문1')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '다음 질문' }));
+    await user.click(screen.getByRole('button', { name: '다른 질문' }));
     expect(screen.getByText('질문2')).toBeInTheDocument();
     expect(screen.queryByText('질문1')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '다음 질문' }));
+    await user.click(screen.getByRole('button', { name: '다른 질문' }));
     expect(screen.getByText('질문3')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '다음 질문' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '다른 질문' })).toBeDisabled();
   });
 
   it('truncates input beyond 30 non-whitespace characters and keeps the counter in sync', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    const textarea = await screen.findByRole('textbox');
+    const textarea = await findEditableTextbox();
     await user.type(textarea, 'a'.repeat(35));
 
     expect(textarea).toHaveValue('a'.repeat(30));
@@ -167,20 +236,20 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
   it('disables submit while the answer is blank', async () => {
     renderPage();
 
-    expect(await screen.findByRole('button', { name: '제출' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: '다음줄' })).toBeDisabled();
   });
 
   it('disables submit when the answer is only "<", ">" and whitespace, since formatting strips them to blank', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    const textarea = await screen.findByRole('textbox');
+    const textarea = await findEditableTextbox();
     await user.type(textarea, '<< >>');
 
-    expect(screen.getByRole('button', { name: '제출' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '다음줄' })).toBeDisabled();
   });
 
-  it('submits createPost exactly once on rapid double-click of the final "완료" button', async () => {
+  it('submits createPost exactly once on rapid double-click of the final "제출" button', async () => {
     const user = userEvent.setup();
     const onInsert = vi.fn();
     server.use(createPostHandler({ onInsert }));
@@ -189,9 +258,9 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     await answerAndAdvance(user, '답변1');
     await answerAndAdvance(user, '답변2');
 
-    const textarea = screen.getByRole('textbox');
+    const textarea = await findEditableTextbox();
     await user.type(textarea, '답변3');
-    const completeButton = screen.getByRole('button', { name: '완료' });
+    const completeButton = screen.getByRole('button', { name: '제출' });
     await Promise.all([user.click(completeButton), user.click(completeButton)]);
 
     await screen.findByText('게시글 상세');
@@ -215,7 +284,9 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     expect(insertedBody.title).toBe('앨리스님의 3줄 쓰기');
     expect(insertedBody.visibility).toBe('public');
     expect(insertedBody.content).toBe(
-      'Q. 질문1 > 답변1\n\nQ. 질문2 > 답변2\n\nQ. 질문3 > 답변3',
+      '<p class="jtq-question">질문1</p><h2>답변1</h2>' +
+        '<p class="jtq-question">질문2</p><h2>답변2</h2>' +
+        '<p class="jtq-question">질문3</p><h2>답변3</h2>',
     );
 
     expect(invalidatePostCaches).toHaveBeenCalledWith('board-1', SIGNED_IN_USER.uid);
@@ -230,9 +301,9 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     await answerAndAdvance(user, '답변1');
     await answerAndAdvance(user, '답변2');
 
-    const textarea = screen.getByRole('textbox');
+    const textarea = await findEditableTextbox();
     await user.type(textarea, '답변3');
-    await user.click(screen.getByRole('button', { name: '완료' }));
+    await user.click(screen.getByRole('button', { name: '제출' }));
 
     await waitFor(() => {
       expect(toastError).toHaveBeenCalled();
@@ -506,7 +577,7 @@ describe('개인화 질문에 답하고 3줄쓰기를 마칠 때', () => {
     renderPage();
 
     await screen.findByText(/산책길에서 어떤 기분/);
-    await user.click(screen.getByRole('button', { name: '다음 질문' }));
+    await user.click(screen.getByRole('button', { name: '다른 질문' }));
     await answerAndAdvance(user, '답변1');
     await answerAndAdvance(user, '답변2');
     await answerAndAdvance(user, '답변3');

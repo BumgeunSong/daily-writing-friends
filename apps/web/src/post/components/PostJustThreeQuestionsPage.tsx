@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from '@/shared/navigation';
 import { toast } from 'sonner';
@@ -38,7 +38,7 @@ function SubmitButtonLabel({ isSubmitting, isLastQuestion }: { isSubmitting: boo
       </>
     );
   }
-  return isLastQuestion ? <>완료</> : <>제출</>;
+  return isLastQuestion ? <>제출</> : <>다음줄</>;
 }
 
 export default function PostJustThreeQuestionsPage() {
@@ -160,25 +160,37 @@ function JustThreeQuestionsSession({ pool }: { pool: readonly QuestionCandidate[
 
   const handleSkip = () => {
     session.skip();
-    setAnswer('');
   };
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <ReadingColumn className="grow py-8">
         <Stack gap="lg">
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {session.progress + 1}/{TOTAL_QUESTION_COUNT}
-          </p>
-          <h1 id={QUESTION_LABEL_ID} className="text-2xl font-bold text-foreground text-balance">
-            {session.currentQuestion}
-          </h1>
-          <PostJustThreeQuestionAnswerInput
-            question={session.currentQuestion}
-            value={answer}
-            onChange={setAnswer}
-            questionLabelId={QUESTION_LABEL_ID}
-          />
+          {session.answers.map(({ question, answer: lockedAnswer }, index) => (
+            <section key={index} className="space-y-2">
+              <h2 id={`${QUESTION_LABEL_ID}-${index}`} className="text-lg font-bold text-muted-foreground text-balance">
+                {question}
+              </h2>
+              <PostJustThreeQuestionAnswerInput
+                question={question}
+                value={lockedAnswer}
+                onChange={() => {}}
+                questionLabelId={`${QUESTION_LABEL_ID}-${index}`}
+                disabled
+              />
+            </section>
+          ))}
+          <section className="space-y-2">
+            <h2 id={QUESTION_LABEL_ID} className="text-2xl font-bold text-foreground text-balance">
+              {session.currentQuestion}
+            </h2>
+            <PostJustThreeQuestionAnswerInput
+              question={session.currentQuestion}
+              value={answer}
+              onChange={setAnswer}
+              questionLabelId={QUESTION_LABEL_ID}
+            />
+          </section>
         </Stack>
       </ReadingColumn>
 
@@ -190,13 +202,15 @@ function JustThreeQuestionsSession({ pool }: { pool: readonly QuestionCandidate[
           <Button
             variant="ghost"
             onClick={handleSkip}
+            className="h-11"
             disabled={!session.canSkip || isSubmitting}
           >
-            다음 질문
+            <RefreshCw className="mr-2 size-4" aria-hidden="true" />
+            다른 질문
           </Button>
           <Button
             variant="default"
-            className="flex-1"
+            className="h-11 flex-1"
             onClick={handleNext}
             disabled={!canSubmitAnswer || isSubmitting}
           >
