@@ -407,17 +407,18 @@ const separateJustThreeQuestionsBlocks = (html: string): string =>
  * HTML을 텍스트로 변환하는 함수 (복사-붙여넣기용)
  * 정규식 기반으로 성능 최적화 및 에러 처리 개선
  *
- * @param html - 변환할 HTML 문자열
+ * @param rawHtml - 변환할 HTML 문자열
  * @returns 순수 텍스트 문자열
  */
-const extractPlainText = (html: string): string => {
+const extractPlainText = (rawHtml: string): string => {
   try {
-    if (!html || typeof html !== 'string') {
+    if (!rawHtml || typeof rawHtml !== 'string') {
       return '';
     }
+    const html = separateJustThreeQuestionsBlocks(rawHtml);
 
     // 정규식으로 HTML 태그 제거 및 변환 (DOM 조작보다 빠름)
-    const text = separateJustThreeQuestionsBlocks(html)
+    const text = html
       // 구분선은 문단 사이에 놓이므로 먼저 지워 </p><p>가 인접하게 만든다
       .replace(/<hr[^>]*>/gi, '')
       // </p><p> 사이를 줄바꿈으로 변환 (단락 구분)
