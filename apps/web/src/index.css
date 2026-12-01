@@ -183,6 +183,15 @@
     background-color: hsl(var(--selection) / 0.6);
   }
   
+  /* 3줄쓰기 글의 질문 라벨. 저장된 HTML의 class를 읽는다. */
+  .prose .jtq-question {
+    @apply mb-1 mt-8 text-sm text-muted-foreground;
+  }
+
+  .prose .jtq-question + h2 {
+    @apply mt-0;
+  }
+
   /* TipTap Editor Styles */
   .ProseMirror p {
     margin-bottom: 1.25rem;
