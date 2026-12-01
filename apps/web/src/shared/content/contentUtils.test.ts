@@ -412,6 +412,14 @@ describe('contentUtils', () => {
       expect(extractPlainText(legacy)).toBe('질문1\n답1\n질문2\n답2');
     });
 
+    it.each([
+      ['인용 뒤 문단', '<p>소개</p><blockquote><p>인용</p></blockquote><p>이어</p>', '소개인용이어'],
+      ['인용 둘 연속', '<blockquote><p>a</p></blockquote><blockquote><p>b</p></blockquote>', 'ab'],
+      ['인용 뒤 문단 하나', '<blockquote><p>질문</p></blockquote><p>글</p><p>더</p>', '질문글\n더'],
+    ])('3줄쓰기 형태가 아닌 일반 인용 글(%s)은 예전 출력을 그대로 유지한다', (_n, html, expected) => {
+      expect(extractPlainText(html)).toBe(expected);
+    });
+
     it('인용 블록 뒤 문단은 줄바꿈으로 나뉘어 복사된다', () => {
       expect(extractPlainText('<blockquote><p>질문</p></blockquote><p>답</p>')).toBe('질문\n답');
     });

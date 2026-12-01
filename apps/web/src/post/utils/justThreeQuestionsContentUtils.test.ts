@@ -90,6 +90,23 @@ describe('formatJustThreeQuestionsContent', () => {
       expect(sanitize(saved)).toBe(saved);
     });
 
+    it.each([
+      ['spaces inside, around and trailing', '  a   b   \n   c  '],
+      ['blank lines', '첫째\n\n셋째'],
+      ['a trailing line break', '끝\n'],
+      ['a leading line break', '\n처음'],
+      ['markup-like text and entities', '<b>x</b> &lt; &amp;'],
+    ])('re-saves unchanged after the editor round trip when the answer has %s', (_name, answer) => {
+      const html = formatJustThreeQuestionsContent([{ question: '질문?', answer, questionId: null }]);
+      const editor = new Editor({
+        extensions: [StarterKit.configure({ heading: { levels: [1, 2] } })],
+        content: html,
+      });
+
+      expect(sanitize(editor.getHTML())).toBe(html);
+      editor.destroy();
+    });
+
     it('re-saves with the same structure after opening in the TipTap editor and sanitizing', () => {
       const editor = new Editor({
         extensions: [StarterKit.configure({ heading: { levels: [1, 2] } })],

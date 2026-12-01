@@ -18,9 +18,15 @@ function escapeHtmlText(text: string): string {
   return text.replace(/&/g, '&amp;');
 }
 
-/** 답변 textarea는 줄바꿈을 받으므로 HTML에서도 보이도록 `<br>`로 바꾼다. */
+/**
+ * 답변 textarea는 줄바꿈을 받으므로 HTML에서도 보이도록 `<br>`로 바꾼다.
+ * 편집기는 연속·앞뒤 공백을 접어 저장하므로 미리 접어 재편집해도 저장 직후와 같게 한다.
+ */
 function toHtmlLines(text: string): string {
-  return escapeHtmlText(text).replace(/\r?\n/g, '<br>');
+  return text
+    .split(/\r?\n/)
+    .map((line) => escapeHtmlText(line.replace(/[ \t]+/g, ' ').trim()))
+    .join('<br>');
 }
 
 /**
