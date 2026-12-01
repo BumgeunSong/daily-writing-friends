@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { renderPostBodyHtml } from '@/shared/content/contentUtils';
+import { extractPlainText, renderPostBodyHtml } from '@/shared/content/contentUtils';
 import { sanitize } from './sanitizeHtml';
 import { formatJustThreeQuestionsContent } from './justThreeQuestionsContentUtils';
 
@@ -47,6 +47,27 @@ describe('formatJustThreeQuestionsContent', () => {
       ]);
 
       expect(content).toBe('<p class="jtq-question">술 &amp;amp; 안주?</p><h2>R&amp;D</h2>');
+    });
+  });
+
+  describe('when an answer contains a line break', () => {
+    it('keeps it as a <br> so both lines show in the post', () => {
+      const content = formatJustThreeQuestionsContent([
+        { question: '오늘 한 일은?', answer: '첫째\n둘째', questionId: null },
+      ]);
+
+      expect(content).toBe('<p class="jtq-question">오늘 한 일은?</p><h2>첫째<br>둘째</h2>');
+    });
+  });
+
+  describe('when the saved content is turned into plain text for copy and previews', () => {
+    it('separates each question and answer with a line break', () => {
+      const saved = formatJustThreeQuestionsContent([
+        { question: '오늘 기분은?', answer: '좋음', questionId: null },
+        { question: '내일 계획은?', answer: '산책', questionId: null },
+      ]);
+
+      expect(extractPlainText(saved)).toBe('오늘 기분은?\n좋음\n내일 계획은?\n산책');
     });
   });
 

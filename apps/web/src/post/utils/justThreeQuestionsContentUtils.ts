@@ -18,6 +18,11 @@ function escapeHtmlText(text: string): string {
   return text.replace(/&/g, '&amp;');
 }
 
+/** 답변 textarea는 줄바꿈을 받으므로 HTML에서도 보이도록 `<br>`로 바꾼다. */
+function toHtmlLines(text: string): string {
+  return escapeHtmlText(text).replace(/\r?\n/g, '<br>');
+}
+
 /**
  * 질문은 회색 소라벨(`jtq-question` 클래스), 답은 큰 글씨(`h2`)로 저장 시점에 HTML을 만든다.
  * 편집기 sanitize는 class를 지우지만 `p` + `h2` 구조가 남아 재편집해도 질문/답 위계가 유지된다.
@@ -28,7 +33,7 @@ export function formatJustThreeQuestionsContent(qaPairs: readonly JustThreeQuest
     .map(
       ({ question, answer }) =>
         `<p class="jtq-question">${escapeHtmlText(removeAngleBrackets(question))}</p>` +
-        `<h2>${escapeHtmlText(removeAngleBrackets(answer))}</h2>`,
+        `<h2>${toHtmlLines(removeAngleBrackets(answer))}</h2>`,
     )
     .join('');
 }
