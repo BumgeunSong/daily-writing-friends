@@ -392,6 +392,20 @@ describe('contentUtils', () => {
   });
 
   describe('extractPlainText', () => {
+    describe.each(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'])('기존 글의 %s 제목 경계는', (tag) => {
+      it('제목 뒤 단락이 붙어서 나오던 예전 출력을 그대로 유지한다', () => {
+        expect(extractPlainText(`<${tag}>제목</${tag}><p>본문</p>`)).toBe('제목본문');
+      });
+
+      it('단락 뒤 제목이 붙어서 나오던 예전 출력을 그대로 유지한다', () => {
+        expect(extractPlainText(`<p>본문</p><${tag}>제목</${tag}>`)).toBe('본문제목');
+      });
+    });
+
+    it('class 없는 p 뒤 h2도 예전처럼 붙어서 나온다', () => {
+      expect(extractPlainText('<p>소개</p><h2>답</h2><p>본문</p>')).toBe('소개답본문');
+    });
+
     it('구분선을 사이에 둔 두 문단은 줄바꿈으로 나뉘어 복사된다', () => {
       const result = extractPlainText('<p>위</p><hr><p>아래</p>');
 

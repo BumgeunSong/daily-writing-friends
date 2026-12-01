@@ -14,18 +14,18 @@ interface PostJustThreeQuestionAnswerInputProps {
   onChange: (value: string) => void;
   questionLabelId: string;
   question: string;
+  /** 앞 줄은 다음줄을 누른 뒤 수정할 수 없다. */
+  disabled?: boolean;
   className?: string;
 }
 
-/**
- * 질문이 스킵/다음으로 전환돼도 모바일 키보드가 매번 닫혔다 열리지 않도록
- * textarea 포커스를 유지한다 (같은 컴포넌트 인스턴스가 question만 바꿔 재사용됨).
- */
+/** 줄마다 하나씩 쌓인다. 새 줄이 마운트되거나 질문이 바뀌면 포커스를 가져가 모바일 키보드가 닫히지 않게 한다. 잠긴 줄의 focus()는 무시된다. */
 export function PostJustThreeQuestionAnswerInput({
   value,
   onChange,
   questionLabelId,
   question,
+  disabled = false,
   className,
 }: PostJustThreeQuestionAnswerInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -48,10 +48,11 @@ export function PostJustThreeQuestionAnswerInput({
       <Textarea
         ref={textareaRef}
         value={value}
+        disabled={disabled}
         onChange={handleChange}
         aria-labelledby={questionLabelId}
         placeholder="30자 이내로 답해보세요"
-        className="reading-focus min-h-[4.5rem] resize-none bg-input border-border"
+        className={cn('reading-focus min-h-[4.5rem] resize-none bg-input border-border', disabled && 'opacity-60')}
         rows={3}
       />
       <p
