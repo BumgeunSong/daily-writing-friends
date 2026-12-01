@@ -210,7 +210,7 @@ function JustThreeQuestionsSession({ pool }: { pool: readonly QuestionCandidate[
       >
         <ReadingColumn as="div" className="flex gap-3 py-0">
           <Button
-            variant="ghost"
+            variant="outline"
             onClick={handleSkip}
             className="h-11"
             disabled={!session.canSkip || isSubmitting}
