@@ -411,9 +411,9 @@ const extractPlainText = (html: string): string => {
       .replace(/<hr[^>]*>/gi, '')
       // </p><p> 사이를 줄바꿈으로 변환 (단락 구분)
       .replace(/<\/p>\s*<p[^>]*>/gi, '\n')
-      // 3줄쓰기 글의 질문 라벨과 답(h2) 경계. 마커 class가 있는 글에만 적용돼 다른 글의 출력은 그대로다
-      .replace(/(<p class="jtq-question">[^<]*)<\/p>\s*<h2>/gi, '$1\n')
-      .replace(/<\/h2>\s*<p class="jtq-question">/gi, '\n')
+      // 인용 블록과 다음 문단 경계도 단락 구분으로 본다 (3줄쓰기 글의 질문/답)
+      .replace(/<\/blockquote>\s*<p[^>]*>/gi, '\n')
+      .replace(/<\/p>\s*<blockquote[^>]*>/gi, '\n')
       // <br> 태그를 줄바꿈으로 변환
       .replace(/<br\s*\/?>/gi, '\n')
       // 모든 HTML 태그 제거

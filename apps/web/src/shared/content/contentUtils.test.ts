@@ -406,6 +406,10 @@ describe('contentUtils', () => {
       expect(extractPlainText('<p>소개</p><h2>답</h2><p>본문</p>')).toBe('소개답본문');
     });
 
+    it('인용 블록 뒤 문단은 줄바꿈으로 나뉘어 복사된다', () => {
+      expect(extractPlainText('<blockquote><p>질문</p></blockquote><p>답</p>')).toBe('질문\n답');
+    });
+
     it('구분선을 사이에 둔 두 문단은 줄바꿈으로 나뉘어 복사된다', () => {
       const result = extractPlainText('<p>위</p><hr><p>아래</p>');
 

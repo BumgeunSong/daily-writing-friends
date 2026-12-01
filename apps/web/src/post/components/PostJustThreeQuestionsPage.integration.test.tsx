@@ -303,9 +303,9 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     expect(insertedBody.title).toBe('앨리스님의 3줄 쓰기');
     expect(insertedBody.visibility).toBe('public');
     expect(insertedBody.content).toBe(
-      '<p class="jtq-question">질문1</p><h2>답변1</h2>' +
-        '<p class="jtq-question">질문2</p><h2>답변2</h2>' +
-        '<p class="jtq-question">질문3</p><h2>답변3</h2>',
+      '<blockquote><p>질문1</p></blockquote><p>답변1</p>' +
+        '<blockquote><p>질문2</p></blockquote><p>답변2</p>' +
+        '<blockquote><p>질문3</p></blockquote><p>답변3</p>',
     );
 
     expect(invalidatePostCaches).toHaveBeenCalledWith('board-1', SIGNED_IN_USER.uid);
