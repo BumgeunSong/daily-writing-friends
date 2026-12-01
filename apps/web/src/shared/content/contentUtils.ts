@@ -448,7 +448,7 @@ const extractPlainText = (rawHtml: string): string => {
   } catch (error) {
     console.error('HTML to text conversion failed:', error);
     // fallback으로 입력값 그대로 반환
-    return html || '';
+    return rawHtml || '';
   }
 };
 
