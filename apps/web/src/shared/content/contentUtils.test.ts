@@ -406,6 +406,12 @@ describe('contentUtils', () => {
       expect(extractPlainText('<p>소개</p><h2>답</h2><p>본문</p>')).toBe('소개답본문');
     });
 
+    it('이미 저장된 옛 3줄쓰기 글(class 라벨 + h2 답)도 질문과 답을 줄바꿈으로 나눈다', () => {
+      const legacy = '<p class="jtq-question">질문1</p><h2>답1</h2><p class="jtq-question">질문2</p><h2>답2</h2>';
+
+      expect(extractPlainText(legacy)).toBe('질문1\n답1\n질문2\n답2');
+    });
+
     it('인용 블록 뒤 문단은 줄바꿈으로 나뉘어 복사된다', () => {
       expect(extractPlainText('<blockquote><p>질문</p></blockquote><p>답</p>')).toBe('질문\n답');
     });
