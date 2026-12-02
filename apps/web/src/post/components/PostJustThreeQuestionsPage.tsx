@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { CornerDownLeft, Loader2, RefreshCw, Send } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from '@/shared/navigation';
 import { toast } from 'sonner';
@@ -38,7 +38,17 @@ function SubmitButtonLabel({ isSubmitting, isLastQuestion }: { isSubmitting: boo
       </>
     );
   }
-  return isLastQuestion ? <>제출</> : <>다음줄</>;
+  return isLastQuestion ? (
+    <>
+      제출
+      <Send className="ml-2 size-4" aria-hidden="true" />
+    </>
+  ) : (
+    <>
+      다음줄
+      <CornerDownLeft className="ml-2 size-4" aria-hidden="true" />
+    </>
+  );
 }
 
 export default function PostJustThreeQuestionsPage() {
@@ -167,8 +177,8 @@ function JustThreeQuestionsSession({ pool }: { pool: readonly QuestionCandidate[
       <ReadingColumn className="grow py-8">
         <Stack gap="lg">
           {session.answers.map(({ question, answer: lockedAnswer }, index) => (
-            <section key={index} className="space-y-2">
-              <h2 id={`${QUESTION_LABEL_ID}-${index}`} className="text-lg font-bold text-muted-foreground text-balance">
+            <section key={index} className="space-y-3">
+              <h2 id={`${QUESTION_LABEL_ID}-${index}`} className="text-lg font-bold text-muted-foreground break-keep">
                 {question}
               </h2>
               <PostJustThreeQuestionAnswerInput
@@ -180,8 +190,8 @@ function JustThreeQuestionsSession({ pool }: { pool: readonly QuestionCandidate[
               />
             </section>
           ))}
-          <section className="space-y-2">
-            <h2 id={QUESTION_LABEL_ID} className="text-2xl font-bold text-foreground text-balance">
+          <section className="space-y-3">
+            <h2 id={QUESTION_LABEL_ID} className="text-2xl font-bold text-foreground break-keep">
               {session.currentQuestion}
             </h2>
             <PostJustThreeQuestionAnswerInput
@@ -200,7 +210,7 @@ function JustThreeQuestionsSession({ pool }: { pool: readonly QuestionCandidate[
       >
         <ReadingColumn as="div" className="flex gap-3 py-0">
           <Button
-            variant="ghost"
+            variant="outline"
             onClick={handleSkip}
             className="h-11"
             disabled={!session.canSkip || isSubmitting}

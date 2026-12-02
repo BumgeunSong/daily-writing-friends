@@ -393,17 +393,29 @@ const renderPostPreviewHtml = (content: string): string => {
 };
 
 /**
+ * 3줄쓰기 글(`blockquote` 질문 + `p` 답만 번갈아 나오는 글)만 질문/답 경계를 줄바꿈으로 나눈다.
+ * 일반 인용 글은 건드리지 않아 기존 복사/미리보기 출력이 그대로다.
+ */
+const JUST_THREE_QUESTIONS_SHAPE = /^(?:<blockquote><p>[^<]*<\/p><\/blockquote><p>(?:[^<]|<br>)*<\/p>)+$/;
+
+const separateJustThreeQuestionsBlocks = (html: string): string =>
+  JUST_THREE_QUESTIONS_SHAPE.test(html)
+    ? html.replace(/<\/blockquote><p>/g, '</blockquote>\n<p>').replace(/<\/p><blockquote>/g, '</p>\n<blockquote>')
+    : html;
+
+/**
  * HTML을 텍스트로 변환하는 함수 (복사-붙여넣기용)
  * 정규식 기반으로 성능 최적화 및 에러 처리 개선
  *
- * @param html - 변환할 HTML 문자열
+ * @param rawHtml - 변환할 HTML 문자열
  * @returns 순수 텍스트 문자열
  */
-const extractPlainText = (html: string): string => {
+const extractPlainText = (rawHtml: string): string => {
   try {
-    if (!html || typeof html !== 'string') {
+    if (!rawHtml || typeof rawHtml !== 'string') {
       return '';
     }
+    const html = separateJustThreeQuestionsBlocks(rawHtml);
 
     // 정규식으로 HTML 태그 제거 및 변환 (DOM 조작보다 빠름)
     const text = html
@@ -411,7 +423,7 @@ const extractPlainText = (html: string): string => {
       .replace(/<hr[^>]*>/gi, '')
       // </p><p> 사이를 줄바꿈으로 변환 (단락 구분)
       .replace(/<\/p>\s*<p[^>]*>/gi, '\n')
-      // 3줄쓰기 글의 질문 라벨과 답(h2) 경계. 마커 class가 있는 글에만 적용돼 다른 글의 출력은 그대로다
+      // 이미 저장된 옛 3줄쓰기 글(질문 라벨 class + h2 답)의 경계. 마커 class가 있는 글에만 적용돼 다른 글의 출력은 그대로다
       .replace(/(<p class="jtq-question">[^<]*)<\/p>\s*<h2>/gi, '$1\n')
       .replace(/<\/h2>\s*<p class="jtq-question">/gi, '\n')
       // <br> 태그를 줄바꿈으로 변환
@@ -436,7 +448,7 @@ const extractPlainText = (html: string): string => {
   } catch (error) {
     console.error('HTML to text conversion failed:', error);
     // fallback으로 입력값 그대로 반환
-    return html || '';
+    return rawHtml || '';
   }
 };
 

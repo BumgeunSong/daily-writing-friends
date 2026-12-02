@@ -18,22 +18,28 @@ function escapeHtmlText(text: string): string {
   return text.replace(/&/g, '&amp;');
 }
 
-/** 답변 textarea는 줄바꿈을 받으므로 HTML에서도 보이도록 `<br>`로 바꾼다. */
+/**
+ * 답변 textarea는 줄바꿈을 받으므로 HTML에서도 보이도록 `<br>`로 바꾼다.
+ * 편집기는 연속·앞뒤 공백을 접어 저장하므로 미리 접어 재편집해도 저장 직후와 같게 한다.
+ */
 function toHtmlLines(text: string): string {
-  return escapeHtmlText(text).replace(/\r?\n/g, '<br>');
+  return text
+    .split(/\r?\n/)
+    .map((line) => escapeHtmlText(line.replace(/[ \t]+/g, ' ').trim()))
+    .join('<br>');
 }
 
 /**
- * 질문은 회색 소라벨(`jtq-question` 클래스), 답은 큰 글씨(`h2`)로 저장 시점에 HTML을 만든다.
- * 편집기 sanitize는 class를 지우지만 `p` + `h2` 구조가 남아 재편집해도 질문/답 위계가 유지된다.
+ * 질문은 인용(`blockquote`), 답은 일반 문단(`p`)으로 저장 시점에 HTML을 만든다.
+ * 편집기 기본 포맷만 쓰므로 sanitize와 TipTap 재편집을 거쳐도 구조가 같다.
  * `<`, `>`는 removeAngleBrackets로 이미 제거돼 `&`만 이스케이프하면 된다.
  */
 export function formatJustThreeQuestionsContent(qaPairs: readonly JustThreeQuestionAnswer[]): string {
   return qaPairs
     .map(
       ({ question, answer }) =>
-        `<p class="jtq-question">${escapeHtmlText(removeAngleBrackets(question))}</p>` +
-        `<h2>${toHtmlLines(removeAngleBrackets(answer))}</h2>`,
+        `<blockquote><p>${escapeHtmlText(removeAngleBrackets(question))}</p></blockquote>` +
+        `<p>${toHtmlLines(removeAngleBrackets(answer))}</p>`,
     )
     .join('');
 }
