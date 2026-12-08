@@ -24,6 +24,11 @@ function makeRow(overrides: Partial<PostFeedRow> = {}): PostFeedRow {
     updated_at: '2026-01-15T10:00:00Z',
     board_first_day: null,
     author_profile_photo_url: null,
+    is_notice: false,
+    notice_pinned_at: null,
+    notice_badge: null,
+    notice_cta_label: null,
+    notice_cta_url: null,
     ...overrides,
   };
 }
@@ -256,5 +261,44 @@ describe('isWithinDays', () => {
     const snapshot = now.getTime();
     isWithinDays(post, 7, now);
     expect(now.getTime()).toBe(snapshot);
+  });
+});
+
+describe('mapToPost notice', () => {
+  it('일반 글에는 notice가 없다', () => {
+    expect(mapToPost(makeRow()).notice).toBeUndefined();
+  });
+
+  it('공지 필드는 작성자 판별(is_notice)이 true일 때만 읽는다', () => {
+    const row = makeRow({ is_notice: false, notice_badge: '공지' });
+    expect(mapToPost(row).notice).toBeUndefined();
+  });
+
+  it('pin, 뱃지, CTA를 매핑한다', () => {
+    const post = mapToPost(
+      makeRow({
+        is_notice: true,
+        notice_pinned_at: '2026-12-08T00:00:00Z',
+        notice_badge: '공지',
+        notice_cta_label: '지원하기',
+        notice_cta_url: '/support',
+      }),
+    );
+    expect(post.notice).toEqual({
+      pinnedAt: new Date('2026-12-08T00:00:00Z'),
+      badge: '공지',
+      cta: { label: '지원하기', url: '/support' },
+    });
+  });
+
+  it('pin 없고 뱃지·CTA 없는 공지', () => {
+    expect(mapToPost(makeRow({ is_notice: true })).notice).toEqual({ pinnedAt: null, badge: null, cta: null });
+  });
+
+  it('위험한 CTA 링크가 DB에 있어도 CTA를 만들지 않는다', () => {
+    const post = mapToPost(
+      makeRow({ is_notice: true, notice_cta_label: '눌러', notice_cta_url: 'javascript:alert(1)' }),
+    );
+    expect(post.notice?.cta).toBeNull();
   });
 });

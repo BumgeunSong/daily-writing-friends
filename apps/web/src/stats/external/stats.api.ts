@@ -124,7 +124,7 @@ export interface PostDateRow {
 
 type PostFeedDateRow = Pick<
   Database['public']['Views']['posts_feed']['Row'],
-  'author_id' | 'created_at'
+  'author_id' | 'created_at' | 'is_notice'
 >;
 
 /**
@@ -133,12 +133,12 @@ type PostFeedDateRow = Pick<
  * `posts_feed` is a view, so Postgres drops the underlying NOT NULL constraints
  * and types both columns as nullable. A null date would become `new Date(null)`
  * (epoch 1970) and corrupt streak calculations downstream, so such rows are
- * dropped rather than coerced. This is the nullability the old `as PostDateRow[]`
+ * dropped rather than coerced. 공지 글(`is_notice`)은 연속 작성과 작성 수 통계에서 제외한다. This is the nullability the old `as PostDateRow[]`
  * cast silently hid.
  */
 export function mapToPostDateRows(rows: PostFeedDateRow[]): PostDateRow[] {
   return rows.flatMap((row) =>
-    row.author_id !== null && row.created_at !== null
+    !row.is_notice && row.author_id !== null && row.created_at !== null
       ? [{ author_id: row.author_id, created_at: row.created_at }]
       : [],
   );
@@ -153,7 +153,7 @@ export async function fetchBatchPostDatesByDateRange(
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
     .from('posts_feed')
-    .select('author_id, created_at')
+    .select('author_id, created_at, is_notice')
     .in('author_id', userIds)
     .gte('created_at', start.toISOString())
     .lte('created_at', end.toISOString());
