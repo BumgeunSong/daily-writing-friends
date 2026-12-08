@@ -31,11 +31,15 @@ $$;
 -- =============================================
 -- users.id는 auth.users(id)를 참조하므로 auth 행이 먼저 필요하다.
 -- 로그인 차단: 비밀번호 해시가 비어 있어 비밀번호 로그인이 불가능하고,
--- banned_until = infinity라 OTP/매직링크로도 세션이 발급되지 않는다.
+-- banned_until이 9999년이라 OTP/매직링크로도 세션이 발급되지 않는다.
+-- 'infinity'는 GoTrue(Go)가 시각으로 읽지 못해 사용자 조회 전체가 500으로 실패하므로 쓰지 않는다.
 -- identities 행이 없어 OAuth 연결도 없다. 이메일은 수신 불가한 .invalid 도메인이다.
+-- 토큰 컬럼은 NULL이 아닌 빈 문자열이어야 한다. GoTrue가 문자열로 읽다가 사용자 조회 전체가 500으로 실패한다.
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password,
-  raw_app_meta_data, raw_user_meta_data, banned_until, created_at, updated_at
+  raw_app_meta_data, raw_user_meta_data, banned_until, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change,
+  email_change_token_current, phone_change, phone_change_token, reauthentication_token
 ) VALUES (
   '00000000-0000-0000-0000-000000000000',
   '00000000-0000-4000-8000-00000000d001',
@@ -45,9 +49,10 @@ INSERT INTO auth.users (
   '',
   '{}'::jsonb,
   '{}'::jsonb,
-  'infinity',
+  '9999-12-31 00:00:00+00',
   now(),
-  now()
+  now(),
+  '', '', '', '', '', '', '', ''
 ) ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.users (id, real_name, nickname, profile_photo_url)
