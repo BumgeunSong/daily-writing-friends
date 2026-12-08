@@ -40,6 +40,7 @@ export function MentionableInput({
     disabled,
     onSubmit,
     image: attachment.image,
+    reserveToolbarSpace: allowImage,
     onImageConsumed: attachment.consume,
   });
 
@@ -49,36 +50,38 @@ export function MentionableInput({
   return (
     <div className='flex w-full items-start space-x-4'>
       <div className='flex-1 space-y-2'>
-        <EditorContent editor={editor} />
-        {allowImage && (
-          <div className='flex items-center gap-3'>
-            <input
-              ref={fileInputRef}
-              type='file'
-              accept={COMMENT_IMAGE_ACCEPT}
-              aria-label='이미지 파일 선택'
-              className='hidden'
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (file) void attachment.select(file);
-              }}
-            />
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon'
-              className='size-11 text-muted-foreground hover:text-foreground'
-              aria-label='이미지 첨부'
-              disabled={disabled}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <ImagePlus className='size-5' />
-            </Button>
-            {attachment.image.status !== 'none' && (
-              <CommentImageAttachment image={attachment.image} onRemove={attachment.remove} />
-            )}
-          </div>
+        <div className='relative'>
+          <EditorContent editor={editor} />
+          {allowImage && (
+            <>
+              <input
+                ref={fileInputRef}
+                type='file'
+                accept={COMMENT_IMAGE_ACCEPT}
+                aria-label='이미지 파일 선택'
+                className='hidden'
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) void attachment.select(file);
+                }}
+              />
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon'
+                className='absolute bottom-0.5 left-1 size-11 text-muted-foreground hover:text-foreground'
+                aria-label='이미지 첨부'
+                disabled={disabled}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <ImagePlus className='size-5' />
+              </Button>
+            </>
+          )}
+        </div>
+        {allowImage && attachment.image.status !== 'none' && (
+          <CommentImageAttachment image={attachment.image} onRemove={attachment.remove} />
         )}
       </div>
       <Button

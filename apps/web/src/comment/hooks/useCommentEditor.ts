@@ -25,6 +25,8 @@ interface UseCommentEditorOptions {
   onSubmit: (content: string, contentJson: ProseMirrorDoc, imagePath?: string) => Promise<void>;
   /** Pending attachment; absent when the editor does not accept images. */
   image?: CommentImageState;
+  /** Reserves room inside the box for an overlaid toolbar, keeping the box height unchanged for short text. */
+  reserveToolbarSpace?: boolean;
   /** Called after a successful submit so the attachment slot can be emptied without deleting the file. */
   onImageConsumed?: () => void;
 }
@@ -42,6 +44,7 @@ export function useCommentEditor({
   disabled = false,
   onSubmit,
   image = NO_IMAGE,
+  reserveToolbarSpace = false,
   onImageConsumed,
 }: UseCommentEditorOptions) {
   const { data: members = [] } = useBoardMembers(boardId);
@@ -79,6 +82,7 @@ export function useCommentEditor({
         'aria-label': placeholder,
         class: cn(
           'min-h-[90px] w-full rounded-md border border-input bg-background px-3 py-2 text-base',
+          reserveToolbarSpace && 'pb-11',
           'focus:outline-none focus-visible:ring-1 focus-visible:ring-ring',
           // Visible left border on blockquote so applying "> " has feedback
           // in the editor itself, not just after posting.
