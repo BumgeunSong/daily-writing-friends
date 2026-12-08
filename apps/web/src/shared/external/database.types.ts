@@ -1059,6 +1059,10 @@ export type Database = {
       get_app_config: { Args: { config_key: string }; Returns: string }
       has_board_access: { Args: { p_board_id: string }; Returns: boolean }
       is_maegeul_poodle: { Args: { p_user_id: string }; Returns: boolean }
+      normalize_name_for_comparison: {
+        Args: { p_name: string }
+        Returns: string
+      }
       try_acquire_write_lock: { Args: { p_op_id: string }; Returns: boolean }
       update_comment_reply_counts: { Args: never; Returns: undefined }
     }
