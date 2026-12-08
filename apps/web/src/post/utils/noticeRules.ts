@@ -1,6 +1,6 @@
 /**
  * 매글푸들 공지의 순수 규칙. 앱 렌더링과 `scripts/admin` 운영 스크립트가 함께 쓰므로
- * 어떤 모듈도 import하지 않는다. DB CHECK 제약(20261208000000_add_maegeul_poodle_notice.sql)과
+ * 어떤 모듈도 import하지 않는다. DB CHECK 제약(20261208000100_add_maegeul_poodle_notice.sql)과
  * 같은 규칙이어야 한다.
  */
 

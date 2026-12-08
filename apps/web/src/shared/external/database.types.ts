@@ -136,6 +136,7 @@ export type Database = {
           count_of_replies: number
           created_at: string
           id: string
+          image_path: string | null
           post_id: string
           updated_at: string
           user_id: string
@@ -148,6 +149,7 @@ export type Database = {
           count_of_replies?: number
           created_at?: string
           id: string
+          image_path?: string | null
           post_id: string
           updated_at?: string
           user_id: string
@@ -160,6 +162,7 @@ export type Database = {
           count_of_replies?: number
           created_at?: string
           id?: string
+          image_path?: string | null
           post_id?: string
           updated_at?: string
           user_id?: string
@@ -723,6 +726,7 @@ export type Database = {
           content_json: Json | null
           created_at: string
           id: string
+          image_path: string | null
           post_id: string
           updated_at: string
           user_id: string
@@ -735,6 +739,7 @@ export type Database = {
           content_json?: Json | null
           created_at?: string
           id: string
+          image_path?: string | null
           post_id: string
           updated_at?: string
           user_id: string
@@ -747,6 +752,7 @@ export type Database = {
           content_json?: Json | null
           created_at?: string
           id?: string
+          image_path?: string | null
           post_id?: string
           updated_at?: string
           user_id?: string
