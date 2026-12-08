@@ -96,5 +96,6 @@ export function buildCommentImagePath(
 
 /** True when the stored comment HTML has any text; image-only comments store an empty paragraph. */
 export function hasVisibleText(contentHtml: string): boolean {
-  return contentHtml.replace(/<[^>]*>/g, '').trim() !== '';
+  const text = new DOMParser().parseFromString(contentHtml, 'text/html').body.textContent;
+  return (text ?? '').trim() !== '';
 }
