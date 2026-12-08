@@ -90,7 +90,7 @@ export default function PostDetailPage() {
           isDonator={false}
           badges={badges}
           streak={streakData?.streak}
-          isStreakLoading={isStreakLoading}
+          isStreakLoading={!isNotice && isStreakLoading}
           isAuthor={isAuthor}
           boardId={boardId}
           postId={postId}

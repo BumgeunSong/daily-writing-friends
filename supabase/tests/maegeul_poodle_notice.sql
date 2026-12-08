@@ -43,7 +43,7 @@ BEGIN
   ASSERT EXISTS (SELECT 1 FROM public.users WHERE id = poodle AND nickname = '매글푸들'), 'poodle user row exists';
 
   -- 로그인 차단: 비밀번호 없음, 영구 ban, identity 없음
-  ASSERT EXISTS (SELECT 1 FROM auth.users WHERE id = poodle AND encrypted_password = '' AND banned_until > now() + interval '100 years' AND email_change_token_new = ''), 'poodle auth row is login-blocked';
+  ASSERT EXISTS (SELECT 1 FROM auth.users WHERE id = poodle AND encrypted_password = '' AND banned_until > now() + interval '100 years' AND email IS NULL AND email_change_token_new = ''), 'poodle auth row is login-blocked';
   ASSERT NOT EXISTS (SELECT 1 FROM auth.identities WHERE user_id = poodle), 'poodle has no identities';
 
   -- 허용
