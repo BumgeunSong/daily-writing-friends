@@ -32,6 +32,9 @@ function getWeekRange(): { monday: Date; sunday: Date } {
   };
 }
 
+/** 로그인 불가 캐릭터 매글푸들의 고정 user id (apps/web noticeRules.ts와 같은 값). */
+const MAEGEUL_POODLE_USER_ID = '00000000-0000-4000-8000-00000000d001';
+
 export const GET = withAdmin({
   kind: 'read',
   schema: GetPostsResponseSchema,
@@ -52,6 +55,8 @@ export const GET = withAdmin({
       .from('posts')
       .select('*, users!author_id(nickname)')
       .eq('board_id', boardId)
+      // 매글푸들 공지 글은 참여 랭킹에서 제외한다.
+      .neq('author_id', MAEGEUL_POODLE_USER_ID)
       .order('engagement_score', { ascending: false, nullsFirst: false });
 
     if (rangeParsed.data === 'week') {
