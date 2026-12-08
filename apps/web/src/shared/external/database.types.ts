@@ -589,15 +589,15 @@ export type Database = {
           created_at: string
           engagement_score: number
           id: string
+          notice_badge: string | null
+          notice_cta_label: string | null
+          notice_cta_url: string | null
+          notice_pinned_at: string | null
           thumbnail_image_url: string | null
           title: string
           updated_at: string
           visibility: string | null
           week_days_from_first_day: number | null
-          notice_badge: string | null
-          notice_cta_label: string | null
-          notice_cta_url: string | null
-          notice_pinned_at: string | null
         }
         Insert: {
           author_id: string
@@ -613,15 +613,15 @@ export type Database = {
           created_at?: string
           engagement_score?: number
           id: string
+          notice_badge?: string | null
+          notice_cta_label?: string | null
+          notice_cta_url?: string | null
+          notice_pinned_at?: string | null
           thumbnail_image_url?: string | null
           title: string
           updated_at?: string
           visibility?: string | null
           week_days_from_first_day?: number | null
-          notice_badge?: string | null
-          notice_cta_label?: string | null
-          notice_cta_url?: string | null
-          notice_pinned_at?: string | null
         }
         Update: {
           author_id?: string
@@ -637,15 +637,15 @@ export type Database = {
           created_at?: string
           engagement_score?: number
           id?: string
+          notice_badge?: string | null
+          notice_cta_label?: string | null
+          notice_cta_url?: string | null
+          notice_pinned_at?: string | null
           thumbnail_image_url?: string | null
           title?: string
           updated_at?: string
           visibility?: string | null
           week_days_from_first_day?: number | null
-          notice_badge?: string | null
-          notice_cta_label?: string | null
-          notice_cta_url?: string | null
-          notice_pinned_at?: string | null
         }
         Relationships: [
           {
@@ -1008,16 +1008,16 @@ export type Database = {
           created_at: string | null
           engagement_score: number | null
           id: string | null
-          thumbnail_image_url: string | null
-          title: string | null
-          updated_at: string | null
-          visibility: string | null
-          week_days_from_first_day: number | null
           is_notice: boolean | null
           notice_badge: string | null
           notice_cta_label: string | null
           notice_cta_url: string | null
           notice_pinned_at: string | null
+          thumbnail_image_url: string | null
+          title: string | null
+          updated_at: string | null
+          visibility: string | null
+          week_days_from_first_day: number | null
         }
         Relationships: [
           {
@@ -1058,6 +1058,7 @@ export type Database = {
       }
       get_app_config: { Args: { config_key: string }; Returns: string }
       has_board_access: { Args: { p_board_id: string }; Returns: boolean }
+      is_maegeul_poodle: { Args: { p_user_id: string }; Returns: boolean }
       try_acquire_write_lock: { Args: { p_op_id: string }; Returns: boolean }
       update_comment_reply_counts: { Args: never; Returns: undefined }
     }
