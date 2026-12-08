@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockUpload = vi.fn();
+const mockRemove = vi.fn();
 const mockGetPublicUrl = vi.fn();
 const mockFrom = vi.fn();
 const mockGetSession = vi.fn();
@@ -12,11 +13,11 @@ vi.mock('@/shared/external/supabaseClient', () => ({
   }),
 }));
 
-import { getCurrentUserId, uploadImage } from './imageStorage';
+import { getCurrentUserId, removeImage, uploadImage } from './imageStorage';
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockFrom.mockReturnValue({ upload: mockUpload, getPublicUrl: mockGetPublicUrl });
+  mockFrom.mockReturnValue({ upload: mockUpload, getPublicUrl: mockGetPublicUrl, remove: mockRemove });
 });
 
 describe('uploadImage', () => {
@@ -59,5 +60,28 @@ describe('getCurrentUserId', () => {
   it('throws when there is no session', async () => {
     mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
     await expect(getCurrentUserId()).rejects.toThrow();
+  });
+});
+
+describe('removeImage', () => {
+  it('removes the object from the given bucket', async () => {
+    mockRemove.mockResolvedValue({ data: [{ name: 'u/a.png' }], error: null });
+
+    await removeImage('comment-images', 'u/a.png');
+
+    expect(mockFrom).toHaveBeenCalledWith('comment-images');
+    expect(mockRemove).toHaveBeenCalledWith(['u/a.png']);
+  });
+
+  it('throws the storage error', async () => {
+    mockRemove.mockResolvedValue({ data: null, error: new Error('boom') });
+
+    await expect(removeImage('comment-images', 'u/a.png')).rejects.toThrow('boom');
+  });
+
+  it('throws when nothing was removed, since Storage reports a policy-hidden object as success', async () => {
+    mockRemove.mockResolvedValue({ data: [], error: null });
+
+    await expect(removeImage('comment-images', 'u/a.png')).rejects.toThrow(/not removed/i);
   });
 });

@@ -14,6 +14,7 @@ vi.mock('@/shared/external/imageStorage', () => mocks);
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@sentry/react', () => ({ captureException: vi.fn() }));
 
+import * as Sentry from '@sentry/react';
 import { useCommentImageAttachment } from './useCommentImageAttachment';
 
 const png = (size = 1000) => {
@@ -116,5 +117,21 @@ describe('댓글 이미지 첨부 훅', () => {
     unmount();
 
     expect(mocks.removeImage).toHaveBeenCalledWith('comment-images', expect.stringMatching(/^u1\//));
+  });
+
+  it('파일 삭제가 실패하면 조용히 삼키지 않고 Sentry로 보고한다', async () => {
+    mocks.uploadImage.mockResolvedValue('https://x/y.png');
+    mocks.removeImage.mockRejectedValue(new Error('Image not removed'));
+    const { result } = renderHook(() => useCommentImageAttachment());
+    await act(async () => result.current.select(png()));
+
+    act(() => result.current.remove());
+
+    await waitFor(() =>
+      expect(Sentry.captureException).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ tags: expect.objectContaining({ operation: 'discard' }) }),
+      ),
+    );
   });
 });

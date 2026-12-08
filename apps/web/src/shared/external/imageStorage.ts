@@ -37,8 +37,10 @@ export function getPublicImageUrl(bucket: ImageBucket, path: string): string {
 
 /** Best-effort removal of an object; RLS only lets the owner remove files no comment references. */
 export async function removeImage(bucket: ImageBucket, path: string): Promise<void> {
-  const { error } = await getSupabaseClient().storage.from(bucket).remove([path]);
+  const { data, error } = await getSupabaseClient().storage.from(bucket).remove([path]);
   if (error) throw error;
+  // Storage answers a row the policies hide (or a missing row) with an empty list, not an error.
+  if (!data || data.length === 0) throw new Error(`Image not removed: ${bucket}/${path}`);
 }
 
 export async function getCurrentUserId(): Promise<string> {

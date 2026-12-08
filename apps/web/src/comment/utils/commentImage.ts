@@ -99,3 +99,8 @@ export function hasVisibleText(contentHtml: string): boolean {
   const text = new DOMParser().parseFromString(contentHtml, 'text/html').body.textContent;
   return (text ?? '').trim() !== '';
 }
+
+/** An image-only comment has nothing editable: the edit UI cannot change the image. */
+export function isImageOnly(contentHtml: string, imagePath: string | undefined): boolean {
+  return !!imagePath && !hasVisibleText(contentHtml);
+}

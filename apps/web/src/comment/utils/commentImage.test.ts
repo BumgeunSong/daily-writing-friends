@@ -5,6 +5,7 @@ import {
   commentImageReducer,
   formatFileSize,
   hasVisibleText,
+  isImageOnly,
   validateCommentImage,
   type CommentImageState,
 } from '@/comment/utils/commentImage';
@@ -172,5 +173,19 @@ describe('hasVisibleText', () => {
 
   it('멘션이나 인용 안의 글자도 본문으로 센다', () => {
     expect(hasVisibleText('<blockquote><p>인용</p></blockquote><p></p>')).toBe(true);
+  });
+});
+
+describe('isImageOnly', () => {
+  it('이미지가 있고 본문이 비면 이미지 전용이다', () => {
+    expect(isImageOnly('<p></p>', 'u/a.png')).toBe(true);
+  });
+
+  it('본문이 있으면 이미지가 있어도 이미지 전용이 아니다', () => {
+    expect(isImageOnly('<p>안녕</p>', 'u/a.png')).toBe(false);
+  });
+
+  it('이미지가 없으면 본문이 비어도 이미지 전용이 아니다', () => {
+    expect(isImageOnly('<p></p>', undefined)).toBe(false);
   });
 });

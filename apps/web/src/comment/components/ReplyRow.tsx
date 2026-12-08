@@ -2,7 +2,7 @@ import { Edit, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { CommentContent } from '@/comment/components/CommentContent';
 import { CommentImage } from '@/comment/components/CommentImage';
-import { hasVisibleText } from '@/comment/utils/commentImage';
+import { hasVisibleText, isImageOnly } from '@/comment/utils/commentImage';
 import { CommentHeader } from '@/comment/components/CommentHeader';
 import { MentionableInput } from '@/comment/components/MentionableInput';
 import ReactionList from '@/comment/components/ReactionList';
@@ -54,9 +54,11 @@ const ReplyRow: React.FC<ReplyRowProps> = ({ boardId, reply, commentId, postId, 
         />
         {isAuthor && (
           <div className='flex items-center space-x-1'>
-            <Button variant='ghost' size='icon' onClick={handleEditToggle} className='size-9'>
-              <EditIcon className='size-4' />
-            </Button>
+            {!isImageOnly(reply.content, reply.imagePath) && (
+              <Button variant='ghost' size='icon' onClick={handleEditToggle} className='size-9'>
+                <EditIcon className='size-4' />
+              </Button>
+            )}
             <Button variant='destructive' size='icon' onClick={handleDelete} className='size-9'>
               <Trash2 className='size-4' />
             </Button>
