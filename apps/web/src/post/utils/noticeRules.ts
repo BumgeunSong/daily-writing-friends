@@ -86,3 +86,18 @@ export function validateNoticeCta(input: {
   }
   return { ok: true, value: { label: label.value, url: input.url! } };
 }
+
+/** 매글푸들 이름 사칭을 막는 DB 트리거(reject_maegeul_poodle_name)와 같은 정규화로 비교한다. */
+export function isMaegeulPoodleName(name: string | null | undefined): boolean {
+  if (!name) return false;
+  return name.toLowerCase().replace(/[\s\u200b-\u200d\u2060\ufeff]/g, '') === MAEGEUL_POODLE_NAME;
+}
+
+export const RESERVED_NAME_MESSAGE = `"${MAEGEUL_POODLE_NAME}"은 공지 캐릭터의 이름이라 사용할 수 없어요. 다른 이름을 입력해 주세요.`;
+
+/** DB 트리거가 던진 사칭 방지 오류(check_violation)인지 본다. */
+export function isReservedNameError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  return code === '23514' && typeof message === 'string' && message.includes(MAEGEUL_POODLE_NAME);
+}

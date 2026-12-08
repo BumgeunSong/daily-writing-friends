@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   NOTICE_TEXT_MAX_LENGTH,
+  RESERVED_NAME_MESSAGE,
   isMaegeulPoodle,
+  isMaegeulPoodleName,
+  isReservedNameError,
   parseNoticeCtaUrl,
   validateNoticeBadge,
   validateNoticeCta,
@@ -97,5 +100,29 @@ describe('isMaegeulPoodle', () => {
     expect(isMaegeulPoodle('00000000-0000-4000-8000-00000000d001')).toBe(true);
     expect(isMaegeulPoodle('00000000-0000-4000-8000-00000000d002')).toBe(false);
     expect(isMaegeulPoodle(undefined)).toBe(false);
+  });
+});
+
+describe('isMaegeulPoodleName', () => {
+  it.each(['매글푸들', ' 매글푸들 ', '매 글 푸 들', '매글\u00a0푸들', '매글\u200b푸들', '매글\n푸들'])('%j는 사칭이다', (name) => {
+    expect(isMaegeulPoodleName(name)).toBe(true);
+  });
+
+  it.each(['매글푸들 팬', '푸들', '매일글쓰기', '', null, undefined])('%j는 사칭이 아니다', (name) => {
+    expect(isMaegeulPoodleName(name)).toBe(false);
+  });
+});
+
+describe('isReservedNameError', () => {
+  it('DB 사칭 방지 오류만 true다', () => {
+    expect(isReservedNameError({ code: '23514', message: '"매글푸들"은 공지 캐릭터의 이름이라…' })).toBe(true);
+    expect(isReservedNameError({ code: '23514', message: 'posts_notice_badge_check' })).toBe(false);
+    expect(isReservedNameError({ code: '42501', message: '매글푸들' })).toBe(false);
+    expect(isReservedNameError(new Error('x'))).toBe(false);
+    expect(isReservedNameError(null)).toBe(false);
+  });
+
+  it('사용자용 문구에 이름과 안내가 있다', () => {
+    expect(RESERVED_NAME_MESSAGE).toContain('다른 이름을 입력해 주세요');
   });
 });
