@@ -8,6 +8,7 @@ name: Deploy Edge Functions to Production
 # function authenticates its caller:
 #   - create-notification: called by DB triggers with a service_role JWT, so the
 #     gateway verifies the JWT (the handler additionally checks the role claim).
+#   - delete-comment-image: called by DB triggers with a service_role JWT, same as above.
 #   - fairy-webhook: called by an external provider with no Supabase JWT, and
 #     authenticates by HMAC signature instead, so the gateway check is disabled.
 # Deploying without the flag would reset a function to the default and break it.
@@ -55,3 +56,6 @@ jobs:
 
       - name: Deploy fairy-webhook
         run: supabase functions deploy fairy-webhook --no-verify-jwt --project-ref "$SUPABASE_PROJECT_ID"
+
+      - name: Deploy delete-comment-image
+        run: supabase functions deploy delete-comment-image --project-ref "$SUPABASE_PROJECT_ID"

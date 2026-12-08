@@ -9,11 +9,11 @@ import { parseContentJson, toContentJson } from '@/shared/external/proseMirrorCo
 
 type CommentRow = Pick<
   Database['public']['Tables']['comments']['Row'],
-  'id' | 'content' | 'content_json' | 'user_id' | 'user_name' | 'user_profile_image' | 'created_at'
+  'id' | 'content' | 'content_json' | 'image_path' | 'user_id' | 'user_name' | 'user_profile_image' | 'created_at'
 > & { author: AuthorEmbed | AuthorEmbed[] | null };
 
 const COMMENT_SELECT =
-  `id, content, content_json, user_id, user_name, user_profile_image, created_at, ${AUTHOR_EMBED_SELECT}`;
+  `id, content, content_json, image_path, user_id, user_name, user_profile_image, created_at, ${AUTHOR_EMBED_SELECT}`;
 
 /** Pure: project a comments row (with its joined author) onto the domain Comment. */
 export function mapToComment(row: CommentRow): Comment {
@@ -21,6 +21,7 @@ export function mapToComment(row: CommentRow): Comment {
     id: row.id,
     content: row.content,
     contentJson: parseContentJson(row.content_json),
+    imagePath: row.image_path ?? undefined,
     userId: row.user_id,
     userName: row.user_name,
     userProfileImage: row.user_profile_image || '',
@@ -40,6 +41,7 @@ export async function createComment(
   userName: string,
   userProfileImage: string,
   contentJson?: ProseMirrorDoc,
+  imagePath?: string,
 ) {
   const supabase = getSupabaseClient();
   const id = crypto.randomUUID();
@@ -53,6 +55,7 @@ export async function createComment(
     user_profile_image: userProfileImage,
     content,
     content_json: contentJson ? toContentJson(contentJson) : null,
+    image_path: imagePath ?? null,
     count_of_replies: 0,
     created_at: createdAt,
   }));

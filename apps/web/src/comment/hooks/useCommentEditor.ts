@@ -9,9 +9,12 @@ import type { ProseMirrorDoc } from '@/shared/model/ProseMirror';
 import { cn } from '@/shared/utils/cn';
 import { useBoardMembers } from '@/user/hooks/useMentionCandidates';
 
+import { canSubmitComment, type CommentImageState } from '@/comment/utils/commentImage';
 import { CommentBlockquote } from '@/comment/utils/commentBlockquote';
 import { CommentHardBreak } from '@/comment/utils/commentHardBreak';
 import { createMentionExtension } from '@/comment/utils/mentionExtension';
+
+const NO_IMAGE: CommentImageState = { status: 'none' };
 
 interface UseCommentEditorOptions {
   boardId: string;
@@ -19,7 +22,13 @@ interface UseCommentEditorOptions {
   placeholder: string;
   initialContent?: string | ProseMirrorDoc;
   disabled?: boolean;
-  onSubmit: (content: string, contentJson: ProseMirrorDoc) => Promise<void>;
+  onSubmit: (content: string, contentJson: ProseMirrorDoc, imagePath?: string) => Promise<void>;
+  /** Pending attachment; absent when the editor does not accept images. */
+  image?: CommentImageState;
+  /** Reserves room inside the box for an overlaid toolbar, keeping the box height unchanged for short text. */
+  reserveToolbarSpace?: boolean;
+  /** Called after a successful submit so the attachment slot can be emptied without deleting the file. */
+  onImageConsumed?: () => void;
 }
 
 /**
@@ -34,6 +43,9 @@ export function useCommentEditor({
   initialContent = '',
   disabled = false,
   onSubmit,
+  image = NO_IMAGE,
+  reserveToolbarSpace = false,
+  onImageConsumed,
 }: UseCommentEditorOptions) {
   const { data: members = [] } = useBoardMembers(boardId);
 
@@ -70,6 +82,7 @@ export function useCommentEditor({
         'aria-label': placeholder,
         class: cn(
           'min-h-[90px] w-full rounded-md border border-input bg-background px-3 py-2 text-base',
+          reserveToolbarSpace && 'pb-11',
           'focus:outline-none focus-visible:ring-1 focus-visible:ring-ring',
           // Visible left border on blockquote so applying "> " has feedback
           // in the editor itself, not just after posting.
@@ -84,12 +97,13 @@ export function useCommentEditor({
   const handleSubmit = async () => {
     if (!editor || submitting || disabled) return;
     const content = editor.getHTML();
-    if (!editor.getText().trim()) return;
+    if (!canSubmitComment({ hasText: !!editor.getText().trim(), image })) return;
     const contentJson = editor.getJSON() as ProseMirrorDoc;
     setSubmitting(true);
     try {
-      await onSubmit(content, contentJson);
+      await onSubmit(content, contentJson, image.status === 'uploaded' ? image.path : undefined);
       editor.commands.clearContent();
+      onImageConsumed?.();
     } catch {
       // draft retained
     } finally {

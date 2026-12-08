@@ -11,6 +11,7 @@ describe('댓글 로우를 도메인 모델로 매핑할 때', () => {
       user_name: '작성자',
       user_profile_image: 'https://img/snap.png',
       created_at: '2026-01-01T00:00:00.000Z',
+      image_path: null,
       content_json: null,
       author: { nickname: '단짝', profile_photo_url: 'https://img/live.png' },
     });
@@ -34,6 +35,7 @@ describe('댓글 로우를 도메인 모델로 매핑할 때', () => {
       user_name: '작성자',
       user_profile_image: 'https://img/snap.png',
       created_at: '2026-01-01T00:00:00.000Z',
+      image_path: null,
       content_json: null,
       author: null,
     });
@@ -49,6 +51,7 @@ describe('댓글 로우를 도메인 모델로 매핑할 때', () => {
       user_name: '작성자',
       user_profile_image: null,
       created_at: '2026-01-01T00:00:00.000Z',
+      image_path: null,
       content_json: null,
       author: null,
     });
@@ -73,6 +76,7 @@ describe('댓글 로우를 도메인 모델로 매핑할 때', () => {
       user_name: '작성자',
       user_profile_image: 'https://img/snap.png',
       created_at: '2026-01-01T00:00:00.000Z',
+      image_path: null,
       content_json: doc,
       author: null,
     });
@@ -88,10 +92,27 @@ describe('댓글 로우를 도메인 모델로 매핑할 때', () => {
       user_name: '작성자',
       user_profile_image: 'https://img/snap.png',
       created_at: '2026-01-01T00:00:00.000Z',
+      image_path: null,
       content_json: null,
       author: null,
     });
 
     expect(comment.contentJson).toBeUndefined();
+  });
+
+  it('image_path가 있으면 imagePath로, 없으면 비워 둔다', () => {
+    const base = {
+      id: 'c1',
+      content: '',
+      user_id: 'u1',
+      user_name: '작성자',
+      user_profile_image: null,
+      created_at: '2026-01-01T00:00:00.000Z',
+      content_json: null,
+      author: null,
+    };
+
+    expect(mapToComment({ ...base, image_path: 'u1/20260101/a.png' }).imagePath).toBe('u1/20260101/a.png');
+    expect(mapToComment({ ...base, image_path: null }).imagePath).toBeUndefined();
   });
 });

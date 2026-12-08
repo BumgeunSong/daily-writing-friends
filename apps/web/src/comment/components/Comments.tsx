@@ -55,9 +55,9 @@ const Comments: React.FC<CommentsProps> = ({
   };
   const placeholder = getPlaceholder();
 
-  const handleSubmit = async (content: string, contentJson: ProseMirrorDoc) => {
+  const handleSubmit = async (content: string, contentJson: ProseMirrorDoc, imagePath?: string) => {
     try {
-      await addComment.mutateAsync({ content, contentJson });
+      await addComment.mutateAsync({ content, contentJson, imagePath });
     } catch (e) {
       toast.error('댓글을 등록하는 중 문제가 발생했습니다. 다시 시도해 주세요.', {
         position: 'bottom-center',
@@ -85,6 +85,7 @@ const Comments: React.FC<CommentsProps> = ({
       <div className='mt-6 space-y-4 border-t border-border pt-6'>
         <MentionableInput
           boardId={boardId}
+          allowImage
           onSubmit={handleSubmit}
           placeholder={placeholder}
         />

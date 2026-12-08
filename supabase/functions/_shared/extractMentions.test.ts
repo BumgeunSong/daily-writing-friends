@@ -211,3 +211,28 @@ Deno.test('contentPreviewText', async (t) => {
     assertEquals(contentPreviewText(null, undefined), '');
   });
 });
+
+Deno.test('contentPreviewText: 이미지 대체', async (t) => {
+  const textDoc = {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: '안녕' }] }],
+  };
+  const emptyDoc = { type: 'doc', content: [{ type: 'paragraph' }] };
+
+  await t.step('텍스트가 없고 이미지가 있으면 이미지', () => {
+    assertEquals(contentPreviewText(emptyDoc, '<p></p>', 'u/a.png'), '이미지');
+  });
+
+  await t.step('content_json이 null이어도 이미지만 있으면 이미지', () => {
+    assertEquals(contentPreviewText(null, '', 'u/a.png'), '이미지');
+  });
+
+  await t.step('텍스트가 있으면 이미지가 있어도 텍스트 유지', () => {
+    assertEquals(contentPreviewText(textDoc, '<p>안녕</p>', 'u/a.png'), '안녕');
+  });
+
+  await t.step('이미지가 없으면 빈 문자열 유지', () => {
+    assertEquals(contentPreviewText(emptyDoc, '<p></p>', null), '');
+    assertEquals(contentPreviewText(emptyDoc, '<p></p>'), '');
+  });
+});
