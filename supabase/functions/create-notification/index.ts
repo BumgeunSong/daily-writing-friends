@@ -98,7 +98,7 @@ serve(async (req) => {
       case 'reaction_on_comment': {
         const { data: comment } = await supabase
           .from('comments')
-          .select('user_id, post_id, content, content_json')
+          .select('user_id, post_id, content, content_json, image_path')
           .eq('id', payload.comment_id)
           .single();
         structuralRecipientId = comment?.user_id ?? null;
@@ -112,13 +112,13 @@ serve(async (req) => {
           .single();
         boardId = post?.board_id ?? null;
 
-        structuralPreview = contentPreviewText(comment?.content_json, comment?.content);
+        structuralPreview = contentPreviewText(comment?.content_json, comment?.content, comment?.image_path);
         break;
       }
       case 'reaction_on_reply': {
         const { data: reply } = await supabase
           .from('replies')
-          .select('user_id, post_id, comment_id, content, content_json')
+          .select('user_id, post_id, comment_id, content, content_json, image_path')
           .eq('id', payload.reply_id)
           .single();
         structuralRecipientId = reply?.user_id ?? null;
@@ -132,7 +132,7 @@ serve(async (req) => {
           .single();
         boardId = post?.board_id ?? null;
 
-        structuralPreview = contentPreviewText(reply?.content_json, reply?.content);
+        structuralPreview = contentPreviewText(reply?.content_json, reply?.content, reply?.image_path);
         break;
       }
     }
@@ -146,12 +146,12 @@ serve(async (req) => {
     if (payload.type === 'comment_on_post' && payload.comment_id) {
       const { data: comment } = await supabase
         .from('comments')
-        .select('content, content_json')
+        .select('content, content_json, image_path')
         .eq('id', payload.comment_id)
         .single();
       mentionType = MENTION_ON_COMMENT;
       mentionContentJson = comment?.content_json ?? null;
-      mentionPreview = contentPreviewText(comment?.content_json, comment?.content);
+      mentionPreview = contentPreviewText(comment?.content_json, comment?.content, comment?.image_path);
       commentId = payload.comment_id;
     } else if (
       (payload.type === 'reply_on_post' || payload.type === 'reply_on_comment') &&
@@ -159,12 +159,12 @@ serve(async (req) => {
     ) {
       const { data: reply } = await supabase
         .from('replies')
-        .select('content, content_json, post_id')
+        .select('content, content_json, post_id, image_path')
         .eq('id', payload.reply_id)
         .single();
       mentionType = MENTION_ON_REPLY;
       mentionContentJson = reply?.content_json ?? null;
-      mentionPreview = contentPreviewText(reply?.content_json, reply?.content);
+      mentionPreview = contentPreviewText(reply?.content_json, reply?.content, reply?.image_path);
       replyId = payload.reply_id;
       // Canonical post_id for the mention_on_reply idempotency key: derive it
       // from the reply itself so both trigger calls agree regardless of how

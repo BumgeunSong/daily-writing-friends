@@ -107,11 +107,16 @@ export function htmlToPlainText(html: unknown): string {
 /**
  * 알림 미리보기 평문을 만든다. content_json이 있으면 그 트리를 평문화하고, 없으면
  * 레거시 HTML content에서 태그를 벗긴다. 네 곳의 fallback이 이 함수를 거쳐 HTML
- * 태그가 미리보기로 새는 것을 한곳에서 막는다.
+ * 태그가 미리보기로 새는 것을 한곳에서 막는다. 텍스트 없이 이미지만 있는 댓글은
+ * `이미지`로 대체한다.
  */
+export const IMAGE_PREVIEW_TEXT = '이미지';
+
 export function contentPreviewText(
   contentJson: unknown,
   contentHtml: string | null | undefined,
+  imagePath?: string | null,
 ): string {
-  return contentJson ? extractPlainText(contentJson) : htmlToPlainText(contentHtml);
+  const text = contentJson ? extractPlainText(contentJson) : htmlToPlainText(contentHtml);
+  return text === '' && imagePath ? IMAGE_PREVIEW_TEXT : text;
 }
