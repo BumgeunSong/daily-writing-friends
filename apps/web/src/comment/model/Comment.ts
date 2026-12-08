@@ -21,5 +21,7 @@ export interface Comment {
    * comments written before dual-write; `content` remains the derived cache.
    */
   contentJson?: ProseMirrorDoc;
+  /** Storage path in the comment-images bucket; absent when no image is attached. Immutable once posted. */
+  imagePath?: string;
   createdAt: FirebaseTimestamp;
 }

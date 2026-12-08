@@ -9,11 +9,11 @@ import { parseContentJson, toContentJson } from '@/shared/external/proseMirrorCo
 
 type ReplyRow = Pick<
   Database['public']['Tables']['replies']['Row'],
-  'id' | 'content' | 'content_json' | 'user_id' | 'user_name' | 'user_profile_image' | 'created_at'
+  'id' | 'content' | 'content_json' | 'image_path' | 'user_id' | 'user_name' | 'user_profile_image' | 'created_at'
 > & { author: AuthorEmbed | AuthorEmbed[] | null };
 
 const REPLY_SELECT =
-  `id, content, content_json, user_id, user_name, user_profile_image, created_at, ${AUTHOR_EMBED_SELECT}`;
+  `id, content, content_json, image_path, user_id, user_name, user_profile_image, created_at, ${AUTHOR_EMBED_SELECT}`;
 
 /** Pure: project a replies row (with its joined author) onto the domain Reply. */
 export function mapToReply(row: ReplyRow): Reply {
@@ -21,6 +21,7 @@ export function mapToReply(row: ReplyRow): Reply {
     id: row.id,
     content: row.content,
     contentJson: parseContentJson(row.content_json),
+    imagePath: row.image_path ?? undefined,
     userId: row.user_id,
     userName: row.user_name,
     userProfileImage: row.user_profile_image || '',
@@ -41,6 +42,7 @@ export async function createReply(
   userName: string,
   userProfileImage: string,
   contentJson?: ProseMirrorDoc,
+  imagePath?: string,
 ) {
   const supabase = getSupabaseClient();
   const id = crypto.randomUUID();
@@ -55,6 +57,7 @@ export async function createReply(
     user_profile_image: userProfileImage,
     content,
     content_json: contentJson ? toContentJson(contentJson) : null,
+    image_path: imagePath ?? null,
     created_at: createdAt,
   }));
 }
