@@ -7,6 +7,7 @@
 /** 로그인할 수 없는 매글푸들 user의 고정 id. 환경과 무관하게 같다. */
 export const MAEGEUL_POODLE_USER_ID = '00000000-0000-4000-8000-00000000d001';
 export const MAEGEUL_POODLE_NAME = '매글푸들';
+export const MAEGEUL_POODLE_AVATAR_URL = '/maegeul-poodle-avatar.webp';
 
 /** 뱃지 문구와 CTA 라벨의 최대 글자 수. */
 export const NOTICE_TEXT_MAX_LENGTH = 20;
@@ -16,10 +17,14 @@ export function isMaegeulPoodle(userId: string | null | undefined): boolean {
   return userId === MAEGEUL_POODLE_USER_ID;
 }
 
-export type NoticeCtaTarget = { kind: 'internal' | 'external'; href: string };
+export interface NoticeCtaTarget {
+  kind: 'internal' | 'external';
+  href: string;
+}
 
 // 공백, 제어문자, 역슬래시는 어떤 위치에서도 허용하지 않는다.
-const FORBIDDEN_URL_CHARS = /[\s\u0000-\u001f\u007f\\]/;
+const FORBIDDEN_URL_CHARS = /[\s\\]/;
+const hasControlChar = (text: string) => [...text].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f);
 // "/"로 시작하되 "//"(프로토콜 상대)는 제외한다.
 const INTERNAL_PATH = /^\/(?!\/)/;
 const EXTERNAL_HTTPS = /^https:\/\/[^/]/;
@@ -30,7 +35,7 @@ const EXTERNAL_HTTPS = /^https:\/\/[^/]/;
  * 들어가 있어도 위험한 링크는 만들어지지 않는다.
  */
 export function parseNoticeCtaUrl(url: string | null | undefined): NoticeCtaTarget | null {
-  if (!url || url.length > NOTICE_URL_MAX_LENGTH || FORBIDDEN_URL_CHARS.test(url)) return null;
+  if (!url || url.length > NOTICE_URL_MAX_LENGTH || FORBIDDEN_URL_CHARS.test(url) || hasControlChar(url)) return null;
   if (INTERNAL_PATH.test(url)) return { kind: 'internal', href: url };
   if (EXTERNAL_HTTPS.test(url)) return { kind: 'external', href: url };
   return null;

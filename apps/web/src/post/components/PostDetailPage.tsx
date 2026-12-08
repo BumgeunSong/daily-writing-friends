@@ -6,6 +6,7 @@ import { useNavigate, useParams } from '@/shared/navigation';
 const Comments = lazy(() => import('@/comment/components/Comments'));
 import { usePostDelete } from '@/post/hooks/usePostDelete';
 import { useScrollToDeepLinkTarget } from '@/post/hooks/useScrollToDeepLinkTarget';
+import { MAEGEUL_POODLE_AVATAR_URL, MAEGEUL_POODLE_NAME } from '@/post/utils/noticeRules';
 import { postQueryKey } from '@/post/utils/postQueryKeys';
 import { fetchPost } from '@/post/utils/postUtils';
 import { useAuth } from '@/shared/hooks/useAuth';
@@ -18,6 +19,7 @@ import { useUser } from '@/user/hooks/useUser';
 import type { PostAuthorData } from './PostUserProfile';
 import { PostAdjacentButtons } from './PostAdjacentButtons';
 import { PostBackButton } from './PostBackButton';
+import { NoticeCtaButton } from './NoticeCtaButton';
 import { PostContent } from './PostContent';
 import { PostDetailHeader } from './PostDetailHeader';
 import { PostDetailLayout } from './PostDetailLayout';
@@ -40,9 +42,12 @@ export default function PostDetailPage() {
   });
 
   // PostCard에서 이미 캐시된 author 데이터 활용
-  const { userData: authorUserData, isLoading: isAuthorLoading } = useUser(post?.authorId ?? null);
-  const { data: badges } = usePostProfileBadges(post?.authorId ?? '');
-  const { data: streakData, isLoading: isStreakLoading } = usePostingStreak(post?.authorId ?? '');
+  // 공지 글(매글푸들)은 작성자 조회와 통계 조회를 하지 않는다.
+  const isNotice = !!post?.notice;
+  const statsAuthorId = isNotice ? '' : post?.authorId ?? '';
+  const { userData: authorUserData, isLoading: isAuthorLoading } = useUser(isNotice ? null : post?.authorId ?? null);
+  const { data: badges } = usePostProfileBadges(statsAuthorId);
+  const { data: streakData, isLoading: isStreakLoading } = usePostingStreak(statsAuthorId);
 
   // PostDetail은 진입 시 항상 상단부터 보여야 한다. BoardPage(긴 피드) → PostDetail(짧은 글)
   // 전환 시 브라우저가 이전 scrollY를 새 문서의 max로 클램프하므로, 그대로 두면 글의 하단
@@ -62,12 +67,16 @@ export default function PostDetailPage() {
   const isAuthor = currentUser?.uid === post.authorId;
   // post에 이미 작성 시점의 닉네임·프로필 이미지가 내장되어 있으므로,
   // useUser가 아직 로딩 중이더라도 기본 데이터가 있으면 스켈레톤을 보이지 않는다.
-  const hasEmbeddedAuthorData = !!(post.authorName || post.authorProfileImageURL);
+  const hasEmbeddedAuthorData = !!(post.authorName || post.authorProfileImageURL) || !!post.notice;
   const authorData: PostAuthorData = {
     id: post.authorId,
     displayName: authorUserData ? getUserDisplayName(authorUserData) : (post.authorName ?? '??'),
     profileImageURL: authorUserData?.profilePhotoURL || post.authorProfileImageURL || '',
   };
+  if (post.notice) {
+    authorData.displayName = MAEGEUL_POODLE_NAME;
+    authorData.profileImageURL = MAEGEUL_POODLE_AVATAR_URL;
+  }
 
   return (
     <PostDetailLayout>
@@ -89,6 +98,7 @@ export default function PostDetailPage() {
           navigate={navigate}
         />
         <PostContent post={post} isAuthor={isAuthor} />
+        {post.notice?.cta && <NoticeCtaButton cta={post.notice.cta} />}
       </PostDetailLayout.Article>
       {boardId && postId && (
         <PostDetailLayout.Actions>
@@ -96,7 +106,7 @@ export default function PostDetailPage() {
           <PostAdjacentButtons boardId={boardId} postId={postId} />
         </PostDetailLayout.Actions>
       )}
-      {postId && (
+      {postId && !post.notice && (
         <PostDetailLayout.More>
           <MoreFromAuthor authorId={post.authorId} postId={postId} />
         </PostDetailLayout.More>

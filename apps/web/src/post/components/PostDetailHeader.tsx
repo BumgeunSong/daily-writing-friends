@@ -47,8 +47,12 @@ export function PostDetailHeader({
   navigate,
   onClickProfile,
 }: PostDetailHeaderProps) {
+  // 공지의 작성자(매글푸들)는 프로필 이동을 막는다.
+  const isNotice = !!post.notice;
   const goToProfile =
-    onClickProfile === null ? null : onClickProfile ?? (() => navigate(userProfilePath(authorData.id)));
+    onClickProfile === null || isNotice
+      ? null
+      : onClickProfile ?? (() => navigate(userProfilePath(authorData.id)));
 
   return (
     <Stack asChild gap='lg'>
@@ -61,6 +65,7 @@ export function PostDetailHeader({
           badges={badges}
           streak={streak}
           isStreakLoading={isStreakLoading}
+          noticeBadge={post.notice?.badge}
         />
         <Stack gap='sm'>
           <h1 className='text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl'>

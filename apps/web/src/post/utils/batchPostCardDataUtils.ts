@@ -5,6 +5,7 @@ import { getDateKey } from '@/shared/utils/dateUtils';
 import { calculateCommentTemperature } from '@/stats/utils/commentTemperature';
 import type { WritingBadge } from '@/stats/model/WritingStats';
 import type { Post } from '@/post/model/Post';
+import { isMaegeulPoodle } from '@/post/utils/noticeRules';
 
 export interface PostCardPrefetchedData {
   authorData: PostAuthorData;
@@ -14,7 +15,8 @@ export interface PostCardPrefetchedData {
 }
 
 export function deduplicateAuthorIds(posts: Post[]): string[] {
-  return [...new Set(posts.map(p => p.authorId).filter(Boolean))];
+  // 매글푸들(공지 작성자)은 이름과 아바타가 고정이라 배치 조회와 통계 대상에서 뺀다.
+  return [...new Set(posts.map(p => p.authorId).filter((id) => Boolean(id) && !isMaegeulPoodle(id)))];
 }
 
 /**

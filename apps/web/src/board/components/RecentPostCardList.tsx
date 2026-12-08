@@ -7,6 +7,7 @@ import { useInView } from 'react-intersection-observer';
 import { useNavigate } from '@/shared/navigation';
 import PostCard from '@/post/components/PostCard';
 import { useBatchPostCardData, type PostCardPrefetchedData } from '@/post/hooks/useBatchPostCardData';
+import { usePinnedNotices } from '@/post/hooks/usePinnedNotices';
 import { useRecentPosts } from '@/post/hooks/useRecentPosts';
 import type { Post } from '@/post/model/Post';
 import { seedPostCache } from '@/post/utils/postCacheUtils';
@@ -46,6 +47,10 @@ function toPostCardEntries(pages: Post[][], baselinePageCount: number): PostCard
       staggerDelayMs: isEntering ? toStaggerDelayMs(indexInPage) : 0,
     }));
   });
+}
+
+function toPinnedNoticeEntries(pinnedNotices: Post[]): PostCardEntry[] {
+  return pinnedNotices.map((post) => ({ post, isEntering: false, staggerDelayMs: 0 }));
 }
 
 /**
@@ -146,6 +151,8 @@ function useRecentPostCardEntries(boardId: string) {
     isFetchingNextPage,
   } = useRecentPosts(boardId, POSTS_PER_PAGE);
 
+  const { data: pinnedNotices } = usePinnedNotices(boardId);
+
   const pages = postPages?.pages ?? [];
   const { data: prefetchedByAuthorId, isError: isBatchError } = useBatchPostCardData(pages);
   const baselinePageCount = useBaselinePageCount(pages.length);
@@ -157,7 +164,11 @@ function useRecentPostCardEntries(boardId: string) {
   }, [isSentinelInView, hasNextPage, fetchNextPage]);
 
   return {
-    cardEntries: toPostCardEntries(pages, baselinePageCount),
+    // pin된 공지가 맨 위, 그 아래는 기존 순서. pin된 글은 무한 스크롤 페이지에서 빠져 있어 중복이 없다.
+    cardEntries: [
+      ...toPinnedNoticeEntries(pinnedNotices ?? []),
+      ...toPostCardEntries(pages, baselinePageCount),
+    ],
     prefetchedByAuthorId,
     isBatchMode: !isBatchError,
     isLoading,

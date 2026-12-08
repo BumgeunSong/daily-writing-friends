@@ -36,6 +36,12 @@
     --chart-5: 27 87% 67%;
     --radius: 0.5rem;
 
+    /* 매글푸들 공지: 푸들 털색 계열 amber. 파랑 accent는 눌리는 요소 전용이라 겹치지 않는다. */
+    --notice-foreground: 28 80% 28%;
+    --notice-bg: 32 90% 93%;
+    --notice-border: 32 70% 80%;
+    --notice-icon: 28 75% 40%;
+
     /* View transition tokens — see hierarchical page transitions below. */
     --dwf-page-transition-duration: 280ms;
     --dwf-content-transition-duration: 560ms;
@@ -72,6 +78,10 @@
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
+    --notice-foreground: 36 85% 78%;
+    --notice-bg: 32 35% 24%;
+    --notice-border: 32 30% 32%;
+    --notice-icon: 36 80% 68%;
   }
   * {
     @apply border-border;

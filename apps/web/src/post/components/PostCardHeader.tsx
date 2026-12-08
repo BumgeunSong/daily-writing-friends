@@ -3,6 +3,7 @@ import { CardHeader } from '@/shared/ui/card';
 import type { WritingBadge } from '@/stats/model/WritingStats';
 import type { PostAuthorData} from './PostUserProfile';
 import { PostUserProfile } from './PostUserProfile';
+import { NoticePinIcon } from './NoticePinIcon';
 
 // eslint-disable-next-line @typescript-eslint/no-empty-function -- Fallback for optional click handler
 const noopClickHandler = () => {};
@@ -16,7 +17,10 @@ interface PostCardHeaderProps {
   badges?: WritingBadge[];
   streak?: boolean[];
   isStreakLoading?: boolean;
-  onClickProfile?: (e: React.MouseEvent) => void;
+  /** `null`이면 작성자를 눌러도 프로필로 이동하지 않는다(공지). */
+  onClickProfile?: ((e: React.MouseEvent) => void) | null;
+  /** 공지 카드 표시. 생략하면 일반 글 카드다. */
+  notice?: { badge: string | null; isPinned: boolean };
   isMobile?: boolean;
 }
 
@@ -30,6 +34,7 @@ export const PostCardHeader: React.FC<PostCardHeaderProps> = ({
   streak,
   isStreakLoading,
   onClickProfile,
+  notice,
   isMobile = false,
 }) => {
   return (
@@ -39,11 +44,13 @@ export const PostCardHeader: React.FC<PostCardHeaderProps> = ({
           authorData={authorData}
           isLoading={isAuthorLoading}
           isDonator={isDonator}
-          onClickProfile={onClickProfile || noopClickHandler}
+          onClickProfile={onClickProfile === null ? null : onClickProfile || noopClickHandler}
+          noticeBadge={notice?.badge}
           badges={badges}
           streak={streak}
           isStreakLoading={isStreakLoading}
         />
+        {notice?.isPinned && <NoticePinIcon />}
       </div>
       <h2
         className={`flex items-center font-semibold leading-tight text-foreground ${
