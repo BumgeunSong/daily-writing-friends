@@ -151,7 +151,11 @@ function useRecentPostCardEntries(boardId: string) {
     isFetchingNextPage,
   } = useRecentPosts(boardId, POSTS_PER_PAGE);
 
-  const { data: pinnedNotices } = usePinnedNotices(boardId);
+  const {
+    data: pinnedNotices,
+    isLoading: isPinnedLoading,
+    isError: isPinnedError,
+  } = usePinnedNotices(boardId);
 
   const pages = postPages?.pages ?? [];
   const { data: prefetchedByAuthorId, isError: isBatchError } = useBatchPostCardData(pages);
@@ -171,8 +175,9 @@ function useRecentPostCardEntries(boardId: string) {
     ],
     prefetchedByAuthorId,
     isBatchMode: !isBatchError,
-    isLoading,
-    isError,
+    // 공지 조회가 끝나기 전에 '비어있어요'를 보이거나, 공지 조회 실패를 빈 게시판으로 오해하지 않게 한다.
+    isLoading: isLoading || isPinnedLoading,
+    isError: isError || isPinnedError,
     isFetchingNextPage,
     inViewRef,
   };

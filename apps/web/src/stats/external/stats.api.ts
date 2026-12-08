@@ -1,3 +1,4 @@
+import { isMaegeulPoodle } from '@/post/utils/noticeRules';
 import type { Posting } from '@/post/model/Posting';
 import type { Database } from '@/shared/external/database.types';
 import { getSupabaseClient } from '@/shared/external/supabaseClient';
@@ -179,6 +180,10 @@ export async function fetchActivityCountsFromSupabase(
   toUserId: string,
   daysAgo: number
 ): Promise<ActivityCounts> {
+  // 매글푸들의 댓글/답글은 활동 지표에서 제외한다. 매글푸들이 한쪽이면 조회하지 않는다.
+  if (isMaegeulPoodle(fromUserId) || isMaegeulPoodle(toUserId)) {
+    return { commentings: 0, replyings: 0 };
+  }
   const supabase = getSupabaseClient();
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - daysAgo);
