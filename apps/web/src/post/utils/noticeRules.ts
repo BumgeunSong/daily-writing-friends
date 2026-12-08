@@ -87,10 +87,31 @@ export function validateNoticeCta(input: {
   return { ok: true, value: { label: label.value, url: input.url! } };
 }
 
-/** 매글푸들 이름 사칭을 막는 DB 트리거(reject_maegeul_poodle_name)와 같은 정규화로 비교한다. */
+// 공백, soft hyphen, CGJ, 한글 필러, mongolian VS, zero-width와 LRM/RLM, bidi 제어, variation selector, BOM.
+// DB 함수 normalize_name_for_comparison의 정규식과 같아야 한다.
+const INVISIBLE_NAME_CHARS =
+  // eslint-disable-next-line no-misleading-character-class -- 결합 문자와 variation selector를 일부러 문자 단위로 지운다
+  /[\s\u00ad\u034f\u115f\u1160\u3164\uffa0\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufe00-\ufe0f\ufeff]/g;
+
+/**
+ * 이름 비교용 정규화: NFKC, 보이지 않는 문자 제거, 다시 NFKC, 소문자.
+ * 필러가 NFD 자모 사이에 끼어 있어도 제거 후 한 번 더 합쳐 완성형이 되도록 두 번 정규화한다.
+ * DB 트리거(reject_maegeul_poodle_name)와 같은 규칙이다.
+ */
+export function normalizeNameForComparison(name: string): string {
+  return name.normalize('NFKC').replace(INVISIBLE_NAME_CHARS, '').normalize('NFKC').toLowerCase();
+}
+
+/** 매글푸들 이름 사칭을 막는 DB 트리거와 같은 정규화로 비교한다. */
 export function isMaegeulPoodleName(name: string | null | undefined): boolean {
   if (!name) return false;
-  return name.toLowerCase().replace(/[\s\u200b-\u200d\u2060\ufeff]/g, '') === MAEGEUL_POODLE_NAME;
+  return normalizeNameForComparison(name) === MAEGEUL_POODLE_NAME;
+}
+
+/** 예약된 이름이면 null로 바꾼다. 외부 계정(Google 등)의 표시 이름을 그대로 저장하기 전에 쓴다. */
+export function withoutReservedName(name: string | null | undefined): string | null {
+  if (!name || isMaegeulPoodleName(name)) return null;
+  return name;
 }
 
 export const RESERVED_NAME_MESSAGE = `"${MAEGEUL_POODLE_NAME}"은 공지 캐릭터의 이름이라 사용할 수 없어요. 다른 이름을 입력해 주세요.`;

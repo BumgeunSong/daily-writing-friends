@@ -1,4 +1,5 @@
 import type { Board } from '@/board/model/Board';
+import { RESERVED_NAME_MESSAGE, isReservedNameError } from '@/post/utils/noticeRules';
 
 export interface OnboardingHeader {
   title: string;
@@ -84,5 +85,7 @@ export function isSubmitDisabled(input: SubmitDisabledInput): boolean {
 export const SUBMIT_ERROR_FALLBACK = '신청에 실패했습니다. 잠시 후 다시 시도해주세요.';
 
 export function getSubmitErrorMessage(err: unknown): string {
+  // 사칭 방지 트리거 오류는 PostgrestError라 Error가 아닐 수 있다. 일반 문구로 떨어뜨리지 않는다.
+  if (isReservedNameError(err)) return RESERVED_NAME_MESSAGE;
   return err instanceof Error ? err.message : SUBMIT_ERROR_FALLBACK;
 }

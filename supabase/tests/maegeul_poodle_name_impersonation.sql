@@ -42,6 +42,8 @@ VALUES ('p-admin', 't-board', '00000000-0000-0000-0000-0000000000a1', '매글푸
 UPDATE public.users SET nickname = '매글푸들' WHERE id = '00000000-0000-0000-0000-0000000000a1';
 UPDATE public.users SET nickname = '철수' WHERE id = '00000000-0000-0000-0000-0000000000a1';
 
+INSERT INTO public.comments (id, post_id, user_id, user_name, content) VALUES ('c-seed', 'p-admin', '00000000-0000-0000-0000-0000000000a1', '철수', 'c');
+
 -- 2) 클라이언트 역할(authenticated)로 전환해 검사한다. RLS가 행을 걸러내지 않도록 JWT sub를 맞춘다.
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
@@ -53,7 +55,14 @@ DECLARE
   name TEXT;
 BEGIN
   -- 거부: 변형 표기까지
-  FOREACH name IN ARRAY ARRAY['매글푸들', ' 매글푸들 ', '매 글 푸 들', E'매글 푸들', E'매글​푸들'] LOOP
+  FOREACH name IN ARRAY ARRAY[
+    '매글푸들', ' 매글푸들 ', '매 글 푸 들',
+    E'매글\u00a0푸들', E'매글\u200b푸들', E'매글\u200e푸들', E'매글\u200f푸들',
+    E'\u1106\u1162\u1100\u1173\u11af\u1111\u116e\u1103\u1173\u11af',   -- NFD 자모
+    E'매글\u00ad푸들', E'매\u034f글푸들', E'매글\u3164푸들', E'매글\uffa0푸들', E'매글\u115f푸들',
+    E'\u202a매글푸들\u202c', E'\u2066매글푸들\u2069', E'매글\u180e푸들', E'매글푸들\ufe0f',
+    E'\u1106\u3164\u1162글푸들'
+  ] LOOP
     PERFORM pg_temp.expect_rejected(format('UPDATE public.users SET nickname = %L WHERE id = %L', name, member), 'nickname ' || name);
     PERFORM pg_temp.expect_rejected(format('UPDATE public.users SET real_name = %L WHERE id = %L', name, member), 'real_name ' || name);
     PERFORM pg_temp.expect_rejected(
@@ -65,11 +74,25 @@ BEGIN
     PERFORM pg_temp.expect_rejected(
       format('INSERT INTO public.likes (id, post_id, user_id, user_name) VALUES (''l-%s'', ''p-admin'', %L, %L)', md5(name), member, name),
       'like user_name ' || name);
+    PERFORM pg_temp.expect_rejected(
+      format('INSERT INTO public.replies (id, comment_id, post_id, user_id, user_name, content) VALUES (''r-%s'', ''c-seed'', ''p-admin'', %L, %L, ''c'')', md5(name), member, name),
+      'reply user_name ' || name);
+    PERFORM pg_temp.expect_rejected(
+      format('INSERT INTO public.reactions (id, user_id, reaction_type, user_name, comment_id) VALUES (''x-%s'', %L, ''like'', %L, ''c-seed'')', md5(name), member, name),
+      'reaction user_name ' || name);
+    -- INSERT 경로의 real_name, nickname도 막는다(가입 시 INSERT).
+    PERFORM pg_temp.expect_rejected(
+      format('INSERT INTO public.users (id, real_name) VALUES (%L, %L)', '00000000-0000-0000-0000-0000000000c1', name),
+      'users INSERT real_name ' || name);
+    PERFORM pg_temp.expect_rejected(
+      format('INSERT INTO public.users (id, nickname) VALUES (%L, %L)', '00000000-0000-0000-0000-0000000000c1', name),
+      'users INSERT nickname ' || name);
   END LOOP;
   PERFORM pg_temp.expect_rejected(format('UPDATE public.posts SET author_name = %L WHERE id = ''p-admin''', '매글푸들 '), 'post author_name update');
 
   -- 허용: 다른 글자가 붙은 이름, 일반 이름
   UPDATE public.users SET nickname = '매글푸들 팬' WHERE id = member::uuid;
+  UPDATE public.users SET nickname = '매글푸들팬' WHERE id = member::uuid;
   UPDATE public.users SET nickname = '영희' WHERE id = member::uuid;
 
   -- 허용: 이름이 바뀌지 않는 UPDATE는 기존에 같은 이름을 가진 사용자도 막지 않는다.

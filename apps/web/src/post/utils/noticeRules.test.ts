@@ -4,6 +4,7 @@ import {
   RESERVED_NAME_MESSAGE,
   isMaegeulPoodle,
   isMaegeulPoodleName,
+  withoutReservedName,
   isReservedNameError,
   parseNoticeCtaUrl,
   validateNoticeBadge,
@@ -104,11 +105,16 @@ describe('isMaegeulPoodle', () => {
 });
 
 describe('isMaegeulPoodleName', () => {
-  it.each(['매글푸들', ' 매글푸들 ', '매 글 푸 들', '매글\u00a0푸들', '매글\u200b푸들', '매글\n푸들'])('%j는 사칭이다', (name) => {
+  it.each(['매글푸들', ' 매글푸들 ', '매 글 푸 들', '매글\u00a0푸들', '매글\u200b푸들', '매글\n푸들',
+    '\u1106\u1162\u1100\u1173\u11af\u1111\u116e\u1103\u1173\u11af', // NFD 자모
+    '매글\u00ad푸들', '매\u034f글푸들', '매글\u3164푸들', '매글\uffa0푸들', '매글\u115f푸들',
+    '매글\u200e푸들', '매글\u200f푸들', '\u202a매글푸들\u202c', '\u2066매글푸들\u2069', '매글\u180e푸들', '매글푸들\ufe0f',
+    '\u1106\u3164\u1162글푸들',
+  ])('%j는 사칭이다', (name) => {
     expect(isMaegeulPoodleName(name)).toBe(true);
   });
 
-  it.each(['매글푸들 팬', '푸들', '매일글쓰기', '', null, undefined])('%j는 사칭이 아니다', (name) => {
+  it.each(['매글푸들 팬', '매글푸들팬', '푸들', '매일글쓰기', '', null, undefined])('%j는 사칭이 아니다', (name) => {
     expect(isMaegeulPoodleName(name)).toBe(false);
   });
 });
@@ -124,5 +130,14 @@ describe('isReservedNameError', () => {
 
   it('사용자용 문구에 이름과 안내가 있다', () => {
     expect(RESERVED_NAME_MESSAGE).toContain('다른 이름을 입력해 주세요');
+  });
+});
+
+describe('withoutReservedName', () => {
+  it('예약된 이름은 null, 그 외는 그대로 돌려준다', () => {
+    expect(withoutReservedName('매 글 푸 들')).toBeNull();
+    expect(withoutReservedName('철수')).toBe('철수');
+    expect(withoutReservedName(null)).toBeNull();
+    expect(withoutReservedName('')).toBeNull();
   });
 });

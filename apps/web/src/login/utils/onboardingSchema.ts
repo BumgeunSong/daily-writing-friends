@@ -1,10 +1,19 @@
 import { z } from 'zod';
+import { RESERVED_NAME_MESSAGE, isMaegeulPoodleName } from '@/post/utils/noticeRules';
 import { validateKakaoId, validatePhone } from './contactValidation';
 
 export const onboardingSchema = z
   .object({
-    realName: z.string().trim().min(2, '이름은 2글자 이상이어야 합니다.'),
-    nickname: z.string().trim().min(1, '필명을 입력해주세요.'),
+    realName: z
+      .string()
+      .trim()
+      .min(2, '이름은 2글자 이상이어야 합니다.')
+      .refine((v) => !isMaegeulPoodleName(v), RESERVED_NAME_MESSAGE),
+    nickname: z
+      .string()
+      .trim()
+      .min(1, '필명을 입력해주세요.')
+      .refine((v) => !isMaegeulPoodleName(v), RESERVED_NAME_MESSAGE),
     phone: z.string(),
     kakaoId: z.string(),
     referrer: z.string(),
