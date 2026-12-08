@@ -594,6 +594,10 @@ export type Database = {
           updated_at: string
           visibility: string | null
           week_days_from_first_day: number | null
+          notice_badge: string | null
+          notice_cta_label: string | null
+          notice_cta_url: string | null
+          notice_pinned_at: string | null
         }
         Insert: {
           author_id: string
@@ -614,6 +618,10 @@ export type Database = {
           updated_at?: string
           visibility?: string | null
           week_days_from_first_day?: number | null
+          notice_badge?: string | null
+          notice_cta_label?: string | null
+          notice_cta_url?: string | null
+          notice_pinned_at?: string | null
         }
         Update: {
           author_id?: string
@@ -634,6 +642,10 @@ export type Database = {
           updated_at?: string
           visibility?: string | null
           week_days_from_first_day?: number | null
+          notice_badge?: string | null
+          notice_cta_label?: string | null
+          notice_cta_url?: string | null
+          notice_pinned_at?: string | null
         }
         Relationships: [
           {
@@ -1001,6 +1013,11 @@ export type Database = {
           updated_at: string | null
           visibility: string | null
           week_days_from_first_day: number | null
+          is_notice: boolean | null
+          notice_badge: string | null
+          notice_cta_label: string | null
+          notice_cta_url: string | null
+          notice_pinned_at: string | null
         }
         Relationships: [
           {
