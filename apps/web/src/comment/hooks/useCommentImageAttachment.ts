@@ -57,7 +57,7 @@ export function useCommentImageAttachment() {
       const attempt = attemptRef.current;
       dispatch({ type: 'select', previewUrl: URL.createObjectURL(file) });
 
-      let path: string | null = null;
+      let path: string;
       try {
         const uid = await getCurrentUserId();
         path = buildCommentImagePath(uid, file, new Date(), crypto.randomUUID());

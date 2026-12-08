@@ -8,6 +8,7 @@ import { useUser } from '@/user/hooks/useUser';
 interface CreateReplyInput {
   content: string;
   contentJson?: ProseMirrorDoc;
+  imagePath?: string;
 }
 
 export function useCreateReply(boardId: string, postId: string, commentId: string) {
@@ -16,7 +17,7 @@ export function useCreateReply(boardId: string, postId: string, commentId: strin
   const { userData } = useUser(currentUser?.uid);
 
   return useMutation(
-    async ({ content, contentJson }: CreateReplyInput) => {
+    async ({ content, contentJson, imagePath }: CreateReplyInput) => {
       if (!currentUser) throw new Error('로그인이 필요합니다.');
       return createReply(
         boardId,
@@ -27,6 +28,7 @@ export function useCreateReply(boardId: string, postId: string, commentId: strin
         userData?.nickname ?? currentUser.displayName ?? '',
         userData?.profilePhotoURL ?? currentUser.photoURL ?? '',
         contentJson,
+        imagePath,
       );
     },
     {

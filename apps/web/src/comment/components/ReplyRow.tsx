@@ -1,6 +1,8 @@
 import { Edit, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { CommentContent } from '@/comment/components/CommentContent';
+import { CommentImage } from '@/comment/components/CommentImage';
+import { hasVisibleText } from '@/comment/utils/commentImage';
 import { CommentHeader } from '@/comment/components/CommentHeader';
 import { MentionableInput } from '@/comment/components/MentionableInput';
 import ReactionList from '@/comment/components/ReactionList';
@@ -70,13 +72,16 @@ const ReplyRow: React.FC<ReplyRowProps> = ({ boardId, reply, commentId, postId, 
             placeholder={REPLY_PLACEHOLDER}
           />
         ) : (
-          <CommentContent
-            content={reply.content}
-            contentJson={reply.contentJson}
-            className='prose prose-slate whitespace-pre-wrap dark:prose-invert'
-          />
+          hasVisibleText(reply.content) && (
+            <CommentContent
+              content={reply.content}
+              contentJson={reply.contentJson}
+              className='prose prose-slate whitespace-pre-wrap dark:prose-invert'
+            />
+          )
         )}
       </div>
+      {reply.imagePath && <CommentImage path={reply.imagePath} />}
 
       <ReactionList entity={{ type: 'reply', boardId, postId, commentId, replyId: reply.id }} />
     </div>

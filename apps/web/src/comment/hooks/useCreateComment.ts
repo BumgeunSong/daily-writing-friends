@@ -8,6 +8,7 @@ import { useUser } from '@/user/hooks/useUser';
 interface CreateCommentInput {
   content: string;
   contentJson?: ProseMirrorDoc;
+  imagePath?: string;
 }
 
 export function useCreateComment(boardId: string, postId: string) {
@@ -16,7 +17,7 @@ export function useCreateComment(boardId: string, postId: string) {
   const { userData } = useUser(currentUser?.uid);
 
   return useMutation(
-    async ({ content, contentJson }: CreateCommentInput) => {
+    async ({ content, contentJson, imagePath }: CreateCommentInput) => {
       if (!currentUser) throw new Error('로그인이 필요합니다.');
       return createComment(
         boardId,
@@ -26,6 +27,7 @@ export function useCreateComment(boardId: string, postId: string) {
         userData?.nickname ?? currentUser.displayName ?? '',
         userData?.profilePhotoURL ?? currentUser.photoURL ?? '',
         contentJson,
+        imagePath,
       );
     },
     {

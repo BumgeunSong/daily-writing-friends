@@ -90,6 +90,11 @@ export function buildCommentImagePath(
   uniqueId: string,
 ): string {
   const extension = FORMATS.find((f) => f.mime === file.type)?.extension ?? 'jpg';
-  const dateFolder = now.toISOString().slice(0, 10).replaceAll('-', '');
+  const dateFolder = now.toISOString().slice(0, 10).replace(/-/g, '');
   return `${uid}/${dateFolder}/${uniqueId}.${extension}`;
+}
+
+/** True when the stored comment HTML has any text; image-only comments store an empty paragraph. */
+export function hasVisibleText(contentHtml: string): boolean {
+  return contentHtml.replace(/<[^>]*>/g, '').trim() !== '';
 }

@@ -4,6 +4,7 @@ import {
   canSubmitComment,
   commentImageReducer,
   formatFileSize,
+  hasVisibleText,
   validateCommentImage,
   type CommentImageState,
 } from '@/comment/utils/commentImage';
@@ -155,5 +156,21 @@ describe('buildCommentImagePath', () => {
     expect(
       buildCommentImagePath('u', fileOf('x.jpeg', 'image/jpeg'), new Date('2026-01-02T00:00:00Z'), 'i'),
     ).toBe('u/20260102/i.jpg');
+  });
+});
+
+describe('hasVisibleText', () => {
+  it('빈 단락만 있는 이미지 전용 댓글은 본문이 없다', () => {
+    expect(hasVisibleText('<p></p>')).toBe(false);
+    expect(hasVisibleText('')).toBe(false);
+    expect(hasVisibleText('<p> <br></p>')).toBe(false);
+  });
+
+  it('글자가 있으면 본문이 있다', () => {
+    expect(hasVisibleText('<p>안녕</p>')).toBe(true);
+  });
+
+  it('멘션이나 인용 안의 글자도 본문으로 센다', () => {
+    expect(hasVisibleText('<blockquote><p>인용</p></blockquote><p></p>')).toBe(true);
   });
 });
