@@ -37,6 +37,17 @@ CREATE POLICY "Users can upload comment images to their own folder"
     AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
   );
 
+-- Storage's remove() reads the row before deleting it, so DELETE alone is a silent no-op:
+-- the owner needs SELECT on their own folder too. Reads of the files themselves go through
+-- the public bucket URL and do not use this policy.
+DROP POLICY IF EXISTS "Users can read their own comment images" ON storage.objects;
+CREATE POLICY "Users can read their own comment images"
+  ON storage.objects FOR SELECT TO authenticated
+  USING (
+    bucket_id = 'comment-images'
+    AND (storage.foldername(name))[1] = (SELECT auth.uid())::text
+  );
+
 -- Owner may remove an unsubmitted upload. Once a comment/reply references the file the
 -- policy no longer matches, so a posted image cannot be removed behind its comment.
 DROP POLICY IF EXISTS "Users can delete their unreferenced comment images" ON storage.objects;
@@ -49,12 +60,74 @@ CREATE POLICY "Users can delete their unreferenced comment images"
     AND NOT EXISTS (SELECT 1 FROM public.replies r WHERE r.image_path = name)
   );
 
+-- Own folder, and no traversal/empty/dot segments (same rule as the delete function's
+-- isValidCommentImagePath): a path like `{uid}/../{other}/x.png` must not pass.
+ALTER TABLE public.comments DROP CONSTRAINT IF EXISTS comments_image_path_own_folder;
 ALTER TABLE public.comments
   ADD CONSTRAINT comments_image_path_own_folder
-  CHECK (image_path IS NULL OR image_path LIKE user_id || '/%');
+  CHECK (
+    image_path IS NULL OR (
+      image_path LIKE user_id || '/%'
+      AND image_path !~ '(^|/)\.{1,2}(/|$)'
+      AND image_path !~ '//'
+      AND image_path !~ '/$'
+    )
+  );
+ALTER TABLE public.replies DROP CONSTRAINT IF EXISTS replies_image_path_own_folder;
 ALTER TABLE public.replies
   ADD CONSTRAINT replies_image_path_own_folder
-  CHECK (image_path IS NULL OR image_path LIKE user_id || '/%');
+  CHECK (
+    image_path IS NULL OR (
+      image_path LIKE user_id || '/%'
+      AND image_path !~ '(^|/)\.{1,2}(/|$)'
+      AND image_path !~ '//'
+      AND image_path !~ '/$'
+    )
+  );
+
+-- One file, one comment/reply: deleting a row removes its file, so a shared path would
+-- break the other row's image.
+CREATE UNIQUE INDEX IF NOT EXISTS comments_image_path_key
+  ON public.comments (image_path) WHERE image_path IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS replies_image_path_key
+  ON public.replies (image_path) WHERE image_path IS NOT NULL;
+
+-- On insert the referenced object must exist in the bucket and must not already be used by
+-- the other table (the unique indexes only cover one table each).
+CREATE OR REPLACE FUNCTION public.validate_new_image_path() RETURNS TRIGGER
+SECURITY DEFINER
+SET search_path = public, storage
+AS $$
+BEGIN
+  IF NEW.image_path IS NULL THEN
+    RETURN NEW;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.objects WHERE bucket_id = 'comment-images' AND name = NEW.image_path
+  ) THEN
+    RAISE EXCEPTION 'image_path does not exist in comment-images';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.comments WHERE image_path = NEW.image_path)
+     OR EXISTS (SELECT 1 FROM public.replies WHERE image_path = NEW.image_path) THEN
+    RAISE EXCEPTION 'image_path is already used';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+REVOKE EXECUTE ON FUNCTION public.validate_new_image_path() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS comments_validate_image_path ON public.comments;
+CREATE TRIGGER comments_validate_image_path
+  BEFORE INSERT ON public.comments
+  FOR EACH ROW WHEN (NEW.image_path IS NOT NULL)
+  EXECUTE FUNCTION public.validate_new_image_path();
+
+DROP TRIGGER IF EXISTS replies_validate_image_path ON public.replies;
+CREATE TRIGGER replies_validate_image_path
+  BEFORE INSERT ON public.replies
+  FOR EACH ROW WHEN (NEW.image_path IS NOT NULL)
+  EXECUTE FUNCTION public.validate_new_image_path();
 
 -- Posted images are immutable: the edit UI has no image control, and the API must not
 -- offer one either.
