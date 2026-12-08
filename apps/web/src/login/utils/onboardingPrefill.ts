@@ -1,3 +1,4 @@
+import { withoutReservedName } from '@/post/utils/noticeRules';
 import type { User } from '@/user/model/User';
 import { ONBOARDING_FORM_DEFAULTS, type OnboardingFormSchema } from './onboardingSchema';
 
@@ -24,7 +25,7 @@ export function buildPrefillFormValues(
   if (existing) {
     return {
       realName: existing.realName ?? '',
-      nickname: existing.nickname ?? displayName ?? '',
+      nickname: existing.nickname ?? withoutReservedName(displayName) ?? '',
       phone: existing.phoneNumber ?? '',
       kakaoId: existing.kakaoId ?? '',
       referrer: existing.referrer ?? '',
@@ -33,6 +34,6 @@ export function buildPrefillFormValues(
   }
   return {
     ...ONBOARDING_FORM_DEFAULTS,
-    nickname: displayName ?? '',
+    nickname: withoutReservedName(displayName) ?? '',
   };
 }

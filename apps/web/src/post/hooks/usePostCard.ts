@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import type { PostAuthorData } from '@/post/components/PostUserProfile';
 import type { PostCardPrefetchedData } from '@/post/hooks/useBatchPostCardData';
 import { type Post, PostVisibility } from '@/post/model/Post';
+import { MAEGEUL_POODLE_AVATAR_URL, MAEGEUL_POODLE_NAME } from '@/post/utils/noticeRules';
 import { renderPostPreviewHtml } from '@/shared/content/contentUtils';
 import { devLog } from '@/shared/utils/devLog';
 import { usePostingStreak } from '@/stats/hooks/usePostingStreak';
@@ -36,7 +37,9 @@ export const usePostCard = (
   isBatchMode?: boolean,
 ): UsePostCardReturn => {
   // Disable individual fetches when batch mode is active (prevents race condition N+1)
-  const skipIndividual = !!isBatchMode;
+  // 공지 글은 고정된 작성자(매글푸들)를 쓰고 통계 조회를 하지 않는다.
+  const isNotice = !!post.notice;
+  const skipIndividual = !!isBatchMode || isNotice;
   const { userData, isLoading: isAuthorLoading } = useUser(skipIndividual ? null : post.authorId);
   const { data: badges } = usePostProfileBadges(skipIndividual ? '' : post.authorId);
   const { data: streakData, isLoading: isStreakLoading } = usePostingStreak(skipIndividual ? '' : post.authorId);
@@ -49,6 +52,13 @@ export const usePostCard = (
   );
 
   const authorData: PostAuthorData = useMemo(() => {
+    if (isNotice) {
+      return {
+        id: post.authorId,
+        displayName: MAEGEUL_POODLE_NAME,
+        profileImageURL: MAEGEUL_POODLE_AVATAR_URL,
+      };
+    }
     if (prefetched) {
       return {
         ...prefetched.authorData,
@@ -61,7 +71,7 @@ export const usePostCard = (
       displayName: userData ? getUserDisplayName(userData) : post.authorName,
       profileImageURL: userData?.profilePhotoURL || post.authorProfileImageURL || '',
     };
-  }, [prefetched, post.authorId, userData, post.authorName, post.authorProfileImageURL]);
+  }, [isNotice, prefetched, post.authorId, userData, post.authorName, post.authorProfileImageURL]);
 
   // Diagnostic: batch mode active but no prefetched data for this author.
   // The grace period suppresses transient loading-phase misses — if prefetched
@@ -69,7 +79,7 @@ export const usePostCard = (
   // A persistent miss (fetcher dropped from Promise.all, author missing from map)
   // still fires after the grace period. Production no-op via devLog.
   useEffect(() => {
-    if (!isBatchMode || prefetched || !post.authorId) return;
+    if (!isBatchMode || isNotice || prefetched || !post.authorId) return;
     const timer = setTimeout(() => {
       devLog({
         category: 'usePostCard',
@@ -79,14 +89,14 @@ export const usePostCard = (
       });
     }, BATCH_DATA_MISS_GRACE_MS);
     return () => clearTimeout(timer);
-  }, [isBatchMode, prefetched, post.authorId]);
+  }, [isBatchMode, isNotice, prefetched, post.authorId]);
 
   return {
     authorData,
-    isAuthorLoading: prefetched ? false : isAuthorLoading,
-    badges: prefetched ? prefetched.badges : badges,
-    streak: prefetched ? prefetched.streak : streakData?.streak,
-    isStreakLoading: prefetched ? false : isStreakLoading,
+    isAuthorLoading: isNotice || prefetched ? false : isAuthorLoading,
+    badges: isNotice ? undefined : prefetched ? prefetched.badges : badges,
+    streak: isNotice ? undefined : prefetched ? prefetched.streak : streakData?.streak,
+    isStreakLoading: isNotice || prefetched ? false : isStreakLoading,
     isPrivate,
     isDonator: prefetched?.isDonator ?? false,
     contentPreview,

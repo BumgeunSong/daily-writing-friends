@@ -114,3 +114,17 @@ describe('buildPrefillFormValues', () => {
     expect(values.activeContactTab).toBe('phone');
   });
 });
+
+describe('buildPrefillFormValues 예약된 표시 이름', () => {
+  it('신규 가입자의 표시 이름이 매글푸들이면 닉네임을 비워 직접 입력하게 한다', () => {
+    expect(buildPrefillFormValues(null, '매글푸들').nickname).toBe('');
+  });
+
+  it('기존 사용자에게 닉네임이 없을 때도 예약된 표시 이름을 채우지 않는다', () => {
+    expect(buildPrefillFormValues(makeUser(), '매 글 푸 들').nickname).toBe('');
+  });
+
+  it('정상 표시 이름은 그대로 채운다', () => {
+    expect(buildPrefillFormValues(null, '철수').nickname).toBe('철수');
+  });
+});

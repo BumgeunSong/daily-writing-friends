@@ -1,3 +1,4 @@
+import { isMaegeulPoodle } from '@/post/utils/noticeRules';
 import ComposedAvatar from '@/shared/ui/ComposedAvatar';
 import { userProfilePath } from '@/shared/constants/routes';
 import { useNavigate } from '@/shared/navigation';
@@ -83,15 +84,19 @@ export function CommentHeader({
 }: CommentHeaderProps) {
   // Always call the hook to satisfy the rules of hooks, but disable the fetch
   // when badges are supplied directly (preview / static data).
+  // 매글푸들(공지 캐릭터)은 프로필이 없고 통계 배지도 없다.
+  const isPoodle = isMaegeulPoodle(userId);
   const { data: fetchedBadges } = usePostProfileBadges(userId, {
-    enabled: providedBadges === undefined,
+    enabled: providedBadges === undefined && !isPoodle,
   });
   const badges = providedBadges ?? fetchedBadges;
   const displayName = resolveDisplayName(author, fallbackName);
   const profileImage = resolveProfileImage(author, fallbackProfileImage);
   const navigate = useNavigate();
   const goToProfile =
-    onClickProfile === null ? null : onClickProfile ?? (() => navigate(userProfilePath(userId)));
+    onClickProfile === null || isPoodle
+      ? null
+      : onClickProfile ?? (() => navigate(userProfilePath(userId)));
 
   return (
     <div className='flex items-center space-x-3'>

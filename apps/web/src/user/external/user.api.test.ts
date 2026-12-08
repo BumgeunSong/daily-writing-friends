@@ -82,6 +82,17 @@ describe('createUserIfNotExists', () => {
     expect(mockUsersInsert).not.toHaveBeenCalled();
   });
 
+  it('표시 이름이 매글푸들이면 닉네임과 실명을 비워 INSERT가 사칭 방지 트리거에 걸리지 않게 한다', async () => {
+    mockFetchUserFromSupabase.mockResolvedValue(null);
+
+    await createUserIfNotExists({ ...authUser, displayName: '매 글 푸 들' });
+
+    expect(mockUsersUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'test-uid', nickname: null, real_name: null }),
+      expect.anything(),
+    );
+  });
+
   it('가입 시 user_board_permissions 에는 아무것도 쓰지 않는다', async () => {
     mockFetchUserFromSupabase.mockResolvedValue(null);
 

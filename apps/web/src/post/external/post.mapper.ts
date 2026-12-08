@@ -1,8 +1,9 @@
 import type { Database } from '@/shared/external/database.types';
-import type { Post } from '@/post/model/Post';
+import type { Post, PostNotice } from '@/post/model/Post';
 import { createTimestamp } from '@/shared/model/Timestamp';
 import { computeWeekDaysFromFirstDay } from '@/post/utils/weekDays';
 import { parsePostVisibility } from '@/post/external/post.parser';
+import { parseNoticeCtaUrl } from '@/post/utils/noticeRules';
 import { parseContentJson } from '@/shared/external/proseMirrorContentJson';
 
 /**
@@ -31,6 +32,11 @@ type PostFeedColumns = Pick<
   | 'updated_at'
   | 'board_first_day'
   | 'author_profile_photo_url'
+  | 'is_notice'
+  | 'notice_pinned_at'
+  | 'notice_badge'
+  | 'notice_cta_label'
+  | 'notice_cta_url'
 >;
 
 /**
@@ -50,7 +56,7 @@ export type PostFeedRow = PostFeedColumns & PostContentColumns;
  *  `replies(count)` scalar subqueries the counter migration dropped —
  *  `mapToPost` falls back to those cached counters. */
 export const FEED_POST_SELECT =
-  'id, board_id, author_id, author_name, title, content_preview, thumbnail_image_url, visibility, count_of_comments, count_of_replies, count_of_likes, engagement_score, week_days_from_first_day, created_at, updated_at, board_first_day, author_profile_photo_url';
+  'id, board_id, author_id, author_name, title, content_preview, thumbnail_image_url, visibility, count_of_comments, count_of_replies, count_of_likes, engagement_score, week_days_from_first_day, created_at, updated_at, board_first_day, author_profile_photo_url, is_notice, notice_pinned_at, notice_badge, notice_cta_label, notice_cta_url';
 
 /**
  * Identity/temporal fields the DB guarantees NOT NULL but the view types as
@@ -64,6 +70,23 @@ function required<T>(value: T | null | undefined, field: string, rowId: unknown)
     throw new Error(`posts_feed row ${String(rowId)}: missing required field '${field}'`);
   }
   return value;
+}
+
+/**
+ * 공지 필드를 PostNotice로 바꾼다. 작성자 기준 판별 결과(`is_notice`)가 true일 때만 공지다.
+ * CTA 링크는 렌더링 전에 한 번 더 검증해 위험한 링크가 DB에 있어도 버튼이 만들어지지 않게 한다.
+ */
+export function mapToPostNotice(row: PostFeedRow): PostNotice | undefined {
+  if (!row.is_notice) return undefined;
+  const cta =
+    row.notice_cta_label && parseNoticeCtaUrl(row.notice_cta_url)
+      ? { label: row.notice_cta_label, url: row.notice_cta_url! }
+      : null;
+  return {
+    pinnedAt: row.notice_pinned_at ? new Date(row.notice_pinned_at) : null,
+    badge: row.notice_badge || null,
+    cta,
+  };
 }
 
 /** Map a `posts_feed` row to the Post model. */
@@ -99,6 +122,7 @@ export function mapToPost(row: PostFeedRow): Post {
     weekDaysFromFirstDay: weekDays,
     visibility: parsePostVisibility(row.visibility),
     authorProfileImageURL: profilePhotoURL || undefined,
+    notice: mapToPostNotice(row),
   };
 }
 

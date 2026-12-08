@@ -2,6 +2,7 @@
 // Use a consistent naming convention; fetchX() → read-only function, createX(), updateX() → write, cacheX() → caching helpers (if used outside)
 // Abstract repetitive Firebase logic into helpers
 
+import { withoutReservedName } from '@/post/utils/noticeRules';
 import { uploadImage } from '@/shared/external/imageStorage';
 import { getSupabaseClient, throwOnError } from '@/shared/external/supabaseClient';
 import { fetchUserFromSupabase, fetchAllUsersFromSupabase, fetchUsersWithBoardPermissionFromSupabase } from './user.reads';
@@ -90,8 +91,10 @@ export async function createUserIfNotExists(user: AuthUser): Promise<void> {
 
         const requiredFields: UserRequiredFields = {
             uid: user.uid,
-            realName: user.displayName,
-            nickname: user.displayName,
+            // 표시 이름이 예약어(매글푸들)면 비워 두고 온보딩에서 직접 입력받는다.
+            // 그대로 INSERT하면 사칭 방지 트리거가 가입 자체를 거부한다.
+            realName: withoutReservedName(user.displayName),
+            nickname: withoutReservedName(user.displayName),
             email: user.email,
             profilePhotoURL: user.photoURL,
             onboardingComplete: false,

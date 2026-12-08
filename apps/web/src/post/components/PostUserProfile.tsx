@@ -1,6 +1,7 @@
 import { DonatorBadge } from '@/donator/components/DonatorBadge';
 import ComposedAvatar from '@/shared/ui/ComposedAvatar';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { NoticeBadge } from './NoticeBadge';
 import { PostingStreakBadge } from '@/stats/components/PostingStreakBadge';
 import { WritingBadgeComponent } from '@/stats/components/WritingBadgeComponent';
 import type { WritingBadge } from '@/stats/model/WritingStats';
@@ -23,6 +24,8 @@ interface PostUserProfileProps {
   badges?: WritingBadge[];
   streak?: boolean[];
   isStreakLoading?: boolean;
+  /** 공지 뱃지 문구. 있으면 이름 옆에 보이고 길면 이름 아래로 줄바꿈한다. */
+  noticeBadge?: string | null;
 }
 
 export const PostUserProfile: React.FC<PostUserProfileProps> = ({
@@ -33,6 +36,7 @@ export const PostUserProfile: React.FC<PostUserProfileProps> = ({
   badges,
   streak,
   isStreakLoading,
+  noticeBadge,
 }) => {
   const AvatarTag = onClickProfile ? 'button' : 'span';
   const NameTag = onClickProfile ? 'button' : 'span';
@@ -63,12 +67,13 @@ export const PostUserProfile: React.FC<PostUserProfileProps> = ({
         <div className='flex flex-col gap-1'>
           <NameTag
             type={onClickProfile ? 'button' : undefined}
-            className={`flex items-center gap-1 text-sm font-medium text-foreground/90 transition-colors duration-150 ${onClickProfile ? 'cursor-pointer active:text-primary group-hover/profile:text-primary group-hover/profile:underline' : ''}`}
+            className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-medium text-foreground/90 transition-colors duration-150 ${onClickProfile ? 'cursor-pointer active:text-primary group-hover/profile:text-primary group-hover/profile:underline' : ''}`}
             onClick={onClickProfile ?? undefined}
             aria-label={onClickProfile ? '작성자 프로필로 이동' : undefined}
           >
             <span>{authorData?.displayName}</span>
             {isDonator && <DonatorBadge />}
+            {noticeBadge && <NoticeBadge text={noticeBadge} />}
           </NameTag>
           {(streak || isStreakLoading || (badges && badges.length > 0)) && (
             <div className='flex flex-wrap items-center gap-1'>

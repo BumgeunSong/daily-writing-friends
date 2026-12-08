@@ -40,6 +40,12 @@ export default {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
         },
+        notice: {
+          DEFAULT: "hsl(var(--notice-bg))",
+          foreground: "hsl(var(--notice-foreground))",
+          border: "hsl(var(--notice-border))",
+          icon: "hsl(var(--notice-icon))",
+        },
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         // 필요하다면 chart 색상도 추가

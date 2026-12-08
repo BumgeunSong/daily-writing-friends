@@ -51,6 +51,12 @@ const PostCard: React.FC<PostCardProps> = ({ post, onClick, onClickProfile, pref
     }
   };
 
+  const notice = post.notice
+    ? { badge: post.notice.badge, isPinned: post.notice.pinnedAt !== null }
+    : undefined;
+  // 공지의 작성자는 프로필이 없는 캐릭터라 프로필로 이동하지 않는다.
+  const profileClickHandler = notice ? null : handleProfileClick;
+
   return (
     <Card
       className='reading-shadow nav-hover reading-focus cursor-pointer border-border/50 transition-[transform,border-color] duration-200 hover:border-border active:scale-[0.99]'
@@ -71,7 +77,8 @@ const PostCard: React.FC<PostCardProps> = ({ post, onClick, onClickProfile, pref
           badges={badges}
           streak={streak}
           isStreakLoading={isStreakLoading}
-          onClickProfile={handleProfileClick}
+          onClickProfile={profileClickHandler}
+          notice={notice}
           isMobile={true}
         />
         <PostCardContent
@@ -96,7 +103,8 @@ const PostCard: React.FC<PostCardProps> = ({ post, onClick, onClickProfile, pref
               badges={badges}
               streak={streak}
               isStreakLoading={isStreakLoading}
-              onClickProfile={handleProfileClick}
+              onClickProfile={profileClickHandler}
+              notice={notice}
               isMobile={false}
             />
             <PostCardContent
@@ -116,7 +124,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onClick, onClickProfile, pref
       <PostCardFooter
         countOfComments={post.countOfComments}
         countOfReplies={post.countOfReplies}
-        weekDaysFromFirstDay={post.weekDaysFromFirstDay}
+        weekDaysFromFirstDay={notice ? undefined : post.weekDaysFromFirstDay}
       />
     </Card>
   );

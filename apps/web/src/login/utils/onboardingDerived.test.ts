@@ -130,6 +130,11 @@ describe('getSubmitErrorMessage', () => {
     );
   });
 
+  it('사칭 방지 DB 오류는 PostgrestError 객체여도 안내 문구로 바꾼다', () => {
+    const postgrestError = { code: '23514', message: '"매글푸들"은 공지 캐릭터의 이름이라 사용할 수 없어요. 다른 이름을 입력해 주세요.' };
+    expect(getSubmitErrorMessage(postgrestError)).toContain('다른 이름을 입력해 주세요');
+  });
+
   it('falls back when input is not an Error', () => {
     expect(getSubmitErrorMessage('random')).toBe('신청에 실패했습니다. 잠시 후 다시 시도해주세요.');
     expect(getSubmitErrorMessage(undefined)).toBe('신청에 실패했습니다. 잠시 후 다시 시도해주세요.');

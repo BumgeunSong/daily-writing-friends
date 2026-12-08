@@ -29,3 +29,6 @@ The full HTML rendering of a Comment or Reply, displayed in the comment list. Sa
 
 **Post preview**
 A trimmed HTML rendering of a Post used in feed cards and lists. Strips images, demotes headings to paragraphs, removes empty tags. Distinct from the full Post body in shape, not just length.
+
+**Notice (공지 글)**
+A Post written by the login-less character 매글푸들 (fixed user id `00000000-0000-4000-8000-00000000d001`). A Post is a Notice if and only if its author is 매글푸들; no per-post flag exists. Notice-only fields (pin time, badge, CTA) live on `posts` and are rejected by CHECK for any other author. Notices and 매글푸들 comments are excluded from stats and never create notifications. Operated through `scripts/admin/maegeul-poodle-notice.ts` (dry-run by default).

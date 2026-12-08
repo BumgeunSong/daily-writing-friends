@@ -44,6 +44,8 @@ export async function fetchRecentPostsFromSupabase(
     .from('posts_feed')
     .select(FEED_POST_SELECT)
     .eq('board_id', boardId)
+    // pin된 공지는 fetchPinnedNotices가 맨 위에 따로 가져온다. 여기서 빼야 무한 스크롤에서 중복되지 않는다.
+    .is('notice_pinned_at', null)
     .order('created_at', { ascending: false });
 
   if (blockedByUsers.length > 0) {
@@ -85,6 +87,8 @@ export async function fetchBestPostsFromSupabase(
     .from('posts_feed')
     .select(FEED_POST_SELECT)
     .eq('board_id', boardId)
+    // 공지 글은 베스트 랭킹에서 제외한다.
+    .eq('is_notice', false)
     .order('engagement_score', { ascending: false })
     .limit(limitCount);
 
@@ -100,6 +104,28 @@ export async function fetchBestPostsFromSupabase(
 
   if (error) {
     console.error('Supabase fetchBestPosts error:', error);
+    throw error;
+  }
+
+  return (data || []).map(mapToPost);
+}
+
+/**
+ * 게시판에 pin된 공지 전체 (최신 pin이 위). 상한은 없다.
+ * Uses index: idx_posts_board_notice_pinned
+ */
+export async function fetchPinnedNotices(boardId: string): Promise<Post[]> {
+  const supabase = getSupabaseClient();
+
+  const { data, error } = await supabase
+    .from('posts_feed')
+    .select(FEED_POST_SELECT)
+    .eq('board_id', boardId)
+    .not('notice_pinned_at', 'is', null)
+    .order('notice_pinned_at', { ascending: false });
+
+  if (error) {
+    console.error('Supabase fetchPinnedNotices error:', error);
     throw error;
   }
 
