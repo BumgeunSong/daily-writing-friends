@@ -1,4 +1,4 @@
-import { Check, Loader2, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { Check, Info, Loader2, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { signOutUser } from '@/shared/auth/supabaseAuth';
 import { ROUTES } from '@/shared/constants/routes';
@@ -173,6 +173,20 @@ function RedirectTarget({ trust }: { trust: Exclude<RedirectTrust, { kind: 'unsu
   );
 }
 
+/** 허용한 앱은 기술적으로 내 계정 권한의 토큰을 갖는다. 글 쓰기·삭제는 DB에서 막혀 있지만 계정 설정은 막지 못한다. 겁주지 않고 사실만 적는다. */
+function AccountAccessNotice() {
+  return (
+    <div className='flex items-start gap-2 rounded-md bg-muted/50 px-3 py-3 text-sm text-foreground'>
+      <Info className='mt-0.5 size-4 shrink-0 text-muted-foreground' aria-hidden />
+      <p className='break-keep'>
+        <span className='font-medium'>알아 두세요.</span> 허용한 앱은 기술적으로 내 매글프 계정 권한을 갖게 돼요.
+        글을 쓰거나 지우는 건 막혀 있지만, 비밀번호 같은 계정 설정은 바꿀 수 있어요. 직접 연결하려던 앱일 때만
+        허용해 주세요.
+      </p>
+    </div>
+  );
+}
+
 function ConsentView({
   request,
   trust,
@@ -196,7 +210,7 @@ function ConsentView({
         <RedirectTarget trust={trust} />
 
         <div className='space-y-3'>
-          <p className='text-sm font-medium text-foreground'>이 앱이 할 수 있는 일</p>
+          <p className='text-sm font-medium text-foreground'>이 연결로 하려는 일</p>
           <ul className='space-y-2'>
             {permissions.map((permission) => (
               <li key={permission} className='flex items-start gap-2 text-sm text-foreground'>
@@ -207,6 +221,8 @@ function ConsentView({
           </ul>
           <p className='text-xs text-muted-foreground'>비공개로 쓴 다른 사람의 글은 볼 수 없어요.</p>
         </div>
+
+        <AccountAccessNotice />
 
         {controls.error && (
           <p role='alert' className='text-sm text-destructive'>

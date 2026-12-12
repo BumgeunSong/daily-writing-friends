@@ -82,6 +82,32 @@ describe('truncateClientName', () => {
   });
 });
 
+describe('truncateClientName invisible characters', () => {
+  it('removes bidi override and isolate characters that can reorder the displayed name', () => {
+    expect(truncateClientName('\u202Eevil\u202C name')).toBe('evil name');
+    expect(truncateClientName('a\u2066b\u2069c\u202Ad\u202Be\u200Ef\u200Fg')).toBe('abcdefg');
+  });
+
+  it('removes zero-width and other format characters', () => {
+    expect(truncateClientName('Cl\u200Baude\u200C\uFEFF\u2060')).toBe('Claude');
+    expect(truncateClientName('Clau\u00ADde')).toBe('Claude');
+  });
+
+  it('removes control characters and collapses whitespace', () => {
+    expect(truncateClientName('Claude\u0000\u0007\n\t  app')).toBe('Claude app');
+  });
+
+  it('falls back to a placeholder when nothing visible is left', () => {
+    expect(truncateClientName('\u202E\u200B\uFEFF  ')).toBe('이름 없는 앱');
+    expect(truncateClientName('')).toBe('이름 없는 앱');
+  });
+
+  it('counts the length after cleaning, not before', () => {
+    const padded = `${'\u200B'.repeat(100)}${'가'.repeat(10)}`;
+    expect(truncateClientName(padded)).toBe('가'.repeat(10));
+  });
+});
+
 describe('toKoreanConsentError', () => {
   it('translates known Supabase errors', () => {
     expect(toKoreanConsentError({ message: 'Auth session missing!' })).toContain('로그인이 만료');

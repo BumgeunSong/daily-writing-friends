@@ -63,13 +63,23 @@ export function classifyRedirect(redirectUri: string): RedirectTrust {
 }
 
 const MAX_CLIENT_NAME_LENGTH = 40;
+const UNNAMED_CLIENT = '이름 없는 앱';
 
-/** 이름은 누구나 길게 지을 수 있다. 제목을 채워 호스트를 밀어내지 못하게 자른다. */
+/**
+ * 제어 문자(Cc)와 서식 문자(Cf)를 지운다. 서식 문자에는 글자 방향을 뒤집는 bidi 제어(U+202E 등)와
+ * 폭 없는 공백(U+200B 등)이 들어 있어, 이름이 다르게 읽히거나 눈에 안 보이는 글자로 속일 수 있다.
+ */
+function stripInvisibleCharacters(text: string): string {
+  return text.replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim();
+}
+
+/** 이름은 누구나 길게 지을 수 있다. 눈에 안 보이는 글자를 지우고, 제목을 채워 호스트를 밀어내지 못하게 자른다. */
 export function truncateClientName(name: string): string {
-  const trimmed = name.trim();
-  const chars = Array.from(trimmed);
+  const cleaned = stripInvisibleCharacters(name);
+  if (cleaned === '') return UNNAMED_CLIENT;
+  const chars = Array.from(cleaned);
   return chars.length <= MAX_CLIENT_NAME_LENGTH
-    ? trimmed
+    ? cleaned
     : `${chars.slice(0, MAX_CLIENT_NAME_LENGTH).join('')}…`;
 }
 
