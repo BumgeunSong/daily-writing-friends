@@ -47,6 +47,8 @@ export type PrivateRouteResult =
 interface PrivateRouteInput {
   authState: AuthState;
   pathname: string;
+  /** 로그인 뒤 돌아올 때 쿼리(예: ?authorization_id=)도 살려야 하는 라우트용 */
+  search?: string;
 }
 
 export function resolvePrivateRoute(input: PrivateRouteInput): PrivateRouteResult {
@@ -60,7 +62,7 @@ export function resolvePrivateRoute(input: PrivateRouteInput): PrivateRouteResul
       return { type: 'allow' };
     case 'signedOut': {
       const returnToPath = input.pathname !== '/login' ? input.pathname : null;
-      return { type: 'redirect', returnToPath };
+      return { type: 'redirect', returnToPath: returnToPath && `${returnToPath}${input.search ?? ''}` };
     }
     default:
       return assertNever(input.authState);

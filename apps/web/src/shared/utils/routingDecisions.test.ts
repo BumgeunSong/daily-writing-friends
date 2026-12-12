@@ -92,6 +92,11 @@ describe('resolvePrivateRoute', () => {
       .toEqual({ type: 'redirect', returnToPath: '/board/abc-123' });
   });
 
+  it('keeps the query string so a deep link like /oauth/consent?authorization_id=… survives the login round trip', () => {
+    expect(resolvePrivateRoute({ authState: { status: 'signedOut' }, pathname: '/oauth/consent', search: '?authorization_id=abc' }))
+      .toEqual({ type: 'redirect', returnToPath: '/oauth/consent?authorization_id=abc' });
+  });
+
   it('redirects a signed-out user without saving /login as returnTo', () => {
     expect(resolvePrivateRoute({ authState: { status: 'signedOut' }, pathname: '/login' }))
       .toEqual({ type: 'redirect', returnToPath: null });
