@@ -348,6 +348,13 @@ const privateRoutesWithoutNav = {
       },
     },
     {
+      path: 'oauth/consent',
+      lazy: async () => {
+        const { default: OAuthConsentPage } = await import('@/login/components/OAuthConsentPage');
+        return { Component: OAuthConsentPage };
+      },
+    },
+    {
       path: 'settings/add-login-method',
       lazy: async () => {
         const { default: AddLoginMethodPage } = await import(

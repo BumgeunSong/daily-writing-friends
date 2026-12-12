@@ -1,19 +1,27 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-let supabaseInstance: SupabaseClient | null = null;
-
-export function getSupabase(): SupabaseClient {
-  if (!supabaseInstance) {
-    const supabaseUrl = process.env.SUPABASE_URL;
-    // No session here, so auth.uid() is NULL and board-scoped posts RLS blocks everything; queries.ts already scopes by author_id, so bypass RLS instead.
-    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!supabaseUrl || !supabaseServiceRoleKey) {
-      throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set');
-    }
-
-    supabaseInstance = createClient(supabaseUrl, supabaseServiceRoleKey);
+function readEnv(): { url: string; anonKey: string } {
+  const url = process.env.SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY;
+  if (!url || !anonKey) {
+    throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be set');
   }
+  return { url, anonKey };
+}
 
-  return supabaseInstance;
+export function getSupabaseAuthIssuer(): string {
+  return `${readEnv().url.replace(/\/$/, '')}/auth/v1`;
+}
+
+/**
+ * 로그인한 사용자의 토큰으로 호출하는 클라이언트.
+ * anon key는 API 게이트웨이용이고, 권한은 토큰의 auth.uid()를 보는 RLS가 정한다.
+ * 요청마다 새로 만든다. 사용자 토큰을 모듈 전역에 두지 않기 위해서다.
+ */
+export function createUserClient(accessToken: string): SupabaseClient {
+  const { url, anonKey } = readEnv();
+  return createClient(url, anonKey, {
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
 }

@@ -11,7 +11,7 @@ export function PrivateRoutes() {
   const { authState } = useAuth();
   const location = useLocation();
 
-  const result = resolvePrivateRoute({ authState, pathname: location.pathname });
+  const result = resolvePrivateRoute({ authState, pathname: location.pathname, search: location.search });
 
   if (result.type === 'loading') return null;
 

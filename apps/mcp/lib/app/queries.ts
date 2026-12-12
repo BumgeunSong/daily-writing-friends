@@ -1,4 +1,4 @@
-import { getSupabase } from './supabase';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { extractPreview } from './preview';
 
 export interface PostMetadata {
@@ -6,6 +6,7 @@ export interface PostMetadata {
   title: string;
   preview: string;
   boardTitle: string;
+  authorName: string;
   createdAt: string;
   engagementScore: number;
 }
@@ -20,161 +21,170 @@ export interface PostContent {
   engagementScore: number;
 }
 
-function toMetadata(
-  post: { id: string; title: string; content: string; created_at: string; engagement_score: number },
-  boardTitle: string
-): PostMetadata {
+/** mine은 내 글만, boards는 참여한 기수 전체. 실제 범위는 RLS가 정한다. */
+export type PostScope = 'mine' | 'boards';
+
+interface PostRow {
+  id: string;
+  title: string;
+  content: string;
+  author_name: string;
+  created_at: string;
+  engagement_score: number;
+  boards: { title: string } | { title: string }[] | null;
+}
+
+const LIST_COLUMNS =
+  'id, title, content, author_name, created_at, engagement_score, board_id, boards(title)';
+
+function boardTitleOf(row: PostRow): string {
+  const board = Array.isArray(row.boards) ? row.boards[0] : row.boards;
+  return board?.title ?? '';
+}
+
+function toMetadata(row: PostRow): PostMetadata {
   return {
-    id: post.id,
-    title: post.title,
-    preview: extractPreview(post.content),
-    boardTitle,
-    createdAt: post.created_at,
-    engagementScore: post.engagement_score,
+    id: row.id,
+    title: row.title,
+    preview: extractPreview(row.content),
+    boardTitle: boardTitleOf(row),
+    authorName: row.author_name,
+    createdAt: row.created_at,
+    engagementScore: row.engagement_score,
   };
 }
 
-/**
- * Get posts by a specific user, with optional board filter.
- */
-export async function getMyPosts(
-  userId: string,
-  options: { board?: string; limit?: number; offset?: number } = {}
-): Promise<PostMetadata[]> {
-  const { board, limit = 20, offset = 0 } = options;
-
-  const supabase = getSupabase();
-
-  let query = supabase
-    .from('posts')
-    .select('id, title, content, created_at, engagement_score, board_id, boards(title)')
-    .eq('author_id', userId)
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit - 1);
-
-  if (board) {
-    // Try matching by board title (partial match)
-    const { data: boards } = await supabase
-      .from('boards')
-      .select('id')
-      .ilike('title', `%${board}%`);
-
-    if (boards && boards.length > 0) {
-      const boardIds = boards.map((b) => b.id);
-      query = query.in('board_id', boardIds);
-    }
-  }
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw new Error(`Failed to fetch posts: ${error.message}`);
-  }
-
-  return (data ?? []).map((post) => {
-    const boardTitle = (post.boards as unknown as { title: string })?.title ?? '';
-    return toMetadata(post, boardTitle);
-  });
+/** 빈 제목 글은 목록에서 뺀다. 공백만 있는 제목까지 코드에서 거른다. */
+function hasTitle(post: PostMetadata): boolean {
+  return post.title.trim().length > 0;
 }
 
 /**
- * Get full content of a single post.
+ * PostgREST는 패턴 안의 *를 %로 바꾸고 이스케이프할 방법이 없다. *로 전체 검색이 되지 않도록 *는 버린다.
  */
-export async function getPostContent(postId: string): Promise<PostContent | null> {
-  const supabase = getSupabase();
+function escapeLike(text: string): string {
+  return text.replace(/\*/g, '').replace(/[\\%_]/g, (c) => `\\${c}`);
+}
 
+/**
+ * PostgREST or() 필터 안에 넣을 값으로 바꾼다.
+ * 쉼표, 괄호가 필터 문법을 깨거나 조건을 덧붙이지 못하게 큰따옴표로 감싼다.
+ * 따옴표 안에서는 \\와 "만 이스케이프하면 된다.
+ */
+export function toIlikeFilterValue(keyword: string): string {
+  const quoted = escapeLike(keyword).replace(/[\\"]/g, (c) => `\\${c}`);
+  return `"%${quoted}%"`;
+}
+
+async function findBoardIds(supabase: SupabaseClient, boardTitle: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('boards')
+    .select('id')
+    .ilike('title', `%${escapeLike(boardTitle)}%`);
+  if (error) throw new Error(`Failed to look up boards: ${error.message}`);
+  return (data ?? []).map((b) => b.id);
+}
+
+interface ListOptions {
+  scope?: PostScope;
+  board?: string;
+  author?: string;
+  keyword?: string;
+  onlyEngaged?: boolean;
+  sort?: 'recent' | 'engagement';
+  limit: number;
+  offset?: number;
+}
+
+async function listPosts(
+  supabase: SupabaseClient,
+  userId: string,
+  options: ListOptions
+): Promise<PostMetadata[]> {
+  const { scope = 'mine', board, author, keyword, onlyEngaged, sort = 'recent', limit, offset = 0 } =
+    options;
+
+  let query = supabase.from('posts').select(LIST_COLUMNS).neq('title', '');
+
+  if (scope === 'mine') query = query.eq('author_id', userId);
+  if (author) {
+    query = query.ilike('author_name', `%${escapeLike(author)}%`);
+  }
+  if (keyword) {
+    // *만 있는 검색어처럼 비워지는 경우는 아무것도 찾지 않는다.
+    if (escapeLike(keyword).trim() === '') return [];
+    const value = toIlikeFilterValue(keyword);
+    query = query.or(`title.ilike.${value},content.ilike.${value}`);
+  }
+  if (onlyEngaged) query = query.gt('engagement_score', 0);
+
+  if (board) {
+    const boardIds = await findBoardIds(supabase, board);
+    // 일치하는 기수가 없으면 필터를 무시하지 않고 빈 결과를 돌려준다.
+    if (boardIds.length === 0) return [];
+    query = query.in('board_id', boardIds);
+  }
+
+  query =
+    sort === 'engagement'
+      ? query.order('engagement_score', { ascending: false }).order('created_at', { ascending: false })
+      : query.order('created_at', { ascending: false });
+
+  const { data, error } = await query.range(offset, offset + limit - 1);
+  if (error) throw new Error(`Failed to fetch posts: ${error.message}`);
+
+  return ((data ?? []) as unknown as PostRow[]).map(toMetadata).filter(hasTitle);
+}
+
+export function getMyPosts(
+  supabase: SupabaseClient,
+  userId: string,
+  options: { board?: string; limit: number; offset: number }
+) {
+  return listPosts(supabase, userId, { ...options, scope: 'mine' });
+}
+
+export function getBoardPosts(
+  supabase: SupabaseClient,
+  userId: string,
+  options: { board?: string; author?: string; limit: number; offset: number }
+) {
+  return listPosts(supabase, userId, { ...options, scope: 'boards' });
+}
+
+export function getBestPosts(
+  supabase: SupabaseClient,
+  userId: string,
+  options: { scope: PostScope; board?: string; limit: number }
+) {
+  return listPosts(supabase, userId, { ...options, onlyEngaged: true, sort: 'engagement' });
+}
+
+export function searchPosts(
+  supabase: SupabaseClient,
+  userId: string,
+  keyword: string,
+  options: { scope: PostScope; limit: number }
+) {
+  return listPosts(supabase, userId, { ...options, keyword });
+}
+
+/**
+ * 글 한 편. RLS가 읽기를 허용하지 않는 글(참여하지 않은 기수, 남의 비공개 글)은 없는 글과 똑같이 null이다.
+ */
+export async function getPostContent(
+  supabase: SupabaseClient,
+  postId: string
+): Promise<PostContent | null> {
   const { data, error } = await supabase
     .from('posts')
-    .select('id, title, content, author_name, created_at, engagement_score, board_id, boards(title)')
+    .select(LIST_COLUMNS)
     .eq('id', postId)
-    .single();
+    .maybeSingle();
 
-  if (error || !data) {
-    return null;
-  }
+  if (error) throw new Error(`Failed to fetch post: ${error.message}`);
+  if (!data) return null;
 
-  const boardTitle = (data.boards as unknown as { title: string })?.title ?? '';
-
-  return {
-    id: data.id,
-    title: data.title,
-    content: data.content,
-    boardTitle,
-    authorName: data.author_name,
-    createdAt: data.created_at,
-    engagementScore: data.engagement_score,
-  };
-}
-
-/**
- * Get top posts by engagement score, optionally filtered by board.
- */
-export async function getBestPosts(
-  userId: string,
-  options: { board?: string; limit?: number } = {}
-): Promise<PostMetadata[]> {
-  const { board, limit = 10 } = options;
-
-  const supabase = getSupabase();
-
-  let query = supabase
-    .from('posts')
-    .select('id, title, content, created_at, engagement_score, board_id, boards(title)')
-    .eq('author_id', userId)
-    .gt('engagement_score', 0)
-    .order('engagement_score', { ascending: false })
-    .limit(limit);
-
-  if (board) {
-    const { data: boards } = await supabase
-      .from('boards')
-      .select('id')
-      .ilike('title', `%${board}%`);
-
-    if (boards && boards.length > 0) {
-      const boardIds = boards.map((b) => b.id);
-      query = query.in('board_id', boardIds);
-    }
-  }
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw new Error(`Failed to fetch best posts: ${error.message}`);
-  }
-
-  return (data ?? []).map((post) => {
-    const boardTitle = (post.boards as unknown as { title: string })?.title ?? '';
-    return toMetadata(post, boardTitle);
-  });
-}
-
-/**
- * Search posts by keyword using ILIKE (case-insensitive partial match).
- */
-export async function searchPosts(
-  userId: string,
-  query: string,
-  options: { limit?: number } = {}
-): Promise<PostMetadata[]> {
-  const { limit = 10 } = options;
-
-  const supabase = getSupabase();
-
-  const { data, error } = await supabase
-    .from('posts')
-    .select('id, title, content, created_at, engagement_score, board_id, boards(title)')
-    .eq('author_id', userId)
-    .or(`title.ilike.%${query}%,content.ilike.%${query}%`)
-    .order('created_at', { ascending: false })
-    .limit(limit);
-
-  if (error) {
-    throw new Error(`Failed to search posts: ${error.message}`);
-  }
-
-  return (data ?? []).map((post) => {
-    const boardTitle = (post.boards as unknown as { title: string })?.title ?? '';
-    return toMetadata(post, boardTitle);
-  });
+  const row = data as unknown as PostRow;
+  return { ...toMetadata(row), content: row.content };
 }
