@@ -85,7 +85,7 @@ export function filterLintErrors(eslintResults, changedFiles, repoRoot) {
 }
 
 export function renderTable(rows) {
-  const esc = (s) => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  const esc = (s) => String(s).replace(/[\\|]/g, '\\$&').replace(/\n/g, ' ');
   return ['| Gate | Result | Detail |', '|---|---|---|', ...rows.map((r) => `| ${r.name} | ${r.pass ? 'PASS' : 'FAIL'} | ${esc(r.detail)} |`)].join('\n');
 }
 

@@ -68,3 +68,7 @@ test('lint 필터: 변경 파일의 error만', () => {
 test('표 렌더링: 파이프 이스케이프', () => {
   assert.match(renderTable([{ name: 'g', pass: false, detail: 'a|b' }]), /\| g \| FAIL \| a\\\|b \|/);
 });
+
+test('표 렌더링: 백슬래시도 이스케이프', () => {
+  assert.match(renderTable([{ name: 'g', pass: true, detail: 'a\\b' }]), /a\\\\b/);
+});
