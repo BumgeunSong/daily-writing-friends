@@ -26,3 +26,21 @@ describe('initSentry 전송 정책', () => {
     expect(initOptions()?.enabled).toBe(true);
   });
 });
+
+describe('initSentry ignoreErrors', () => {
+  const configuredIgnoreErrors = (): string[] =>
+    (initOptions()?.ignoreErrors ?? []) as string[];
+  const isIgnored = (message: string) =>
+    configuredIgnoreErrors().some((pattern) => message.includes(pattern));
+
+  it.each([
+    'Transition was aborted because of invalid state. Document hidden',
+    'View transition was skipped because document visibility state is hidden',
+  ])('탭이 숨겨져 브라우저가 중단한 화면 전환은 보고하지 않는다: %s', (message) => {
+    expect(isIgnored(message)).toBe(true);
+  });
+
+  it('그 밖의 오류는 무시하지 않는다', () => {
+    expect(isIgnored('Cannot read properties of undefined')).toBe(false);
+  });
+});
