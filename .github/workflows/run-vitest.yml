@@ -42,6 +42,9 @@ jobs:
           VITE_SUPABASE_URL: http://localhost:54321
           VITE_SUPABASE_ANON_KEY: test-anon-key
 
+      - name: Run MCP tests
+        run: pnpm --filter mcp test:run
+
       - name: Vitest Coverage Report
         if: always()
         uses: davelosert/vitest-coverage-report-action@v2
