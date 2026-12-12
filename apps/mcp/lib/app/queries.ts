@@ -59,8 +59,11 @@ function hasTitle(post: PostMetadata): boolean {
   return post.title.trim().length > 0;
 }
 
+/**
+ * PostgREST는 패턴 안의 *를 %로 바꾸고 이스케이프할 방법이 없다. *로 전체 검색이 되지 않도록 *는 버린다.
+ */
 function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+  return text.replace(/\*/g, '').replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 /**
@@ -108,6 +111,8 @@ async function listPosts(
     query = query.ilike('author_name', `%${escapeLike(author)}%`);
   }
   if (keyword) {
+    // *만 있는 검색어처럼 비워지는 경우는 아무것도 찾지 않는다.
+    if (escapeLike(keyword).trim() === '') return [];
     const value = toIlikeFilterValue(keyword);
     query = query.or(`title.ilike.${value},content.ilike.${value}`);
   }
