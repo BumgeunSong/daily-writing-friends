@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 수정 후 게이트 러너. repo 루트에서 실행한다.
-// usage: node scripts/sentry-autofix/verify.mjs <새 회귀 테스트 파일>...
+// usage: node scripts/sentry-autofix/verify.mjs [--base <ref>] <새 회귀 테스트 파일>...
+//   base 기준 ref는 --base, 환경변수 SENTRY_AUTOFIX_BASE_REF, criteria.json 순으로 정한다(스택 PR은 부모 브랜치를 준다).
 //
 // 게이트는 아래 순서로 돌고 첫 실패에서 멈춘다. 결과는 PR 본문용 마크다운 표로 출력한다.
 //   1. red-green: 새 테스트가 수정 상태에서는 통과하고, 수정 전에서는 실패해야 한다.
@@ -11,7 +12,7 @@
 //   3. 테스트 무결성: 기존 테스트 파일에서 테스트/expect 삭제, skip/only/todo 추가를 막는다.
 //   4. diff 크기: 새 테스트를 뺀 변경 파일 수와 줄 수가 한도 이내여야 한다. 한도는 criteria.json.
 //
-// 순수 함수(단위 테스트 대상): parseNumstat, checkSizeCap, checkTestIntegrity, checkTestQuality, filterLintErrors, renderTable.
+// 순수 함수(단위 테스트 대상): parseArgs, resolveBaseRef, parseNumstat, checkSizeCap, checkTestIntegrity, checkTestQuality, filterLintErrors, renderTable.
 // 부수효과(git, pnpm 실행): gatherDiff, gateRedGreen, gateCommand, gateLint, main.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
@@ -22,6 +23,21 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 
 export const isTestFile = (p) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(p) || /(^|\/)__tests__\//.test(p);
+
+/** CLI 인자를 `--base <ref>` 와 테스트 파일 경로로 나눈다. */
+export function parseArgs(argv) {
+  const tests = [];
+  let base = null;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--base') base = argv[++i] ?? null;
+    else if (argv[i].startsWith('--base=')) base = argv[i].slice('--base='.length) || null;
+    else tests.push(argv[i]);
+  }
+  return { base, tests };
+}
+
+/** 우선순위: CLI 인자 > 환경변수 > criteria.json 기본값. */
+export const resolveBaseRef = (cliBase, env, criteria) => cliBase || env.SENTRY_AUTOFIX_BASE_REF || criteria.baseRef;
 
 /** `git diff --numstat` 출력을 [{file, added, removed}]로 바꾼다. 바이너리('-')는 0줄로 센다. */
 export function parseNumstat(text) {
@@ -212,8 +228,8 @@ function main() {
   const repoRoot = resolve(here, '../..');
   process.chdir(repoRoot);
   const criteria = JSON.parse(readFileSync(join(here, 'criteria.json'), 'utf8')).verify;
-  const tests = process.argv.slice(2);
-  const diff = gatherDiff(criteria.baseRef);
+  const { base: cliBase, tests } = parseArgs(process.argv.slice(2));
+  const diff = gatherDiff(resolveBaseRef(cliBase, process.env, criteria));
   const changedFiles = diff.entries.map((e) => e.file);
 
   const gates = [

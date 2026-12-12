@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkSizeCap, checkTestIntegrity, checkTestQuality, filterLintErrors, parseNumstat, renderTable } from './verify.mjs';
+import { parseArgs, resolveBaseRef, checkSizeCap, checkTestIntegrity, checkTestQuality, filterLintErrors, parseNumstat, renderTable } from './verify.mjs';
 
 const cap = { maxChangedFiles: 5, maxChangedLines: 150 };
 
@@ -96,4 +96,17 @@ test('테스트 품질 경고: 사용자 시나리오 단언은 깨끗', () => {
 
 test('표 렌더링: warn 행은 WARN', () => {
   assert.match(renderTable([{ name: 'q', pass: true, warn: true, detail: 'x' }]), /\| q \| WARN \|/);
+});
+
+test('base ref 우선순위: CLI > env > criteria', () => {
+  const c = { baseRef: 'origin/main' };
+  assert.equal(resolveBaseRef('origin/parent', { SENTRY_AUTOFIX_BASE_REF: 'x' }, c), 'origin/parent');
+  assert.equal(resolveBaseRef(null, { SENTRY_AUTOFIX_BASE_REF: 'x' }, c), 'x');
+  assert.equal(resolveBaseRef(null, {}, c), 'origin/main');
+});
+
+test('인자 파싱: --base와 테스트 경로 분리', () => {
+  assert.deepEqual(parseArgs(['--base', 'origin/p', 'a.test.ts', 'b.test.ts']), { base: 'origin/p', tests: ['a.test.ts', 'b.test.ts'] });
+  assert.deepEqual(parseArgs(['a.test.ts', '--base=origin/q']), { base: 'origin/q', tests: ['a.test.ts'] });
+  assert.deepEqual(parseArgs(['a.test.ts']), { base: null, tests: ['a.test.ts'] });
 });
