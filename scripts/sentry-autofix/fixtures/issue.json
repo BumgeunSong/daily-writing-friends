@@ -1,0 +1,1 @@
+{"shortId":"DAILY-WRITING-FRIENDS-S0","id":"1","title":"TypeError: Cannot read properties of undefined (reading 'id')","culprit":"submitPost(post/api/submit)","status":"unresolved","userCount":3,"count":"12","firstSeen":"2026-12-01T00:00:00Z","lastSeen":"2026-12-10T00:00:00Z","permalink":"https://bumgeun-song.sentry.io/issues/1/"}

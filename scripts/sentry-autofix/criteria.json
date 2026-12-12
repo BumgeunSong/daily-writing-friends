@@ -1,0 +1,19 @@
+{
+  "check": {
+    "maxAgeDays": 14,
+    "requiredStatus": "unresolved",
+    "minUserCount": 2,
+    "coreFlowPatterns": ["write", "submit", "login", "sign-?in", "upload", "posting", "createPost"],
+    "requiredEnvironment": "production",
+    "appFramePattern": "(^|/)apps/web/src/|^((\\./)|(\\.\\./)+)?src/",
+    "thirdPartyFramePattern": "node_modules|chrome-extension://|moz-extension://|safari-extension://|safari-web-extension://|extensions/",
+    "testTrafficPatterns": ["/test/", "e2e-", "test-board", "sentry-probe", "localhost"],
+    "topFramesToShow": 5,
+    "breadcrumbsTail": 5
+  },
+  "verify": {
+    "maxChangedFiles": 5,
+    "maxChangedLines": 150,
+    "baseRef": "origin/main"
+  }
+}
