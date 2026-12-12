@@ -21,6 +21,29 @@ BEGIN
   END IF;
 END $$;
 
+-- The check itself must catch the blind spots, not only the happy path.
+-- (Everything below is rolled back at the end.)
+DO $$
+DECLARE v_list text;
+BEGIN
+  -- A table without RLS is writable by anyone with a grant, OAuth tokens included.
+  CREATE TABLE public.guard_probe_no_rls (id int);
+  SELECT string_agg(table_name, ', ') INTO v_list FROM public.tables_missing_oauth_write_guard();
+  IF v_list IS NULL OR v_list NOT LIKE '%guard_probe_no_rls (RLS off)%' THEN
+    RAISE EXCEPTION 'a public table without RLS was not reported (got: %)', v_list;
+  END IF;
+  DROP TABLE public.guard_probe_no_rls;
+
+  -- A same-named RESTRICTIVE policy that does not look at client_id must not count as the guard.
+  DROP POLICY oauth_clients_cannot_delete ON public.likes;
+  CREATE POLICY oauth_clients_cannot_delete ON public.likes AS RESTRICTIVE FOR DELETE USING (true);
+  SELECT string_agg(table_name, ', ') INTO v_list FROM public.tables_missing_oauth_write_guard();
+  IF v_list IS NULL OR v_list NOT LIKE '%public.likes%' THEN
+    RAISE EXCEPTION 'a look-alike USING (true) policy passed the check (got: %)', v_list;
+  END IF;
+  PERFORM public.deny_oauth_client_writes('public.likes'::regclass);
+END $$;
+
 INSERT INTO auth.users (id, instance_id, email, aud, role, email_confirmed_at, created_at, updated_at)
 VALUES ('e0000000-0000-0000-0000-000000000001'::uuid, '00000000-0000-0000-0000-000000000000'::uuid, 'fixture-oauth-guard@example.com', 'authenticated', 'authenticated', now(), now(), now());
 INSERT INTO public.users (id, real_name, nickname, kakao_id, onboarding_complete)
