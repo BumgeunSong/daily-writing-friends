@@ -1,0 +1,33 @@
+name: OAuth Write Guard
+
+# OAuth(MCP 등 외부 앱) 토큰의 쓰기를 막는 RESTRICTIVE 정책이 모든 테이블에 걸려 있는지 확인한다.
+# 새 테이블을 만든 마이그레이션이 public.deny_oauth_client_writes('<table>')를 부르지 않으면 실패한다.
+# 거부 동작(OAuth 토큰은 쓰기 거부, 웹 세션 토큰은 정상)도 같은 파일이 확인한다.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'tests/e2e/sql/oauth-write-guard.test.sql'
+      - '.github/workflows/oauth-write-guard.yml'
+  workflow_dispatch:
+
+jobs:
+  oauth-write-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v2
+        with:
+          version: 2.75.0
+
+      - name: Start Supabase (minimal)
+        run: supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,realtime
+
+      - name: Run OAuth write guard test
+        run: |
+          DB=$(docker ps --format '{{.Names}}' | grep '^supabase_db_')
+          docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/e2e/sql/oauth-write-guard.test.sql
