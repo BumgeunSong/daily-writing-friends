@@ -1,13 +1,32 @@
 {
+  "run": {
+    "maxIssuesPerRun": 1,
+    "maxTurns": 40,
+    "maxOpenAutofixPrs": 3
+  },
   "check": {
     "maxAgeDays": 14,
     "requiredStatus": "unresolved",
     "minUserCount": 2,
-    "coreFlowPatterns": ["write", "submit", "login", "sign-?in", "upload", "posting", "createPost"],
+    "coreFlowPatterns": [
+      "write",
+      "submit",
+      "login",
+      "sign-?in",
+      "upload",
+      "posting",
+      "createPost"
+    ],
     "requiredEnvironment": "production",
     "appFramePattern": "(^|/)apps/web/src/|^((\\./)|(\\.\\./)+)?src/",
     "thirdPartyFramePattern": "node_modules|chrome-extension://|moz-extension://|safari-extension://|safari-web-extension://|extensions/",
-    "testTrafficPatterns": ["/test/", "e2e-", "test-board", "sentry-probe", "localhost"],
+    "testTrafficPatterns": [
+      "/test/",
+      "e2e-",
+      "test-board",
+      "sentry-probe",
+      "localhost"
+    ],
     "topFramesToShow": 5,
     "breadcrumbsTail": 5
   },
