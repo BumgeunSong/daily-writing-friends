@@ -88,7 +88,6 @@
    NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 
    SENTRY_AUTH_TOKEN=your_sentry_auth_token_here
-   SENTRY_READ_TOKEN=your_sentry_read_token_here
 
    OPENAI_API_KEY=your_openai_api_key_here
    OPENAI_MODEL=gpt-4o-mini
