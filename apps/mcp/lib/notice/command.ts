@@ -3,7 +3,7 @@
  * `apps/web/src/post/utils/noticeCommand.ts`(예전 `scripts/admin` 스크립트용)의 규칙을 도구 인자에 맞게 옮긴 것이다.
  * 검증 규칙을 바꿀 때는 두 파일을 같이 고친다. 이쪽은 본문 HTML도 서버에서 정리한다.
  */
-import { sanitizeNoticeHtml } from './sanitize';
+import { plainTextOf, sanitizeNoticeHtml } from './sanitize';
 import { type NoticeCta, type Validation, validateNoticeBadge, validateNoticeCta } from './rules';
 
 export interface NoticePatch {
@@ -52,7 +52,7 @@ export function cleanBody(rawHtml: string | undefined, name = 'bodyHtml'): Valid
   const body = requireText(rawHtml, name);
   if (!body.ok) return body;
   const html = sanitizeNoticeHtml(body.value);
-  if (html.replace(/<[^>]*>/g, '').trim().length === 0) {
+  if (plainTextOf(html).length === 0) {
     return fail(`${name}에 허용된 내용이 남지 않았습니다. 허용 태그: p, h1, h2, strong, em, u, s, a, blockquote, ul, ol, li, br, hr.`);
   }
   return { ok: true, value: { html, changed: html !== body.value.trim() } };

@@ -14,6 +14,11 @@ export function isAllowedLinkHref(href: string | undefined): href is string {
   return INTERNAL_PATH.test(href) || WEB_URL.test(href);
 }
 
+/** HTML에서 글자만 꺼낸다. 본문이 비었는지 볼 때 쓴다. 정규식으로 태그를 걷어내지 않고 라이브러리에 맡긴다. */
+export function plainTextOf(html: string): string {
+  return sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} }).trim();
+}
+
 const ANCHOR_TAG = /<a(\s[^>]*)?>|<\/a>/g;
 
 /**
