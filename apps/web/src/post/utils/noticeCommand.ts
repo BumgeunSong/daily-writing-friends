@@ -1,7 +1,7 @@
 /**
- * 공지 운영 스크립트(`scripts/admin/maegeul-poodle-notice.ts`)의 순수 부분.
- * 인자 검증과 DB 컬럼 변환만 하고 IO는 하지 않는다. 스크립트가 상대 경로로 import하므로
- * 앱 전용 모듈을 import하지 않는다.
+ * 공지 명령의 인자 검증과 DB 컬럼 변환. IO는 하지 않는다.
+ * MCP 공지 도구가 쓰는 `apps/mcp/lib/notice/command.ts`가 이 규칙을 도구 인자에 맞게 옮긴 복사본이다.
+ * 검증 규칙을 바꿀 때는 두 파일을 같이 고친다.
  */
 import {
   type NoticeCta,

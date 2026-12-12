@@ -1,6 +1,6 @@
 /**
- * 매글푸들 공지의 순수 규칙. 앱 렌더링과 `scripts/admin` 운영 스크립트가 함께 쓰므로
- * 어떤 모듈도 import하지 않는다. DB CHECK 제약(20261208000100_add_maegeul_poodle_notice.sql)과
+ * 매글푸들 공지의 순수 규칙. 앱 렌더링이 쓰므로 어떤 모듈도 import하지 않는다.
+ * MCP 공지 도구가 쓰는 `apps/mcp/lib/notice/rules.ts`가 이 파일의 복사본이다. 한쪽을 고치면 다른 쪽도 같이 고친다. DB CHECK 제약(20261208000100_add_maegeul_poodle_notice.sql)과
  * 같은 규칙이어야 한다.
  */
 
