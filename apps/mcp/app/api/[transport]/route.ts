@@ -1,27 +1,41 @@
-import { createMcpHandler } from 'mcp-handler';
+import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
+import { createMcpHandler, withMcpAuth } from 'mcp-handler';
 import { z } from 'zod';
-import { resolveUserId } from '@/lib/app/user-lookup';
-import { getMyPosts, getPostContent, getBestPosts, searchPosts } from '@/lib/app/queries';
+import { verifyMcpToken } from '@/lib/app/auth';
+import { createUserClient } from '@/lib/app/supabase';
+import {
+  getBestPosts,
+  getBoardPosts,
+  getMyPosts,
+  getPostContent,
+  searchPosts,
+} from '@/lib/app/queries';
 import { stripHtml } from '@/lib/app/preview';
 
-// Cache resolved userId per authorName for the server lifetime
-const userIdCache = new Map<string, string>();
-
-async function getUserId(authorName: string): Promise<string> {
-  const cached = userIdCache.get(authorName);
-  if (cached) return cached;
-
-  const result = await resolveUserId(authorName);
-  if ('error' in result) {
-    throw new Error(result.error);
+/** 도구 안에서 로그인 사용자의 토큰으로 만든 클라이언트와 사용자 ID를 꺼낸다. */
+function sessionOf(authInfo: AuthInfo | undefined) {
+  const userId = authInfo?.extra?.userId;
+  if (!authInfo || typeof userId !== 'string') {
+    throw new Error('Unauthorized');
   }
-
-  userIdCache.set(authorName, result.userId);
-  return result.userId;
+  return { supabase: createUserClient(authInfo.token), userId };
 }
 
+const scopeSchema = z
+  .enum(['mine', 'boards'])
+  .default('mine')
+  .describe('mine: only my posts (default). boards: posts in every board I have joined, including past ones');
+
 function formatPostList(
-  posts: { id: string; title: string; preview: string; boardTitle: string; createdAt: string; engagementScore: number }[]
+  posts: {
+    id: string;
+    title: string;
+    preview: string;
+    boardTitle: string;
+    authorName: string;
+    createdAt: string;
+    engagementScore: number;
+  }[]
 ): string {
   if (posts.length === 0) return 'No posts found.';
 
@@ -29,12 +43,14 @@ function formatPostList(
     .map(
       (p, i) =>
         `${i + 1}. **${p.title}**\n` +
-        `   Board: ${p.boardTitle} | Date: ${p.createdAt.slice(0, 10)} | Engagement: ${p.engagementScore}\n` +
+        `   Author: ${p.authorName} | Board: ${p.boardTitle} | Date: ${p.createdAt.slice(0, 10)} | Engagement: ${p.engagementScore}\n` +
         `   ${p.preview}\n` +
         `   [postId: ${p.id}]`
     )
     .join('\n\n');
 }
+
+const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] });
 
 const handler = createMcpHandler(
   (server) => {
@@ -42,89 +58,87 @@ const handler = createMcpHandler(
       'get_my_posts',
       'List my posts with metadata and preview. Use this to browse writing history before reading full content.',
       {
-        authorName: z.string().describe('Display name of the user (set in MCP config)'),
         board: z.string().optional().describe('Filter by board title (partial match)'),
         limit: z.number().int().min(1).max(50).default(20).describe('Number of posts to return'),
         offset: z.number().int().min(0).default(0).describe('Pagination offset'),
       },
-      async ({ authorName, board, limit, offset }) => {
-        const userId = await getUserId(authorName);
-        const posts = await getMyPosts(userId, { board, limit, offset });
-        return {
-          content: [{ type: 'text', text: formatPostList(posts) }],
-        };
+      async ({ board, limit, offset }, extra) => {
+        const { supabase, userId } = sessionOf(extra.authInfo);
+        return text(formatPostList(await getMyPosts(supabase, userId, { board, limit, offset })));
+      }
+    );
+
+    server.tool(
+      'list_board_posts',
+      'List posts written in the boards (cohorts) I have joined, including past ones. Filter by board title or author name. Private posts of other people are never included.',
+      {
+        board: z.string().optional().describe('Filter by board title (partial match)'),
+        author: z.string().optional().describe('Filter by author display name (partial match)'),
+        limit: z.number().int().min(1).max(50).default(20).describe('Number of posts to return'),
+        offset: z.number().int().min(0).default(0).describe('Pagination offset'),
+      },
+      async ({ board, author, limit, offset }, extra) => {
+        const { supabase, userId } = sessionOf(extra.authInfo);
+        return text(
+          formatPostList(await getBoardPosts(supabase, userId, { board, author, limit, offset }))
+        );
       }
     );
 
     server.tool(
       'get_post_content',
-      'Read the full content of a specific post. Use postId from get_my_posts or search_posts results.',
+      'Read the full content of a specific post. Use postId from get_my_posts, list_board_posts or search_posts results. Only posts I am allowed to read are returned.',
       {
         postId: z.string().describe('The post ID to read'),
       },
-      async ({ postId }) => {
-        const post = await getPostContent(postId);
-        if (!post) {
-          return {
-            content: [{ type: 'text', text: `Post not found: ${postId}` }],
-          };
-        }
-        return {
-          content: [
-            {
-              type: 'text',
-              text:
-                `# ${post.title}\n\n` +
-                `**Author:** ${post.authorName}\n` +
-                `**Board:** ${post.boardTitle}\n` +
-                `**Date:** ${post.createdAt.slice(0, 10)}\n` +
-                `**Engagement:** ${post.engagementScore}\n\n` +
-                `---\n\n` +
-                stripHtml(post.content),
-            },
-          ],
-        };
+      async ({ postId }, extra) => {
+        const { supabase } = sessionOf(extra.authInfo);
+        const post = await getPostContent(supabase, postId);
+        if (!post) return text(`Post not found: ${postId}`);
+        return text(
+          `# ${post.title}\n\n` +
+            `**Author:** ${post.authorName}\n` +
+            `**Board:** ${post.boardTitle}\n` +
+            `**Date:** ${post.createdAt.slice(0, 10)}\n` +
+            `**Engagement:** ${post.engagementScore}\n\n` +
+            `---\n\n` +
+            stripHtml(post.content)
+        );
       }
     );
 
     server.tool(
       'get_best_posts',
-      'Get my highest-engagement posts. Great for finding my best writing.',
+      'Get the highest-engagement posts. Great for finding my best writing, or the best writing in my boards.',
       {
-        authorName: z.string().describe('Display name of the user (set in MCP config)'),
+        scope: scopeSchema,
         board: z.string().optional().describe('Filter by board title (partial match)'),
         limit: z.number().int().min(1).max(50).default(10).describe('Number of posts to return'),
       },
-      async ({ authorName, board, limit }) => {
-        const userId = await getUserId(authorName);
-        const posts = await getBestPosts(userId, { board, limit });
-        return {
-          content: [{ type: 'text', text: formatPostList(posts) }],
-        };
+      async ({ scope, board, limit }, extra) => {
+        const { supabase, userId } = sessionOf(extra.authInfo);
+        return text(formatPostList(await getBestPosts(supabase, userId, { scope, board, limit })));
       }
     );
 
     server.tool(
       'search_posts',
-      'Search my posts by keyword. Searches in both title and content.',
+      'Search posts by keyword in both title and content.',
       {
-        authorName: z.string().describe('Display name of the user (set in MCP config)'),
-        query: z.string().describe('Search keyword'),
+        scope: scopeSchema,
+        query: z.string().min(1).describe('Search keyword'),
         limit: z.number().int().min(1).max(50).default(10).describe('Number of results to return'),
       },
-      async ({ authorName, query, limit }) => {
-        const userId = await getUserId(authorName);
-        const posts = await searchPosts(userId, query, { limit });
-        return {
-          content: [{ type: 'text', text: formatPostList(posts) }],
-        };
+      async ({ scope, query, limit }, extra) => {
+        const { supabase, userId } = sessionOf(extra.authInfo);
+        return text(formatPostList(await searchPosts(supabase, userId, query, { scope, limit })));
       }
     );
   },
   {
     serverInfo: {
       name: 'daily-writing-friends',
-      version: '1.0.0',
+      version: '2.0.0',
     },
     capabilities: {
       tools: {},
@@ -136,4 +150,7 @@ const handler = createMcpHandler(
   }
 );
 
-export { handler as GET, handler as POST };
+// 인증 없는 경로는 두지 않는다. required: true라 토큰이 없거나 틀리면 401이다.
+const authHandler = withMcpAuth(handler, verifyMcpToken, { required: true });
+
+export { authHandler as GET, authHandler as POST };
