@@ -45,14 +45,19 @@ describe('sanitizeNoticeHtml', () => {
       '<p><a href="javascript:x">나쁨</a> <a href="https://ok.example">좋음</a> <a href="data:x"><a href="/p">안쪽</a></a></p>',
     );
     expect(html).toBe(
-      '<p>나쁨 <a href="https://ok.example" target="_blank" rel="noopener noreferrer">좋음</a> <a href="/p" target="_blank" rel="noopener noreferrer">안쪽</a></p>',
+      '<p>나쁨 <a href="https://ok.example" target="_blank" rel="noopener noreferrer">좋음</a> <a href="/p">안쪽</a></p>',
     );
   });
 
-  it('http, https, 앱 내부 경로 링크는 새 탭과 noopener로 살린다', () => {
-    for (const href of ['https://example.com/a?b=1', 'http://example.com', '/board/abc']) {
+  it('바깥 링크(http, https)는 새 탭과 noopener로 살린다', () => {
+    for (const href of ['https://example.com/a?b=1', 'http://example.com']) {
       const html = sanitizeNoticeHtml(`<a href="${href}" target="_self" onclick="x()">링크</a>`);
       expect(html).toBe(`<a href="${href}" target="_blank" rel="noopener noreferrer">링크</a>`);
     }
+  });
+
+  it('앱 내부 경로 링크는 새 탭을 열지 않는다', () => {
+    const html = sanitizeNoticeHtml('<a href="/board/abc" target="_blank" rel="opener">링크</a>');
+    expect(html).toBe('<a href="/board/abc">링크</a>');
   });
 });

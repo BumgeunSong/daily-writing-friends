@@ -50,10 +50,14 @@ export function sanitizeNoticeHtml(html: string): string {
     disallowedTagsMode: 'discard',
     nonTextTags: ['script', 'style', 'textarea', 'option', 'noscript'],
     transformTags: {
-      a: (tagName, attribs) =>
-        isAllowedLinkHref(attribs.href)
-          ? { tagName, attribs: { href: attribs.href, target: '_blank', rel: 'noopener noreferrer' } }
-          : { tagName, attribs: {} as Record<string, string> },
+      a: (tagName, attribs) => {
+        const href = attribs.href;
+        if (!isAllowedLinkHref(href)) return { tagName, attribs: {} as Record<string, string> };
+        // 앱 안 링크는 같은 탭으로 연다. 바깥 링크만 새 탭으로 연다.
+        return INTERNAL_PATH.test(href)
+          ? { tagName, attribs: { href } }
+          : { tagName, attribs: { href, target: '_blank', rel: 'noopener noreferrer' } };
+      },
     },
   });
   return unwrapBareAnchors(cleaned).trim();
