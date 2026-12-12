@@ -1,6 +1,13 @@
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import { createUserClient } from './supabase';
 
+/** Auth 백엔드 장애로 검증하지 못한 요청. withMcpAuth는 verifier의 예외를 전부 401로 바꾸므로, 래퍼 바깥에서 503으로 바꿀 수 있게 표시해 둔다. */
+const unavailableRequests = new WeakSet<Request>();
+
+export function wasAuthBackendUnavailable(req: Request): boolean {
+  return unavailableRequests.has(req);
+}
+
 export type MemberCheck =
   | { ok: true; userId: string }
   | { ok: false; reason: 'invalid_token' | 'not_member' | 'no_board_access' | 'unavailable' };
@@ -17,10 +24,11 @@ export async function checkMember(accessToken: string): Promise<MemberCheck> {
 
   const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
   if (userError || !userData.user) {
-    // 5xx나 네트워크 오류를 "토큰 불량"으로 뭉개지 않는다.
-    return userError && (userError.status ?? 0) >= 500
-      ? { ok: false, reason: 'unavailable' }
-      : { ok: false, reason: 'invalid_token' };
+    // 4xx만 "토큰 불량"이다. 5xx, 네트워크 오류(status 없음)는 장애이므로 구분한다.
+    const status = userError?.status ?? 0;
+    return status >= 400 && status < 500
+      ? { ok: false, reason: 'invalid_token' }
+      : { ok: false, reason: 'unavailable' };
   }
   const userId = userData.user.id;
 
@@ -61,7 +69,7 @@ function readClientId(accessToken: string): string | undefined {
  * OAuth 클라이언트가 받은 토큰(client_id 클레임)만 받는다. 웹 앱 세션 토큰은 거부한다.
  */
 export async function verifyMcpToken(
-  _req: Request,
+  req: Request,
   bearerToken?: string
 ): Promise<AuthInfo | undefined> {
   if (!bearerToken) return undefined;
@@ -75,7 +83,7 @@ export async function verifyMcpToken(
   const member = await checkMember(bearerToken);
   if (!member.ok) {
     console.warn(`[mcp-auth] rejected: ${member.reason}`);
-    if (member.reason === 'unavailable') throw new Error('Auth backend unavailable');
+    if (member.reason === 'unavailable') unavailableRequests.add(req);
     return undefined;
   }
 

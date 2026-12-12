@@ -13,6 +13,9 @@ on:
       - '.github/workflows/oauth-write-guard.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   oauth-write-guard:
     runs-on: ubuntu-latest

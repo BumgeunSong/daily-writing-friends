@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { signOutUser } from '@/shared/auth/supabaseAuth';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAuth } from '@/shared/hooks/useAuth';
-import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
-import { useLocation, useNavigate, useSearchParams } from '@/shared/navigation';
+import { useNavigate, useSearchParams } from '@/shared/navigation';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { submitConsentDecision, type ConsentRequest } from '@/login/external/oauthConsent';
@@ -83,7 +82,7 @@ function NonMemberView({ request, controls }: { request: ConsentRequest; control
         <p className='text-center text-sm text-muted-foreground'>
           <span className='font-medium text-foreground'>{request.accountEmail}</span> 계정으로는 ‘
           {truncateClientName(request.clientName)}’ 앱을 연결할 수 없어요. 매글프에 가입한 이메일과 같은 Google 계정으로
-          다시 로그인해 주세요.
+          로그인한 뒤, 연결하려던 앱에서 연결을 처음부터 다시 시작해 주세요.
         </p>
         {controls.error && <p className='text-sm text-destructive'>{controls.error}</p>}
         <div className='space-y-2'>
@@ -237,6 +236,9 @@ function ConsentView({
             다른 계정 사용
           </button>
         </p>
+        <p className='text-center text-xs text-muted-foreground'>
+          계정을 바꾸면 연결하려던 앱에서 연결을 다시 시작해야 해요.
+        </p>
       </CardContent>
     </>
   );
@@ -244,7 +246,6 @@ function ConsentView({
 
 function useDecisionControls(authorizationId: string | null): DecisionControls {
   const navigate = useNavigate();
-  const location = useLocation();
   const [pending, setPending] = useState<Decision | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cancelledWithoutRedirect, setCancelledWithoutRedirect] = useState(false);
@@ -266,7 +267,7 @@ function useDecisionControls(authorizationId: string | null): DecisionControls {
   };
 
   const switchAccount = () => {
-    sessionStore.set(SESSION_KEYS.RETURN_TO, `${location.pathname}${location.search}`);
+    // 승인 요청은 처음 조회한 계정에 묶여 다른 계정으로는 이어갈 수 없다. 돌아올 주소를 저장하지 않는다.
     signOutUser()
       .then(() => navigate(ROUTES.LOGIN, { replace: true }))
       .catch(() => setError('로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.'));

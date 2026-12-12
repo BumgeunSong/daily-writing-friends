@@ -1,7 +1,7 @@
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import { createMcpHandler, withMcpAuth } from 'mcp-handler';
 import { z } from 'zod';
-import { verifyMcpToken } from '@/lib/app/auth';
+import { verifyMcpToken, wasAuthBackendUnavailable } from '@/lib/app/auth';
 import { createUserClient } from '@/lib/app/supabase';
 import {
   getBestPosts,
@@ -151,6 +151,16 @@ const handler = createMcpHandler(
 );
 
 // 인증 없는 경로는 두지 않는다. required: true라 토큰이 없거나 틀리면 401이다.
-const authHandler = withMcpAuth(handler, verifyMcpToken, { required: true });
+const authedHandler = withMcpAuth(handler, verifyMcpToken, { required: true });
+
+// Auth 백엔드 장애는 401이 아니라 503이다. 401이면 정상 토큰을 가진 클라이언트가 불필요하게 재인증한다.
+async function authHandler(req: Request): Promise<Response> {
+  const response = await authedHandler(req);
+  if (!wasAuthBackendUnavailable(req)) return response;
+  return Response.json(
+    { error: 'temporarily_unavailable', error_description: 'Authentication backend is unavailable. Retry shortly.' },
+    { status: 503, headers: { 'Retry-After': '5' } }
+  );
+}
 
 export { authHandler as GET, authHandler as POST };
