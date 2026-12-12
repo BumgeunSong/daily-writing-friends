@@ -4,7 +4,7 @@ import {
   fetchIsBoardMember,
   type ConsentRequest,
 } from '@/login/external/oauthConsent';
-import { leaveTo } from '@/login/utils/oauthConsent';
+import { leaveTo, toKoreanConsentError } from '@/login/utils/oauthConsent';
 
 export type ConsentRequestState =
   | { status: 'loading' }
@@ -37,8 +37,7 @@ export function useConsentRequest(authorizationId: string | null, userId: string
         if (!cancelled) setState({ status: 'ready', request: lookup.request, isMember });
       } catch (error) {
         if (cancelled) return;
-        const message = error instanceof Error ? error.message : '승인 요청을 불러오지 못했어요.';
-        setState({ status: 'error', message });
+        setState({ status: 'error', message: toKoreanConsentError(error) });
       }
     };
     void load();

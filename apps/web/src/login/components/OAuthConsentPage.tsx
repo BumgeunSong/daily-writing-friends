@@ -1,22 +1,31 @@
-import { Check, Loader2, TriangleAlert } from 'lucide-react';
+import { Check, Loader2, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { signOutUser } from '@/shared/auth/supabaseAuth';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
-import { useNavigate, useSearchParams } from '@/shared/navigation';
+import { useLocation, useNavigate, useSearchParams } from '@/shared/navigation';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { submitConsentDecision, type ConsentRequest } from '@/login/external/oauthConsent';
 import { useConsentRequest } from '@/login/hooks/useConsentRequest';
-import { describeScopes, leaveTo, redirectHost } from '@/login/utils/oauthConsent';
+import {
+  classifyRedirect,
+  describeScopes,
+  leaveTo,
+  toKoreanConsentError,
+  truncateClientName,
+  type RedirectTrust,
+} from '@/login/utils/oauthConsent';
 
 type Decision = 'approve' | 'deny';
 
 interface DecisionControls {
   pending: Decision | null;
   error: string | null;
-  decide: (decision: Decision) => void;
+  /** 취소했지만 클라이언트로 돌아갈 수 없는 경우(웹 주소가 아님)에 true */
+  cancelledWithoutRedirect: boolean;
+  decide: (decision: Decision, options?: { redirect?: boolean }) => void;
   switchAccount: () => void;
 }
 
@@ -73,7 +82,7 @@ function NonMemberView({ request, controls }: { request: ConsentRequest; control
       <CardContent className='space-y-6'>
         <p className='text-center text-sm text-muted-foreground'>
           <span className='font-medium text-foreground'>{request.accountEmail}</span> 계정으로는 ‘
-          {request.clientName}’ 앱을 연결할 수 없어요. 매글프에 가입한 이메일과 같은 Google 계정으로
+          {truncateClientName(request.clientName)}’ 앱을 연결할 수 없어요. 매글프에 가입한 이메일과 같은 Google 계정으로
           다시 로그인해 주세요.
         </p>
         {controls.error && <p className='text-sm text-destructive'>{controls.error}</p>}
@@ -96,19 +105,97 @@ function NonMemberView({ request, controls }: { request: ConsentRequest; control
   );
 }
 
-function ConsentView({ request, controls }: { request: ConsentRequest; controls: DecisionControls }) {
+/** 승인 뒤 돌아갈 수 없는 클라이언트(커스텀 스킴). 승인하면 서버만 승인되고 화면은 실패하므로 승인 전에 막는다. */
+function UnsupportedClientView({
+  request,
+  scheme,
+  controls,
+}: {
+  request: ConsentRequest;
+  scheme: string;
+  controls: DecisionControls;
+}) {
+  return (
+    <>
+      <CardHeader className='space-y-3 text-center'>
+        <TriangleAlert className='mx-auto size-10 text-destructive' aria-hidden />
+        <CardTitle className='text-balance break-keep text-xl font-semibold'>
+          이 앱은 연결할 수 없어요
+        </CardTitle>
+      </CardHeader>
+      <CardContent className='space-y-6'>
+        <p className='text-center text-sm text-muted-foreground'>
+          ‘{truncateClientName(request.clientName)}’ 앱은 웹 주소가 아닌{' '}
+          {scheme ? <span className='font-medium text-foreground'>{scheme}://</span> : '알 수 없는'} 주소로
+          돌아오려고 해요. 매글프는 Claude와 ChatGPT처럼 웹 주소로 돌아오는 앱만 연결할 수 있어요.
+        </p>
+        {controls.cancelledWithoutRedirect ? (
+          <p role='status' className='text-center text-sm text-foreground'>
+            연결을 취소했어요. 이 창을 닫아도 돼요.
+          </p>
+        ) : (
+          <>
+            {controls.error && <p className='text-sm text-destructive'>{controls.error}</p>}
+            <Button
+              variant='outline'
+              className='min-h-[44px] w-full'
+              disabled={controls.pending !== null}
+              onClick={() => controls.decide('deny', { redirect: false })}
+            >
+              <PendingSpinner active={controls.pending === 'deny'} />
+              연결 취소
+            </Button>
+          </>
+        )}
+      </CardContent>
+    </>
+  );
+}
+
+/** 승인하면 인증 코드가 가는 주소. 이름은 누구나 지을 수 있어서 이 주소가 신뢰의 단서다. */
+function RedirectTarget({ trust }: { trust: Exclude<RedirectTrust, { kind: 'unsupported' }> }) {
+  return (
+    <div className='space-y-2'>
+      <div className='rounded-md border border-border bg-muted/50 px-3 py-3 text-center'>
+        <p className='text-xs text-muted-foreground'>허용하면 이 주소로 돌아가요</p>
+        <p className='break-all text-lg font-bold text-foreground'>{trust.host}</p>
+      </div>
+      {trust.kind === 'known' ? (
+        <p className='text-center text-xs text-muted-foreground'>{trust.product} 주소예요.</p>
+      ) : (
+        <div role='alert' className='flex items-start gap-2 rounded-md border border-destructive/50 px-3 py-2.5 text-sm text-destructive'>
+          <ShieldAlert className='mt-0.5 size-4 shrink-0' aria-hidden />
+          <p>
+            Claude나 ChatGPT가 아닌 앱이에요. 직접 연결하려던 앱이 아니라면 거부해 주세요.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ConsentView({
+  request,
+  trust,
+  controls,
+}: {
+  request: ConsentRequest;
+  trust: Exclude<RedirectTrust, { kind: 'unsupported' }>;
+  controls: DecisionControls;
+}) {
   const permissions = ['매글프에서 내가 쓴 글 읽기', '내가 참여한 기수의 글 읽기', ...describeScopes(request.scopes)];
   const busy = controls.pending !== null;
 
   return (
     <>
       <CardHeader className='space-y-2 text-center'>
-        <p className='text-sm text-muted-foreground'>{redirectHost(request.redirectUri)}</p>
         <CardTitle className='text-balance break-keep text-xl font-semibold tracking-tight md:text-2xl'>
-          ‘{request.clientName}’ 앱이 매글프 접근을 요청해요
+          ‘{truncateClientName(request.clientName)}’ 앱이 매글프 접근을 요청해요
         </CardTitle>
       </CardHeader>
       <CardContent className='space-y-6'>
+        <RedirectTarget trust={trust} />
+
         <div className='space-y-3'>
           <p className='text-sm font-medium text-foreground'>이 앱이 할 수 있는 일</p>
           <ul className='space-y-2'>
@@ -157,31 +244,43 @@ function ConsentView({ request, controls }: { request: ConsentRequest; controls:
 
 function useDecisionControls(authorizationId: string | null): DecisionControls {
   const navigate = useNavigate();
+  const location = useLocation();
   const [pending, setPending] = useState<Decision | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cancelledWithoutRedirect, setCancelledWithoutRedirect] = useState(false);
 
-  const decide = (decision: Decision) => {
+  const decide = (decision: Decision, { redirect = true } = {}) => {
     if (!authorizationId) return;
     setPending(decision);
     setError(null);
     submitConsentDecision(authorizationId, decision)
-      .then(leaveTo)
+      .then((url) => {
+        if (redirect) return leaveTo(url);
+        setCancelledWithoutRedirect(true);
+        setPending(null);
+      })
       .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+        setError(toKoreanConsentError(cause));
         setPending(null);
       });
   };
 
   const switchAccount = () => {
-    if (authorizationId) {
-      sessionStore.set(SESSION_KEYS.RETURN_TO, `${ROUTES.OAUTH_CONSENT}?authorization_id=${authorizationId}`);
-    }
+    sessionStore.set(SESSION_KEYS.RETURN_TO, `${location.pathname}${location.search}`);
     signOutUser()
       .then(() => navigate(ROUTES.LOGIN, { replace: true }))
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : '로그아웃하지 못했어요.'));
+      .catch(() => setError('로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.'));
   };
 
-  return { pending, error, decide, switchAccount };
+  return { pending, error, cancelledWithoutRedirect, decide, switchAccount };
+}
+
+function ReadyView({ request, controls }: { request: ConsentRequest; controls: DecisionControls }) {
+  const trust = classifyRedirect(request.redirectUri);
+  if (trust.kind === 'unsupported') {
+    return <UnsupportedClientView request={request} scheme={trust.scheme} controls={controls} />;
+  }
+  return <ConsentView request={request} trust={trust} controls={controls} />;
 }
 
 export default function OAuthConsentPage() {
@@ -195,8 +294,8 @@ export default function OAuthConsentPage() {
     <Shell>
       {state.status === 'loading' && <LoadingView />}
       {state.status === 'error' && <ErrorView message={state.message} />}
-      {state.status === 'ready' && state.isMember && <ConsentView request={state.request} controls={controls} />}
       {state.status === 'ready' && !state.isMember && <NonMemberView request={state.request} controls={controls} />}
+      {state.status === 'ready' && state.isMember && <ReadyView request={state.request} controls={controls} />}
     </Shell>
   );
 }

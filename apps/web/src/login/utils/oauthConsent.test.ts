@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { describeScopes, isSafeRedirectUrl, redirectHost } from './oauthConsent';
+import {
+  classifyRedirect,
+  describeScopes,
+  isSafeRedirectUrl,
+  redirectHost,
+  toKoreanConsentError,
+  truncateClientName,
+} from './oauthConsent';
 
 describe('describeScopes', () => {
   it('translates known scopes and keeps unknown ones as-is', () => {
@@ -34,5 +41,57 @@ describe('isSafeRedirectUrl', () => {
     expect(isSafeRedirectUrl('data:text/html,hi')).toBe(false);
     expect(isSafeRedirectUrl('custom-scheme://cb')).toBe(false);
     expect(isSafeRedirectUrl('')).toBe(false);
+  });
+});
+
+describe('classifyRedirect', () => {
+  it('recognises the redirect hosts of Claude and ChatGPT over https', () => {
+    expect(classifyRedirect('https://claude.ai/api/mcp/auth_callback')).toEqual({ kind: 'known', host: 'claude.ai', product: 'Claude' });
+    expect(classifyRedirect('https://claude.com/api/mcp/auth_callback')).toEqual({ kind: 'known', host: 'claude.com', product: 'Claude' });
+    expect(classifyRedirect('https://chatgpt.com/connector_platform_oauth_redirect')).toEqual({ kind: 'known', host: 'chatgpt.com', product: 'ChatGPT' });
+  });
+
+  it('does not trust look-alike hosts, subdomain tricks, or plain http', () => {
+    expect(classifyRedirect('https://claude.ai.evil.example/cb').kind).toBe('unknown');
+    expect(classifyRedirect('https://evil.example/claude.ai').kind).toBe('unknown');
+    expect(classifyRedirect('https://notclaude.ai/cb').kind).toBe('unknown');
+    expect(classifyRedirect('http://claude.ai/cb').kind).toBe('unknown');
+    expect(classifyRedirect('https://claude.ai@evil.example/cb')).toEqual({ kind: 'unknown', host: 'evil.example' });
+  });
+
+  it('treats loopback http as unknown but supported', () => {
+    expect(classifyRedirect('http://localhost:6274/cb')).toEqual({ kind: 'unknown', host: 'localhost:6274' });
+  });
+
+  it('flags custom schemes as unsupported so approval can be blocked up front', () => {
+    expect(classifyRedirect('cursor://anysphere.cursor-retrieval/oauth/callback')).toEqual({ kind: 'unsupported', scheme: 'cursor' });
+    expect(classifyRedirect('not a url')).toEqual({ kind: 'unsupported', scheme: '' });
+  });
+});
+
+describe('truncateClientName', () => {
+  it('keeps short names and trims whitespace', () => {
+    expect(truncateClientName('  Claude  ')).toBe('Claude');
+  });
+
+  it('cuts long names with an ellipsis without splitting characters', () => {
+    const long = '가'.repeat(100);
+    const result = truncateClientName(long);
+    expect(Array.from(result)).toHaveLength(41);
+    expect(result.endsWith('…')).toBe(true);
+  });
+});
+
+describe('toKoreanConsentError', () => {
+  it('translates known Supabase errors', () => {
+    expect(toKoreanConsentError({ message: 'Auth session missing!' })).toContain('로그인이 만료');
+    expect(toKoreanConsentError({ message: 'authorization request cannot be processed' })).toContain('이미 처리');
+    expect(toKoreanConsentError({ code: 'oauth_authorization_not_found', message: 'authorization not found' })).toContain('만료');
+  });
+
+  it('never leaks an English message for unknown errors', () => {
+    const text = toKoreanConsentError(new Error('something exploded in GoTrue'));
+    expect(text).not.toMatch(/[A-Za-z]/);
+    expect(toKoreanConsentError(undefined)).not.toMatch(/[A-Za-z]/);
   });
 });
