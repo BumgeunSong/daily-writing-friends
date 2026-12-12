@@ -99,6 +99,25 @@ ChatGPT가 도구를 사용할 때 확인 메시지가 뜨면 **Allow(허용)** 
 
 ---
 
+## 운영자 전용 기능 (매글푸들 공지·댓글)
+
+운영자(admin)로 등록된 계정으로 연결하면 아래 도구가 추가로 보입니다. 일반 계정에는 도구 목록에 나타나지 않고, 직접 호출해도 서버가 거부합니다.
+
+| 도구 | 설명 |
+|------|------|
+| `notice_create` | 매글푸들 이름으로 공지 글을 올립니다. 본문은 HTML이고, 뱃지·CTA·pin을 함께 지정할 수 있습니다 |
+| `notice_update` | 매글푸들이 쓴 공지 글을 고칩니다. 지정한 필드만 바뀝니다 |
+| `notice_delete` | 매글푸들이 쓴 공지 글을 지웁니다. 댓글도 함께 지워지고 되돌릴 수 없습니다 |
+| `notice_set_pin` | 공지 글의 pin을 걸거나(`pinned: true`) 풉니다(`pinned: false`) |
+| `poodle_comment` | 공개 글 어디에나 매글푸들 이름으로 댓글을 답니다 |
+| `poodle_reply` | 공개 글의 댓글에 매글푸들 이름으로 답글을 답니다 |
+
+- 모든 쓰기 도구는 기본이 미리보기입니다. 대상 환경(LOCAL 또는 REMOTE)과 바뀌는 내용을 보여 주고 아무것도 쓰지 않습니다. `apply: true`로 다시 호출해야 반영됩니다.
+- 수정, 삭제, pin은 매글푸들이 쓴 글에만 됩니다. 일반 사용자의 글 id는 거부합니다.
+- 공지 본문은 서버가 `p`, `h1`, `h2`, `strong`, `em`, `u`, `s`, `a`, `blockquote`, `ul`, `ol`, `li`, `br`, `hr`만 남깁니다. 링크는 `http`, `https`, 앱 내부 경로(`/`로 시작)만 살아남습니다. 미리보기에 실제로 저장될 정리된 HTML이 나옵니다.
+- 댓글과 답글은 일반 텍스트로 받습니다. 태그를 넣어도 글자로만 저장됩니다.
+- 감사 기록은 따로 남기지 않습니다. 서버 로그에도 본문을 남기지 않습니다.
+
 ---
 
 ## 자주 묻는 질문
@@ -131,10 +150,19 @@ Claude나 ChatGPT의 커넥터 설정에서 연결을 해제하면 됩니다. �
 
 ## 개발자 안내
 
-인증은 Supabase Auth의 OAuth 2.1 서버가 맡습니다. 이 서버는 토큰 검증과 데이터 읽기만 합니다.
+인증은 Supabase Auth의 OAuth 2.1 서버가 맡습니다. 일반 사용자에게는 토큰 검증과 데이터 읽기만 합니다. 쓰기는 아래 admin 전용 도구에만 있습니다.
 
 - 연결 흐름: 클라이언트가 `/.well-known/oauth-protected-resource`로 Supabase를 찾고, 동적 등록 후 `apps/web`의 `/oauth/consent`에서 사용자가 허용합니다.
 - 요청마다 토큰을 Supabase에 확인하고 기수 참여 여부를 다시 봅니다. 캐시하지 않습니다.
 - DB는 로그인한 사용자의 토큰과 anon key로 호출합니다. 읽기 범위는 RLS(`has_board_access`)가 정합니다.
 - 필요한 환경변수는 `.env.example`을 보세요. 읽기 경로는 service role key를 쓰지 않습니다.
+
+### admin 설정
+
+- `ADMIN_EMAILS`: 쉼표로 구분한 운영자 이메일 목록입니다. admin 앱과 같은 형식입니다. 비어 있거나 없으면 쓰기 도구가 등록되지 않습니다(읽기 도구만 동작).
+- `SUPABASE_SERVICE_ROLE_KEY`: 쓰기 도구만 씁니다. admin 검사를 통과한 요청에서만 클라이언트를 만듭니다(`lib/admin/`). 읽기 경로(`lib/app/`)가 이를 import하면 lint가 실패합니다.
+- admin 판별은 Supabase Auth가 확인한 토큰의 이메일(확인이 끝난 이메일)만 씁니다. 요청 인자는 쓰지 않습니다. 호출 때마다 다시 확인하고 캐시하지 않습니다.
+- OAuth 토큰으로 DB에 직접 쓰는 길은 RESTRICTIVE 정책이 막습니다. 쓰기 도구는 service role이라 이 정책을 거치지 않습니다.
+- 검증 규칙은 `apps/web/src/post/utils/noticeRules.ts`, `noticeCommand.ts`의 복사본(`lib/notice/`)입니다. 한쪽을 고치면 다른 쪽도 같이 고칩니다.
+- 테스트: `pnpm --filter mcp test:run`
 - 로컬 확인: `supabase start`(`[auth.oauth_server]` 켜짐) → `pnpm --filter web dev:local` → `pnpm --filter mcp dev`.
