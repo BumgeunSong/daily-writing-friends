@@ -13,6 +13,8 @@ type ReactionRow = Pick<
 type BatchReactionRow = ReactionRow &
   Pick<Database['public']['Tables']['reactions']['Row'], 'comment_id'>;
 
+const UNIQUE_VIOLATION = '23505';
+
 const REACTION_SELECT = 'id, reaction_type, user_id, user_name, user_profile_image, created_at';
 
 /** Pure: project a reactions row onto the domain Reaction. */
@@ -110,15 +112,18 @@ export async function createReaction(params: CreateReactionParams): Promise<stri
     existingQuery = existingQuery.eq('comment_id', commentId);
   }
 
-  const { data: existing } = await existingQuery.limit(1);
-  if (existing && existing.length > 0) {
-    return existing[0].id;
-  }
+  const findExistingId = async (): Promise<string | undefined> => {
+    const { data } = await existingQuery.limit(1);
+    return data?.[0]?.id;
+  };
+
+  const existingId = await findExistingId();
+  if (existingId) return existingId;
 
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();
 
-  throwOnError(await supabase.from('reactions').insert({
+  const insertResult = await supabase.from('reactions').insert({
     id,
     comment_id: replyId ? null : commentId,
     reply_id: replyId || null,
@@ -127,7 +132,14 @@ export async function createReaction(params: CreateReactionParams): Promise<stri
     user_profile_image: reactionUser.userProfileImage,
     reaction_type: content,
     created_at: createdAt,
-  }));
+  });
+
+  // 조회와 삽입 사이에 같은 반응이 먼저 들어간 경우(다른 기기/탭)는 이미 원하는 상태다.
+  if (insertResult.error?.code === UNIQUE_VIOLATION) {
+    const racedId = await findExistingId();
+    if (racedId) return racedId;
+  }
+  throwOnError(insertResult);
 
   return id;
 }
