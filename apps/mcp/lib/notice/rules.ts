@@ -2,7 +2,7 @@
  * 매글푸들 공지의 순수 규칙. MCP 공지 도구가 쓴다.
  * `apps/web/src/post/utils/noticeRules.ts`의 복사본이다. 한쪽을 고치면 다른 쪽도 같이 고친다.
  * DB CHECK 제약(20261208000100_add_maegeul_poodle_notice.sql)과 같은 규칙이어야 한다.
- * 다른 점은 CTA 오류 문구가 CLI 플래그 대신 도구 인자 이름을 쓴다는 것뿐이다.
+ * 두 파일의 코드는 주석을 빼면 같아야 한다(`rules.sync.test.ts`가 확인한다).
  */
 
 /** 로그인할 수 없는 매글푸들 user의 고정 id. 환경과 무관하게 같다. */

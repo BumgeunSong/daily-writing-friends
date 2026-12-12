@@ -163,6 +163,6 @@ Claude나 ChatGPT의 커넥터 설정에서 연결을 해제하면 됩니다. �
 - `SUPABASE_SERVICE_ROLE_KEY`: 쓰기 도구만 씁니다. admin 검사를 통과한 요청에서만 클라이언트를 만듭니다(`lib/admin/`). 읽기 경로(`lib/app/`)가 이를 import하면 lint가 실패합니다.
 - admin 판별은 Supabase Auth가 확인한 토큰의 이메일(확인이 끝난 이메일)만 씁니다. 요청 인자는 쓰지 않습니다. 호출 때마다 다시 확인하고 캐시하지 않습니다.
 - OAuth 토큰으로 DB에 직접 쓰는 길은 RESTRICTIVE 정책이 막습니다. 쓰기 도구는 service role이라 이 정책을 거치지 않습니다.
-- 검증 규칙은 `apps/web/src/post/utils/noticeRules.ts`, `noticeCommand.ts`의 복사본(`lib/notice/`)입니다. 한쪽을 고치면 다른 쪽도 같이 고칩니다.
+- 뱃지, CTA, 매글푸들 이름 규칙은 `apps/web/src/post/utils/noticeRules.ts`의 복사본(`lib/notice/rules.ts`)입니다. 두 파일에 서로를 가리키는 주석이 있고, 한쪽을 고치면 다른 쪽도 같이 고칩니다.
 - 테스트: `pnpm --filter mcp test:run`
 - 로컬 확인: `supabase start`(`[auth.oauth_server]` 켜짐) → `pnpm --filter web dev:local` → `pnpm --filter mcp dev`.

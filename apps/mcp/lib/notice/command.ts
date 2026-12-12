@@ -1,7 +1,7 @@
 /**
  * 공지 도구 인자의 검증과 DB 컬럼 변환. IO는 하지 않는다.
- * `apps/web/src/post/utils/noticeCommand.ts`(예전 `scripts/admin` 스크립트용)의 규칙을 도구 인자에 맞게 옮긴 것이다.
- * 검증 규칙을 바꿀 때는 두 파일을 같이 고친다. 이쪽은 본문 HTML도 서버에서 정리한다.
+ * 뱃지, CTA 규칙은 `./rules.ts`(웹의 `noticeRules.ts` 복사본)에 있고 이 파일은 그 규칙을 도구 인자에 맞게 묶는다.
+ * 본문 HTML은 서버에서 정리한다.
  */
 import { plainTextOf, sanitizeNoticeHtml } from './sanitize';
 import { type NoticeCta, type Validation, validateNoticeBadge, validateNoticeCta } from './rules';
