@@ -1,0 +1,8 @@
+{"tags":[{"key":"environment","value":"production"},{"key":"transaction","value":"/board/:id/write"}],
+"entries":[
+{"type":"exception","data":{"values":[{"stacktrace":{"frames":[
+ {"filename":"node_modules/react/index.js","lineNo":1,"inApp":false,"function":"r"},
+ {"filename":"apps/web/src/post/hooks/usePost.ts","lineNo":10,"inApp":true,"function":"a"},
+ {"filename":"apps/web/src/post/api/submit.ts","lineNo":42,"inApp":true,"function":"submitPost"}]}}]}},
+{"type":"breadcrumbs","data":{"values":[{"category":"ui.click","message":"button.submit"},{"category":"xhr","message":"POST /posts"}]}},
+{"type":"request","data":{"url":"https://dailywritingfriends.com/board/abc/write"}}]}
