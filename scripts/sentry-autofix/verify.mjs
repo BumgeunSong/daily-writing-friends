@@ -1,7 +1,17 @@
 #!/usr/bin/env node
 // 수정 후 게이트 러너. repo 루트에서 실행한다.
 // usage: node scripts/sentry-autofix/verify.mjs <새 회귀 테스트 파일>...
-// 게이트: red-green, type-check/lint/test, 테스트 무결성, diff 크기. 첫 실패에서 멈춘다.
+//
+// 게이트는 아래 순서로 돌고 첫 실패에서 멈춘다. 결과는 PR 본문용 마크다운 표로 출력한다.
+//   1. red-green: 새 테스트가 수정 상태에서는 통과하고, 수정 전에서는 실패해야 한다.
+//      수정 전 상태는 base(origin 기준 merge-base)를 임시 git worktree로 체크아웃하고
+//      새 테스트 파일만 복사해 만든다. 끝나면 worktree를 지운다.
+//   2. type-check, lint, 전체 테스트. lint는 diff에 포함된 파일의 error만 센다.
+//   3. 테스트 무결성: 기존 테스트 파일에서 테스트/expect 삭제, skip/only/todo 추가를 막는다.
+//   4. diff 크기: 새 테스트를 뺀 변경 파일 수와 줄 수가 한도 이내여야 한다. 한도는 criteria.json.
+//
+// 순수 함수(단위 테스트 대상): parseNumstat, checkSizeCap, checkTestIntegrity, filterLintErrors, renderTable.
+// 부수효과(git, pnpm 실행): gatherDiff, gateRedGreen, gateCommand, gateLint, main.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
