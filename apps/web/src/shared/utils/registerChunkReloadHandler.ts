@@ -29,21 +29,18 @@ function tryPersistReloadAttempt(nowMs: number): boolean {
 }
 
 /**
- * Leave a trace before the reload throws the JS context away. Without it an
- * auto-reload is invisible: we lose the deploy-health signal (how often stale
- * chunks bite) and the eventual error-boundary report for a persistent failure
- * has no history explaining the earlier reload. Sent as an info message, not
- * the raw error, because the common stale-chunk cause is a NetworkError that
- * Sentry's IGNORED_ERRORS filters out. The message is constant and the payload
- * rides in `extra`, so every browser's wording groups into one issue instead of
- * opening a new unresolved issue per error text; info level keeps a handled,
- * self-healing recovery out of the warning/alert feed.
+ * Leave a breadcrumb before the reload throws the JS context away. A stale chunk
+ * after a deploy is an environment failure that the reload already recovers, so
+ * it must not open an issue of its own. The breadcrumb is context only: if the
+ * failure persists and reaches the error boundary, that report carries the
+ * history of the earlier reload.
  */
-function reportChunkReloadRecovery(payload: unknown): void {
-  Sentry.captureMessage('vite:preloadError auto-reload', {
+function recordChunkReloadRecovery(payload: unknown): void {
+  Sentry.addBreadcrumb({
+    category: 'chunk-reload',
+    message: 'vite:preloadError auto-reload',
     level: 'info',
-    extra: { payload: String(payload) },
-    fingerprint: ['vite-preload-error-auto-reload'],
+    data: { payload: String(payload) },
   });
 }
 
@@ -65,7 +62,7 @@ export function registerChunkReloadHandler(): void {
     if (!shouldReloadForChunkFailure(nowMs, readLastReloadAt())) return;
     if (!tryPersistReloadAttempt(nowMs)) return;
     event.preventDefault();
-    reportChunkReloadRecovery(event.payload);
+    recordChunkReloadRecovery(event.payload);
     window.location.reload();
   });
 }
