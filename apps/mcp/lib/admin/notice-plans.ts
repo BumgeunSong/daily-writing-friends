@@ -13,10 +13,21 @@ import {
   MAEGEUL_POODLE_NAME,
   MAEGEUL_POODLE_USER_ID,
 } from '../notice/rules';
-import { describeTarget } from './service-client';
+import { describeTarget } from './target';
 
 /** 도구가 호출자(admin)에게 그대로 보여 주는 오류: 입력 오류, 대상 거부, DB가 알려 준 거부 사유. 그 밖의 오류는 내용을 숨긴다. */
-export class UserError extends Error {}
+export class UserError extends Error {
+  /** DB(PostgREST)가 돌려준 오류 코드. 로그에 남길 수 있는 값은 이것뿐이다. */
+  readonly dbCode?: string;
+  constructor(message: string, dbCode?: string) {
+    super(message);
+    this.dbCode = dbCode;
+  }
+}
+
+function dbError(what: string, error: { message: string; code?: string }): UserError {
+  return new UserError(`${what}: ${error.message}`, error.code);
+}
 
 /** 반영 전에 보여 줄 내용(summary)과, apply일 때만 부르는 실행 함수. */
 export interface Plan {
@@ -48,7 +59,7 @@ function describeBody(html: string, changed: boolean): string[] {
 
 async function requireBoard(supabase: SupabaseClient, boardId: string) {
   const { data, error } = await supabase.from('boards').select('id, title').eq('id', boardId).maybeSingle();
-  if (error) throw new UserError(`boards 조회 실패: ${error.message}`);
+  if (error) throw dbError('boards 조회 실패', error);
   if (!data) throw new UserError(`존재하지 않는 게시판입니다: ${boardId}`);
   return data as { id: string; title: string };
 }
@@ -60,7 +71,7 @@ async function requireNotice(supabase: SupabaseClient, postId: string) {
     .select('id, board_id, author_id, title, notice_pinned_at, notice_badge, notice_cta_label, notice_cta_url')
     .eq('id', postId)
     .maybeSingle();
-  if (error) throw new UserError(`posts 조회 실패: ${error.message}`);
+  if (error) throw dbError('posts 조회 실패', error);
   if (!data) throw new UserError(`존재하지 않는 글입니다: ${postId}`);
   if (data.author_id !== MAEGEUL_POODLE_USER_ID) {
     throw new UserError(`매글푸들 공지 글이 아닙니다. 일반 사용자의 글은 이 도구로 바꿀 수 없습니다: ${postId}`);
@@ -79,7 +90,7 @@ async function requireNotice(supabase: SupabaseClient, postId: string) {
 /** 댓글을 달 글. 어느 글이든 되지만 비공개 글은 거부한다. 제목이 미리보기에 나오기 때문이다. */
 async function requireCommentablePost(supabase: SupabaseClient, postId: string) {
   const { data, error } = await supabase.from('posts').select('id, title, visibility').eq('id', postId).maybeSingle();
-  if (error) throw new UserError(`posts 조회 실패: ${error.message}`);
+  if (error) throw dbError('posts 조회 실패', error);
   if (!data) throw new UserError(`존재하지 않는 글입니다: ${postId}`);
   if (data.visibility !== 'public') throw new UserError(`비공개 글에는 댓글을 달 수 없습니다: ${postId}`);
   return data as { id: string; title: string };
@@ -87,7 +98,7 @@ async function requireCommentablePost(supabase: SupabaseClient, postId: string) 
 
 async function requireCommentOnPublicPost(supabase: SupabaseClient, commentId: string) {
   const { data, error } = await supabase.from('comments').select('id, post_id').eq('id', commentId).maybeSingle();
-  if (error) throw new UserError(`comments 조회 실패: ${error.message}`);
+  if (error) throw dbError('comments 조회 실패', error);
   if (!data) throw new UserError(`존재하지 않는 댓글입니다: ${commentId}`);
   const post = await requireCommentablePost(supabase, data.post_id);
   return { id: data.id as string, postId: post.id, postTitle: post.title };
@@ -123,7 +134,7 @@ export async function planCreate(supabase: SupabaseClient, args: CreateArgs): Pr
     ],
     execute: async () => {
       const { error } = await supabase.from('posts').insert(row);
-      if (error) throw new UserError(`공지 글 생성 실패: ${error.message}`);
+      if (error) throw dbError('공지 글 생성 실패', error);
       return `공지 글을 올렸습니다. postId=${id}`;
     },
   };
@@ -158,7 +169,7 @@ export async function planUpdate(supabase: SupabaseClient, postId: string, args:
         .eq('id', postId)
         .eq('author_id', MAEGEUL_POODLE_USER_ID)
         .select('id');
-      if (error) throw new UserError(`공지 글 수정 실패: ${error.message}`);
+      if (error) throw dbError('공지 글 수정 실패', error);
       if (!data || data.length === 0) throw new UserError(`수정된 글이 없습니다: ${postId}`);
       return '공지 글을 수정했습니다.';
     },
@@ -183,7 +194,7 @@ export async function planSetPin(supabase: SupabaseClient, postId: string, pinne
         .eq('id', postId)
         .eq('author_id', MAEGEUL_POODLE_USER_ID)
         .select('id');
-      if (error) throw new UserError(`pin 변경 실패: ${error.message}`);
+      if (error) throw dbError('pin 변경 실패', error);
       if (!data || data.length === 0) throw new UserError(`변경된 글이 없습니다: ${postId}`);
       return pinned ? 'pin을 걸었습니다.' : 'pin을 풀었습니다.';
     },
@@ -206,7 +217,7 @@ export async function planDelete(supabase: SupabaseClient, postId: string): Prom
         .eq('id', postId)
         .eq('author_id', MAEGEUL_POODLE_USER_ID)
         .select('id');
-      if (error) throw new UserError(`공지 글 삭제 실패: ${error.message}`);
+      if (error) throw dbError('공지 글 삭제 실패', error);
       if (!data || data.length === 0) throw new UserError(`삭제된 글이 없습니다: ${postId}`);
       return '공지 글을 삭제했습니다.';
     },
@@ -228,7 +239,7 @@ export async function planComment(supabase: SupabaseClient, postId: string, text
         user_profile_image: MAEGEUL_POODLE_AVATAR_URL,
         content: html,
       });
-      if (error) throw new UserError(`댓글 생성 실패: ${error.message}`);
+      if (error) throw dbError('댓글 생성 실패', error);
       return `댓글을 달았습니다. commentId=${id}`;
     },
   };
@@ -250,7 +261,7 @@ export async function planReply(supabase: SupabaseClient, commentId: string, tex
         user_profile_image: MAEGEUL_POODLE_AVATAR_URL,
         content: html,
       });
-      if (error) throw new UserError(`답글 생성 실패: ${error.message}`);
+      if (error) throw dbError('답글 생성 실패', error);
       return `답글을 달았습니다. replyId=${id}`;
     },
   };
