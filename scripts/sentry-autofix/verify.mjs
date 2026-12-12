@@ -6,11 +6,12 @@
 //   1. red-green: 새 테스트가 수정 상태에서는 통과하고, 수정 전에서는 실패해야 한다.
 //      수정 전 상태는 base(origin 기준 merge-base)를 임시 git worktree로 체크아웃하고
 //      새 테스트 파일만 복사해 만든다. 끝나면 worktree를 지운다.
+//      통과하면 새 테스트 파일에 호출/로깅 단언 의심 패턴이 있는지 경고만 하는 Test quality 행을 덧붙인다(실패 아님).
 //   2. type-check, lint, 전체 테스트. lint는 diff에 포함된 파일의 error만 센다.
 //   3. 테스트 무결성: 기존 테스트 파일에서 테스트/expect 삭제, skip/only/todo 추가를 막는다.
 //   4. diff 크기: 새 테스트를 뺀 변경 파일 수와 줄 수가 한도 이내여야 한다. 한도는 criteria.json.
 //
-// 순수 함수(단위 테스트 대상): parseNumstat, checkSizeCap, checkTestIntegrity, filterLintErrors, renderTable.
+// 순수 함수(단위 테스트 대상): parseNumstat, checkSizeCap, checkTestIntegrity, checkTestQuality, filterLintErrors, renderTable.
 // 부수효과(git, pnpm 실행): gatherDiff, gateRedGreen, gateCommand, gateLint, main.
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
@@ -82,6 +83,22 @@ export function checkTestIntegrity(patch, deletedFiles = []) {
   return { pass: violations.length === 0, detail: violations.length ? violations.join('; ') : 'no deleted or weakened tests', violations };
 }
 
+const QUALITY_SMELLS = [
+  [/\.(?:toHaveBeen(?:Last|Nth)?Called\w*|toBeCalled\w*|toHaveReturned\w*)\b/, '호출 단언(toHaveBeenCalled*)'],
+  [/\.mock\.(?:calls|results|lastCall)\b/, 'mock.calls 검사'],
+  [/\bSentry\b[^\n]*\b(?:capture\w+|mock|spy)/i, 'Sentry capture 단언/스파이'],
+  [/\b(?:spyOn|vi\.fn)\s*\([^)]*\b(?:console|logger)\b|\bexpect\s*\(\s*(?:console|logger)\b/, 'console/logger 스파이'],
+];
+
+/** 새 회귀 테스트 소스에서 호출/요청/로깅 단언처럼 보이는 줄을 찾는다. 경고 전용이다. */
+export function checkTestQuality(source) {
+  const warnings = [];
+  source.split('\n').forEach((line, i) => {
+    for (const [re, label] of QUALITY_SMELLS) if (re.test(line)) warnings.push(`L${i + 1}: ${label}`);
+  });
+  return warnings;
+}
+
 /** eslint `-f json` 결과에서 diff에 포함된 파일의 error만 남긴다. */
 export function filterLintErrors(eslintResults, changedFiles, repoRoot) {
   const changed = new Set(changedFiles);
@@ -96,7 +113,7 @@ export function filterLintErrors(eslintResults, changedFiles, repoRoot) {
 
 export function renderTable(rows) {
   const esc = (s) => String(s).replace(/[\\|]/g, '\\$&').replace(/\n/g, ' ');
-  return ['| Gate | Result | Detail |', '|---|---|---|', ...rows.map((r) => `| ${r.name} | ${r.pass ? 'PASS' : 'FAIL'} | ${esc(r.detail)} |`)].join('\n');
+  return ['| Gate | Result | Detail |', '|---|---|---|', ...rows.map((r) => `| ${r.name} | ${r.warn ? 'WARN' : r.pass ? 'PASS' : 'FAIL'} | ${esc(r.detail)} |`)].join('\n');
 }
 
 // ---- 부수효과 영역 (git / pnpm 실행) ----
@@ -115,7 +132,10 @@ function gatherDiff(baseRef) {
     entries.push({ file: f, added: readFileSync(f, 'utf8').split('\n').length, removed: 0 });
   }
   const deleted = git('diff', '--name-only', '--diff-filter=D', base).stdout.split('\n').filter(Boolean);
-  const existingTests = entries.map((e) => e.file).filter((f) => isTestFile(f) && !untracked.includes(f) && !deleted.includes(f));
+  const added = git('diff', '--name-only', '--diff-filter=A', base).stdout.split('\n').filter(Boolean);
+  const existingTests = entries
+    .map((e) => e.file)
+    .filter((f) => isTestFile(f) && !untracked.includes(f) && !added.includes(f) && !deleted.includes(f));
   const patch = existingTests.length ? git('diff', '-U0', base, '--', ...existingTests).stdout : '';
   return { base, entries, deleted, patch };
 }
@@ -181,6 +201,13 @@ function gateLint(changedFiles, repoRoot) {
     : { name, pass: false, detail: `${errors.length} errors`, log: errors.map((e) => `${e.file}:${e.line} ${e.rule} ${e.message}`).join('\n') };
 }
 
+function gateTestQuality(tests, repoRoot) {
+  const warnings = tests.flatMap((t) => checkTestQuality(readFileSync(join(repoRoot, t), 'utf8')).map((w) => `${t} ${w}`));
+  return warnings.length
+    ? { name: 'test quality', pass: true, warn: true, detail: `${warnings.join('; ')} (경고만, 오너 검토)` }
+    : { name: 'test quality', pass: true, detail: '의심 패턴 없음' };
+}
+
 function main() {
   const repoRoot = resolve(here, '../..');
   process.chdir(repoRoot);
@@ -208,13 +235,14 @@ function main() {
   for (const gate of gates) {
     const row = gate();
     rows.push(row);
+    if (row.name === 'red-green' && row.pass) rows.push(gateTestQuality(tests, repoRoot));
     if (!row.pass) {
       if (row.log) console.error(`--- ${row.name} log (tail) ---\n${row.log}\n`);
       break;
     }
   }
   console.log(renderTable(rows));
-  process.exit(rows.every((r) => r.pass) && rows.length === gates.length ? 0 : 1);
+  process.exit(rows.every((r) => r.pass) && rows.filter((r) => r.name !== 'test quality').length === gates.length ? 0 : 1);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

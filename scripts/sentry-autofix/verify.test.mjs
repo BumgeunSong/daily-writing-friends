@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkSizeCap, checkTestIntegrity, filterLintErrors, parseNumstat, renderTable } from './verify.mjs';
+import { checkSizeCap, checkTestIntegrity, checkTestQuality, filterLintErrors, parseNumstat, renderTable } from './verify.mjs';
 
 const cap = { maxChangedFiles: 5, maxChangedLines: 150 };
 
@@ -71,4 +71,29 @@ test('표 렌더링: 파이프 이스케이프', () => {
 
 test('표 렌더링: 백슬래시도 이스케이프', () => {
   assert.match(renderTable([{ name: 'g', pass: true, detail: 'a\\b' }]), /a\\\\b/);
+});
+
+test('테스트 품질 경고: 호출/로깅/Sentry 단언 탐지', () => {
+  const src = [
+    "expect(fn).toHaveBeenCalledWith(1);",
+    "expect(api.mock.calls[0]).toEqual([]);",
+    "expect(Sentry.captureException).toHaveBeenCalled();",
+    "vi.spyOn(console, 'error');",
+    "expect(logger.warn).toBeDefined();",
+  ].join('\n');
+  const w = checkTestQuality(src);
+  assert.ok(w.some((x) => x.startsWith('L1:')));
+  assert.ok(w.some((x) => x.startsWith('L2:')));
+  assert.ok(w.some((x) => x.startsWith('L3:')));
+  assert.ok(w.some((x) => x.startsWith('L4:')));
+  assert.ok(w.some((x) => x.startsWith('L5:')));
+});
+
+test('테스트 품질 경고: 사용자 시나리오 단언은 깨끗', () => {
+  const src = "await user.click(screen.getByRole('button', { name: '저장' }));\nexpect(await screen.findByText('저장됨')).toBeInTheDocument();";
+  assert.deepEqual(checkTestQuality(src), []);
+});
+
+test('표 렌더링: warn 행은 WARN', () => {
+  assert.match(renderTable([{ name: 'q', pass: true, warn: true, detail: 'x' }]), /\| q \| WARN \|/);
 });
