@@ -82,3 +82,13 @@ test('sourcemap 상대경로(../../src/...)도 앱 코드로 인정', () => {
   event.entries[0].data.values[0].stacktrace.frames.push({ filename: '../../src/shared/external/supabaseClient.ts', lineNo: 136, inApp: true });
   assert.equal(run({}, event).criteria.appFrame.pass, true);
 });
+
+test('요청 breadcrumb은 METHOD url status로 요약하고 길이 설정을 따른다', () => {
+  const event = load('event');
+  event.entries.find((e) => e.type === 'breadcrumbs').data.values.push({ category: 'fetch', data: { method: 'POST', url: `https://x.test/${'a'.repeat(400)}`, status_code: 409 } });
+  const msg = run({}, event).evidence.breadcrumbsTail.at(-1).message;
+  assert.match(msg, /^POST https:\/\/x\.test\/a+… ?$|^POST https:\/\/x\.test\/a+…$/);
+  assert.equal(msg.length, criteria.check.breadcrumbMaxLength + 1);
+  event.entries.find((e) => e.type === 'breadcrumbs').data.values.push({ category: 'fetch', data: { method: 'GET', url: 'https://x.test/p', status_code: 200 } });
+  assert.equal(run({}, event).evidence.breadcrumbsTail.at(-1).message, 'GET https://x.test/p 200');
+});

@@ -33,12 +33,21 @@ export function topInAppFrames(event, limit = 5) {
     }));
 }
 
-export function breadcrumbsTail(event, n = 5) {
+/** 요청 breadcrumb은 `METHOD url status`로, 그 외는 message 또는 data를 한 줄로 줄인다. */
+function breadcrumbText(b, maxLen) {
+  const d = b.data;
+  const text =
+    b.message ??
+    (d?.url ? [d.method, d.url, d.status_code].filter((x) => x != null).join(' ') : d ? JSON.stringify(d) : null);
+  return text && text.length > maxLen ? `${text.slice(0, maxLen)}…` : text;
+}
+
+export function breadcrumbsTail(event, n = 5, maxLen = 300) {
   const values = entryData(event, 'breadcrumbs')?.values ?? [];
   return values.slice(-n).map((b) => ({
     category: b.category ?? null,
     level: b.level ?? null,
-    message: b.message ?? (b.data ? JSON.stringify(b.data).slice(0, 120) : null),
+    message: breadcrumbText(b, maxLen),
   }));
 }
 
@@ -100,7 +109,7 @@ export function decide(issue, event, criteria, now = new Date()) {
       permalink: issue.permalink,
       url,
       topInAppFrames: frames,
-      breadcrumbsTail: breadcrumbsTail(event, c.breadcrumbsTail),
+      breadcrumbsTail: breadcrumbsTail(event, c.breadcrumbsTail, c.breadcrumbMaxLength),
     },
   };
 }
