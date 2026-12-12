@@ -27,6 +27,10 @@ const IGNORED_ERRORS = [
   'Failed to fetch',
   // User-initiated cancellations
   'AbortError',
+  // View transitions the browser aborts while the tab is hidden. Started inside
+  // React Router's `viewTransition` navigation, so there is no call site of ours to handle it at.
+  'Transition was aborted because of invalid state',
+  'View transition was skipped because document visibility state is hidden',
   // Firestore internal errors (SDK issues we cannot control)
   'FIRESTORE (10.14.1) INTERNAL ASSERTION FAILED',
   'FIRESTORE INTERNAL ASSERTION FAILED',
