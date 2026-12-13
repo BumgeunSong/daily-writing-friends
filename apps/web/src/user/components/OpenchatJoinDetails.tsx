@@ -47,7 +47,7 @@ export function OpenchatJoinDetails({ joinCode }: OpenchatJoinDetailsProps) {
           </div>
         ) : null}
       </div>
-      <p className="text-sm leading-relaxed text-muted-foreground">
+      <p className="text-pretty break-keep text-sm leading-relaxed text-muted-foreground">
         카카오톡 오픈채팅 닉네임을 내 매글프 닉네임으로 정해 주세요.
       </p>
     </div>

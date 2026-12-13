@@ -30,11 +30,11 @@ export function OpenchatJoinScreen({ heading, openchat, emptyNote }: OpenchatJoi
           <div className="space-y-4 text-center">
             <h1 className="text-2xl font-semibold text-foreground lg:text-3xl">{heading}</h1>
             {openchat ? (
-              <p className="leading-relaxed text-muted-foreground lg:text-lg">
+              <p className="text-pretty break-keep leading-relaxed text-muted-foreground lg:text-lg">
                 카카오톡 오픈채팅방에 오시면 기수 시작할 때 알려드려요
               </p>
             ) : emptyNote ? (
-              <p className="leading-relaxed text-muted-foreground lg:text-lg">{emptyNote}</p>
+              <p className="text-pretty break-keep leading-relaxed text-muted-foreground lg:text-lg">{emptyNote}</p>
             ) : null}
           </div>
           {openchat ? <OpenchatJoinDetails joinCode={openchat.joinCode} /> : null}
