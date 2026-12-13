@@ -20,6 +20,7 @@ import {
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
+import { OpenchatSettingsRow } from '@/user/components/OpenchatSettingsRow';
 import { Switch } from '@/shared/ui/switch';
 
 const FAIRY_DONATE_URL = 'https://fairy.hada.io/@daily-writing-friends';
@@ -153,6 +154,7 @@ export default function UserSettingPage() {
             <SquareArrowRight className="size-5 text-ring" />
             <span className="text-ring">다음 기수 신청하기</span>
           </Button>
+          <OpenchatSettingsRow />
           <Button
             asChild
             variant="ghost"
