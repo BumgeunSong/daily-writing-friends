@@ -1,4 +1,4 @@
-import { userBoardsQueryKey } from '@/board/utils/boardQueryKeys';
+import { userBoardsQueryKey } from '@/shared/lib/userBoardsQueryKey';
 import { fetchBoardsWithUserPermissions } from '@/board/utils/boardUtils';
 import { queryClient } from '@/shared/lib/queryClient';
 import { getCurrentUser } from '@/shared/utils/authUtils';

@@ -1,9 +1,15 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS, storage } from '@/shared/lib/storage';
+import { createTestQueryClient } from '@/test/utils/withProviders';
 import { PermissionErrorBoundary } from './PermissionErrorBoundary';
+
+vi.mock('@/shared/hooks/useAuth', () => ({
+  useAuth: () => ({ currentUser: { uid: 'user-1' }, loading: false }),
+}));
 
 const BOARD_CONTENT = '이번 주 글 목록';
 const BOARD_LIST_CONTENT = '내 게시판 목록';
@@ -27,7 +33,11 @@ function renderDeniedBoardRoute(status: number) {
     ],
     { initialEntries: ['/board/previous-cohort'] },
   );
-  return render(<RouterProvider router={router} />);
+  return render(
+    <QueryClientProvider client={createTestQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 describe('참여하지 않은 기수의 게시판 URL로 들어온 유저', () => {

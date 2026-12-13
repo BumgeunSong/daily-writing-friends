@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Board } from '@/board/model/Board';
-import { userBoardsQueryKey } from '@/board/utils/boardQueryKeys';
+import { userBoardsQueryKey } from '@/shared/lib/userBoardsQueryKey';
 import { SESSION_KEYS, STORAGE_KEYS } from '@/shared/lib/storage';
 import { createTimestamp } from '@/shared/model/Timestamp';
 import { createTestQueryClient } from '@/test/utils/withProviders';
@@ -84,6 +84,7 @@ function enterBoardsEntry(permittedBoards: Board[] = []) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 
 function cachedBoardId(): string | null {
@@ -159,6 +160,15 @@ describe('/boards로 재진입한 사용자', () => {
 
     expect(await screen.findByRole('heading')).toHaveTextContent('board-29');
     expect(cachedBoardId()).toBe(RUNNING_BOARD_CACHE);
+  });
+
+  // 히스토리에 `/boards`가 남으면 뒤로가기가 `/boards`를 거쳐 곧장 같은 게시판으로 되돌린다.
+  it('이동은 히스토리를 교체해 뒤로가기가 /boards로 돌아오지 않는다', async () => {
+    const router = enterBoardsEntry([cohort('board-29', -1, 10)]);
+
+    await screen.findByRole('heading');
+
+    expect(router.state.historyAction).toBe('REPLACE');
   });
 
   it('캐시가 없으면 서버 값으로 게시판을 고른다', async () => {

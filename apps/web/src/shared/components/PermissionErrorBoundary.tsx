@@ -1,7 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
 import React from 'react';
 import { useRouteError, isRouteErrorResponse } from 'react-router-dom';
 
+import { userBoardsQueryKey } from '@/shared/lib/userBoardsQueryKey';
+import { useAuth } from '@/shared/hooks/useAuth';
 import { SESSION_KEYS, STORAGE_KEYS, sessionStore, storage } from '@/shared/lib/storage';
 import { useNavigate } from '@/shared/navigation';
 import {
@@ -35,13 +38,17 @@ const ACCESS_DENIED_ACTION = '내 게시판으로 가기';
  */
 function BoardAccessDenied() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { currentUser } = useAuth();
 
   // 읽을 수 없는 게시판을 가리키는 기억은 지운다. 남겨두면 `/boards`가 곧장 여기로
   // 되돌려보내고, 홈 탭도 이후 계속 이 게시판으로 향한다. 참고하는 기억이 둘이므로
-  // 둘 다 지워야 한다.
+  // 둘 다 지워야 한다. 권한 게시판 목록 캐시도 지운다. 권한을 회수당한 직후라면 캐시에
+  // 이 게시판이 남아 있어, `/boards`가 그걸 읽고 같은 게시판으로 되돌려보낸다.
   const handleLeave = () => {
     storage.remove(STORAGE_KEYS.BOARD_ID);
     sessionStore.remove(SESSION_KEYS.VIEWING_BOARD_ID);
+    queryClient.removeQueries({ queryKey: userBoardsQueryKey(currentUser?.uid) });
     navigate('/boards', { replace: true });
   };
 
