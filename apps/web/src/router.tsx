@@ -373,6 +373,13 @@ const privateRoutesWithoutNav = {
       },
     },
     {
+      path: 'settings/openchat',
+      lazy: async () => {
+        const { default: OpenchatPage } = await import('@/user/components/OpenchatPage');
+        return { Component: OpenchatPage };
+      },
+    },
+    {
       path: 'debug-info',
       lazy: async () => {
         const { DebugInfo } = await import('@/shared/components/DebugInfo');
