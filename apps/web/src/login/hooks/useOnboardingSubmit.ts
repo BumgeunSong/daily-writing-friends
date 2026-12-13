@@ -95,8 +95,9 @@ export function useOnboardingSubmit({
       try {
         await runWrites(action, currentUser);
         if (action.kind === 'updateThenWaitlist') {
-          await queryClient.invalidateQueries({ queryKey: UPCOMING_BOARD_QUERY_KEY, refetchType: 'all' });
           navigate(action.navigateTo.path, { state: action.navigateTo.state });
+          // 이동한 뒤에 무효화한다. 온보딩 화면이 남은 채로 명단이 갱신되면 대기자 가드가 끼어든다.
+          void queryClient.invalidateQueries({ queryKey: UPCOMING_BOARD_QUERY_KEY, refetchType: 'all' });
         } else {
           navigate(action.navigateTo.path);
         }

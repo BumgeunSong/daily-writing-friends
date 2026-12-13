@@ -53,11 +53,12 @@ export default function JoinFormPageForActiveUser() {
       });
 
       if (result.success) {
-        // 설정 메뉴 등 캐시된 대기자 명단을 쓰는 화면이 신청 직후에도 맞도록 새로 받는다.
-        await queryClient.invalidateQueries({ queryKey: UPCOMING_BOARD_QUERY_KEY, refetchType: 'all' })
         navigate(ROUTES.JOIN_COMPLETE, {
           state: { name: result.name, cohort: result.cohort },
         });
+        // 완료 화면으로 이동한 뒤에 무효화한다. 이 폼 화면이 남은 채로 명단이 갱신되면
+        // 대기자 가드가 완료 화면 대신 안내 페이지로 보낸다.
+        void queryClient.invalidateQueries({ queryKey: UPCOMING_BOARD_QUERY_KEY, refetchType: 'all' })
       } else {
         showErrorToast(toast, result.error);
       }
