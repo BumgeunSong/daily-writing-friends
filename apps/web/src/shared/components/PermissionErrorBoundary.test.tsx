@@ -1,10 +1,17 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RecentBoard from '@/board/components/RecentBoard';
+import { userBoardsQueryKey } from '@/board/utils/boardQueryKeys';
 import { SESSION_KEYS, STORAGE_KEYS } from '@/shared/lib/storage';
+import { createTestQueryClient } from '@/test/utils/withProviders';
 import { PermissionErrorBoundary } from './PermissionErrorBoundary';
+
+vi.mock('@/shared/hooks/useAuth', () => ({
+  useAuth: () => ({ currentUser: { uid: '11111111-1111-1111-1111-111111111111' }, loading: false }),
+}));
 
 /**
  * 이 화면이 막는 것은 빠져나갈 수 없는 고리다. 오류에서 나가는 버튼이 `/boards`로 가면,
@@ -55,7 +62,16 @@ function enterFailingBoard(status: number) {
     { initialEntries: [`/board/${BOARD_ID}`] },
   );
 
-  render(<RouterProvider router={router} />);
+  // 권한 있는 게시판이 없는 사용자다. 기억이 비면 `/boards`가 서버 값으로 고르는데,
+  // 실패한 게시판은 이 목록에 없으므로 그리로 되돌아올 수 없다.
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData(userBoardsQueryKey(USER_ID), []);
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   return user;
 }
 
