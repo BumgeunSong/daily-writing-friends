@@ -12,6 +12,10 @@ describe('parseAdminEmails', () => {
   it('쉼표로 나누고 공백과 대소문자를 정리한다', () => {
     expect([...parseAdminEmails(' A@x.com, b@x.com ,,')]).toEqual(['a@x.com', 'b@x.com']);
   });
+
+  it('개행과 공백이 섞인 목록도 정확히 파싱한다', () => {
+    expect([...parseAdminEmails('a@x.com,\n b@x.com \r\n,\tC@x.com\n')]).toEqual(['a@x.com', 'b@x.com', 'c@x.com']);
+  });
 });
 
 describe('admin 판별', () => {
@@ -21,6 +25,11 @@ describe('admin 판별', () => {
     expect(isAdminAuth(auth('other@x.com'))).toBe(false);
     expect(isAdminAuth(auth(undefined))).toBe(false);
     expect(isAdminAuth(undefined)).toBe(false);
+  });
+
+  it('환경변수 값 끝에 개행이 붙어도 admin으로 판별한다', () => {
+    process.env.ADMIN_EMAILS = 'admin@x.com\n';
+    expect(isAdminAuth(auth('admin@x.com'))).toBe(true);
   });
 
   it('목록이 비어 있거나 없으면 아무도 admin이 아니다', () => {

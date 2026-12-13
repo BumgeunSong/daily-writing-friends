@@ -1,4 +1,5 @@
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
+import { readTrimmedEnv } from '../env';
 
 declare const adminBrand: unique symbol;
 
@@ -27,7 +28,7 @@ export function parseAdminEmails(raw: string | undefined): ReadonlySet<string> {
 
 /** 요청마다 환경변수를 읽는다. 목록이 비면 아무도 admin이 아니다. */
 function adminEmails(): ReadonlySet<string> {
-  return parseAdminEmails(process.env.ADMIN_EMAILS);
+  return parseAdminEmails(readTrimmedEnv('ADMIN_EMAILS'));
 }
 
 /** 쓰기 도구를 등록할지 정한다. 목록이 비어 있으면 false다. */

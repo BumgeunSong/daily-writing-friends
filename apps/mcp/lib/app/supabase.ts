@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { readTrimmedEnv } from '../env';
 
 function readEnv(): { url: string; anonKey: string } {
-  const url = process.env.SUPABASE_URL;
-  const anonKey = process.env.SUPABASE_ANON_KEY;
+  const url = readTrimmedEnv('SUPABASE_URL');
+  const anonKey = readTrimmedEnv('SUPABASE_ANON_KEY');
   if (!url || !anonKey) {
     throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be set');
   }
@@ -10,7 +11,7 @@ function readEnv(): { url: string; anonKey: string } {
 }
 
 export function getSupabaseAuthIssuer(): string {
-  return `${readEnv().url.replace(/\/$/, '')}/auth/v1`;
+  return `${readEnv().url.replace(/\/+$/, '')}/auth/v1`;
 }
 
 /**

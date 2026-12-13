@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { readTrimmedEnv } from '../env';
 import { assertIssuedAdminSession, type AdminSession } from './admin';
 
 /**
@@ -9,8 +10,8 @@ import { assertIssuedAdminSession, type AdminSession } from './admin';
  */
 export function createServiceClient(admin: AdminSession): SupabaseClient {
   assertIssuedAdminSession(admin);
-  const url = process.env.SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = readTrimmedEnv('SUPABASE_URL');
+  const serviceRoleKey = readTrimmedEnv('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !serviceRoleKey) {
     throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set for admin tools');
   }
