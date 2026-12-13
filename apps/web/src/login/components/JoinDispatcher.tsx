@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from '@/shared/navigation';
-import { ROUTES } from '@/shared/constants/routes';
+import { resolveJoinDestination } from '@/login/utils/joinRouting';
 import { useIsCurrentUserActive } from '@/login/hooks/useIsCurrentUserActive';
 import { useIsUserInWaitingList } from '@/login/hooks/useIsUserInWaitingList';
 import { useAuth } from '@/shared/hooks/useAuth';
@@ -10,8 +10,8 @@ import { Skeleton } from '@/shared/ui/skeleton';
  * `/join/form` is the universal "start cohort signup" entry point.
  *
  * Routing per design D8 (and matching spec scenarios):
+ *   in waiting list               → /join/already-applied (active or not)
  *   active                        → /join/form/active-user
- *   in waiting list               → /boards
  *   anyone else                   → /join/onboarding
  *
  * "Anyone else" intentionally collapses two cases — first-time onboarding and
@@ -32,15 +32,10 @@ export function JoinDispatcher() {
 
   useEffect(() => {
     if (!currentUser || isLoading) return;
-    if (isCurrentUserActive) {
-      navigate('/join/form/active-user', { replace: true });
-      return;
-    }
-    if (isInWaitingList) {
-      navigate(ROUTES.BOARDS, { replace: true });
-      return;
-    }
-    navigate(ROUTES.ONBOARDING, { replace: true });
+    navigate(
+      resolveJoinDestination({ isActive: isCurrentUserActive, isInWaitingList }),
+      { replace: true },
+    );
   }, [currentUser, isLoading, isCurrentUserActive, isInWaitingList, navigate]);
 
   return (

@@ -1,5 +1,5 @@
-import { Heart, KeyRound, LogOut, Trash2, SquareArrowRight, Moon, Sun } from 'lucide-react';
-import { useMemo } from 'react';
+import { Heart, KeyRound, LogOut, Trash2, Moon, Sun } from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from '@/shared/navigation';
 import { toast } from 'sonner';
 import { ROUTES } from '@/shared/constants/routes';
@@ -30,7 +30,12 @@ function buildDonateUrl(userId: string | undefined): string {
   return `${FAIRY_DONATE_URL}?payload=${payload}`;
 }
 
-export default function UserSettingPage() {
+interface UserSettingPageProps {
+  /** 다음 기수 신청 행. 기능 경계 때문에 라우터에서 주입한다. */
+  nextCohortMenuItem?: ReactNode;
+}
+
+export default function UserSettingPage({ nextCohortMenuItem }: UserSettingPageProps) {
   const navigate = useNavigate();
   const clearCache = useClearCache();
   const { theme, toggleTheme } = useTheme();
@@ -145,14 +150,7 @@ export default function UserSettingPage() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-          <Button
-            variant="ghost"
-            className="reading-hover reading-focus flex h-14 w-full items-center justify-start gap-3 rounded-none border-b border-border/30 px-4 text-base transition-[background-color] duration-200"
-            onClick={() => navigate('/join/form')}
-          >
-            <SquareArrowRight className="size-5 text-ring" />
-            <span className="text-ring">다음 기수 신청하기</span>
-          </Button>
+          {nextCohortMenuItem}
           <Button
             asChild
             variant="ghost"

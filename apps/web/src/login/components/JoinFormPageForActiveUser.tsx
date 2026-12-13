@@ -25,11 +25,11 @@ export default function JoinFormPageForActiveUser() {
     const { isInWaitingList, isLoading: isCheckingWaitingList } = useIsUserInWaitingList()
     const { title, subtitle } = titleAndSubtitle(upcomingBoard)
 
-    // Already on the waiting list — short-circuit to /boards. The dispatcher should
+    // Already on the waiting list — short-circuit to the notice page. The dispatcher should
     // normally catch this first, but a direct deep-link still needs the guard.
     useEffect(() => {
       if (!isCheckingWaitingList && isInWaitingList) {
-        navigate(ROUTES.BOARDS, { replace: true });
+        navigate(ROUTES.JOIN_ALREADY_APPLIED, { replace: true });
       }
     }, [isCheckingWaitingList, isInWaitingList, navigate]);
 
