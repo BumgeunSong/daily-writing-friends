@@ -1,18 +1,28 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Board } from '@/board/model/Board';
+import { userBoardsQueryKey } from '@/board/utils/boardQueryKeys';
 import { SESSION_KEYS, STORAGE_KEYS } from '@/shared/lib/storage';
+import { createTimestamp } from '@/shared/model/Timestamp';
+import { createTestQueryClient } from '@/test/utils/withProviders';
 import { useLocation, useParams } from '@/shared/navigation';
 import RecentBoard from './RecentBoard';
 
+vi.mock('@/shared/hooks/useAuth', () => ({
+  useAuth: () => ({ currentUser: { uid: '11111111-1111-1111-1111-111111111111' }, loading: false }),
+}));
+
 /**
- * 판정 규칙은 recentBoardCache.test.ts가 덮는다. 여기가 막는 위험은 하나,
+ * 판정 규칙은 recentBoardCache.test.ts와 pickRecentBoard.test.ts가 덮는다. 여기가 막는 위험은 하나,
  * 저장소에서 라우터까지의 배선이다. 판정 결과가 실제 이동으로 이어지는지,
  * 두 저장소를 각각 제 자리에서 읽는지, 만료 판정이 실제로 키를 지우는지를
  * 화면에 보이는 것으로만 확인한다.
  *
  * 목적지는 스텁이다. 게시판 목록이 렌더되는지는 이 변경의 위험이 아니고,
- * 스텁을 쓰면 네트워크가 0이라 MSW 없이 unit 프로젝트에 둘 수 있다.
+ * 스텁을 쓰고 권한 게시판 목록은 쿼리 캐시에 미리 넣어 네트워크가 0이므로 MSW 없이
+ * unit 프로젝트에 둘 수 있다.
  */
 
 // 만료 판정은 실제 시계를 쓴다. 과거/먼 미래 픽스처면 시계를 목킹할 필요가 없고,
@@ -42,7 +52,24 @@ function BoardStub() {
   return <h1>{`게시판 ${boardId}${restoreBoardScroll ? ' (restore)' : ''}`}</h1>;
 }
 
-function enterBoardsEntry() {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function cohort(id: string, startOffsetDays: number, endOffsetDays: number): Board {
+  const now = Date.now();
+  return {
+    id,
+    title: id,
+    description: '',
+    createdAt: new Date(now),
+    firstDay: createTimestamp(new Date(now + startOffsetDays * DAY_MS)),
+    lastDay: createTimestamp(new Date(now + endOffsetDays * DAY_MS)),
+    waitingUsersIds: [],
+  };
+}
+
+function enterBoardsEntry(permittedBoards: Board[] = []) {
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData(userBoardsQueryKey(USER_ID), permittedBoards);
   const router = createMemoryRouter(
     [
       { path: '/boards', element: <RecentBoard /> },
@@ -52,7 +79,11 @@ function enterBoardsEntry() {
     { initialEntries: ['/boards'] },
   );
 
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 function cachedBoardId(): string | null {
@@ -78,21 +109,46 @@ describe('/boards로 재진입한 사용자', () => {
     window.sessionStorage.clear();
   });
 
-  it('지난 기수 게시판이 캐시에 남아 있어도 그 게시판으로 들어가면 안 된다', async () => {
+  it('지난 기수 게시판이 캐시에 남아 있고 진행 중인 기수가 있으면 진행 중인 기수로 들어간다', async () => {
     window.localStorage.setItem(STORAGE_KEYS.BOARD_ID, ENDED_BOARD_CACHE);
 
-    enterBoardsEntry();
+    enterBoardsEntry([cohort('board-28', -20, -2), cohort('board-29', -1, 10)]);
 
-    expect(await screen.findByRole('heading', { name: '게시판 목록' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading')).toHaveTextContent('board-29');
     expect(cachedBoardId()).toBeNull();
   });
 
-  it('이전 형식으로 저장된 평문 게시판 id는 지워지고 게시판 목록을 본다', async () => {
-    window.localStorage.setItem(STORAGE_KEYS.BOARD_ID, PLAIN_BOARD_ID);
+  // 금 밤~월 아침 공백. 이 사용자가 겪은 증상 그 자체다.
+  it('주말에 지난 기수가 캐시에 남아 있고 다음 기수가 예정이면 다음 기수로 들어간다', async () => {
+    window.localStorage.setItem(STORAGE_KEYS.BOARD_ID, ENDED_BOARD_CACHE);
 
-    enterBoardsEntry();
+    enterBoardsEntry([cohort('board-28', -20, -0.5), cohort('board-29', 1.5, 14)]);
+
+    expect(await screen.findByRole('heading')).toHaveTextContent('board-29');
+  });
+
+  it('주말에 다음 기수가 없으면 방금 끝난 기수에 남는다', async () => {
+    window.localStorage.setItem(STORAGE_KEYS.BOARD_ID, ENDED_BOARD_CACHE);
+
+    enterBoardsEntry([cohort('board-27', -40, -30), cohort('board-28', -20, -0.5)]);
+
+    expect(await screen.findByRole('heading')).toHaveTextContent('board-28');
+  });
+
+  it('권한 있는 게시판이 없으면 게시판 목록으로 간다', async () => {
+    window.localStorage.setItem(STORAGE_KEYS.BOARD_ID, ENDED_BOARD_CACHE);
+
+    enterBoardsEntry([]);
 
     expect(await screen.findByRole('heading', { name: '게시판 목록' })).toBeInTheDocument();
+  });
+
+  it('이전 형식으로 저장된 평문 게시판 id는 지워지고 서버 값으로 게시판을 고른다', async () => {
+    window.localStorage.setItem(STORAGE_KEYS.BOARD_ID, PLAIN_BOARD_ID);
+
+    enterBoardsEntry([cohort('board-29', -1, 10)]);
+
+    expect(await screen.findByRole('heading')).toHaveTextContent('board-29');
     expect(cachedBoardId()).toBeNull();
   });
 
@@ -105,10 +161,10 @@ describe('/boards로 재진입한 사용자', () => {
     expect(cachedBoardId()).toBe(RUNNING_BOARD_CACHE);
   });
 
-  it('캐시가 없으면 게시판 목록을 본다', async () => {
-    enterBoardsEntry();
+  it('캐시가 없으면 서버 값으로 게시판을 고른다', async () => {
+    enterBoardsEntry([cohort('board-29', -1, 10)]);
 
-    expect(await screen.findByRole('heading', { name: '게시판 목록' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading')).toHaveTextContent('board-29');
   });
 });
 

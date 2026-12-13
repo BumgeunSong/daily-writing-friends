@@ -40,11 +40,11 @@ const BoardListPage: React.FC = () => {
   );
 
   const handleBoardClick = (board: Board) => {
-    const cached = serializeRecentBoard(board);
+    const cached = serializeRecentBoard(board, new Date());
     if (cached) {
       storage.set(STORAGE_KEYS.BOARD_ID, cached);
     } else {
-      // 종료일 없는 상시 게시판은 기억하지 않는다. 남아 있던 기수 캐시도 함께 버린다.
+      // 종료일 없는 상시 게시판과 이미 끝난 기수는 기억하지 않는다. 남아 있던 기수 캐시도 함께 버린다.
       storage.remove(STORAGE_KEYS.BOARD_ID);
     }
   };
