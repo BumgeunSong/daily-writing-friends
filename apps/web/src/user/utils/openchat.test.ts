@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseOpenchatRow } from './openchat';
+import { parseOpenchatRow, resolveOpenchatMenuRow } from './openchat';
 
 describe('parseOpenchatRow', () => {
   it('링크와 참여코드가 있으면 앞뒤 공백을 지운 값을 돌려준다', () => {
@@ -25,4 +25,15 @@ describe('parseOpenchatRow', () => {
       expect(parseOpenchatRow({ link, join_code: 'testcode' })).toBeNull();
     },
   );
+});
+
+describe('resolveOpenchatMenuRow', () => {
+  it.each([
+    [{ isLoading: true, isError: false, hasValue: false }, 'loading'],
+    [{ isLoading: false, isError: true, hasValue: false }, 'error'],
+    [{ isLoading: false, isError: false, hasValue: false }, 'empty'],
+    [{ isLoading: false, isError: false, hasValue: true }, 'ready'],
+  ] as const)('%o → %s', (input, expected) => {
+    expect(resolveOpenchatMenuRow(input)).toBe(expected);
+  });
 });

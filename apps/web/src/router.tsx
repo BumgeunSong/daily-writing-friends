@@ -244,8 +244,13 @@ const privateRoutesWithNav = {
         {
           path: 'user/settings',
           lazy: async () => {
-            const { default: UserSettingPage } = await import('@/user/components/UserSettingPage');
-            return { Component: UserSettingPage };
+            const [{ default: UserSettingPage }, { NextCohortMenuItem }] = await Promise.all([
+              import('@/user/components/UserSettingPage'),
+              import('@/login/components/NextCohortMenuItem'),
+            ]);
+            return {
+              Component: () => <UserSettingPage nextCohortMenuItem={<NextCohortMenuItem />} />,
+            };
           },
         },
         {
@@ -338,6 +343,15 @@ const privateRoutesWithoutNav = {
       lazy: async () => {
         const { default: OnboardingPage } = await import('@/login/components/OnboardingPage');
         return { Component: OnboardingPage };
+      },
+    },
+    {
+      path: 'join/already-applied',
+      lazy: async () => {
+        const { default: JoinAlreadyAppliedPage } = await import(
+          '@/login/components/JoinAlreadyAppliedPage'
+        );
+        return { Component: JoinAlreadyAppliedPage };
       },
     },
     {

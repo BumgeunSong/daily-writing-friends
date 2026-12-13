@@ -1,19 +1,15 @@
+import { useUpcomingBoard } from '@/login/hooks/useUpcomingBoard';
+import { isUserWaitlisted } from '@/login/utils/joinRouting';
 import { useAuth } from '@/shared/hooks/useAuth';
-import { useUpcomingBoard } from './useUpcomingBoard';
 
 export function useIsUserInWaitingList() {
   const { currentUser } = useAuth();
-  const { data: upcomingBoard, isLoading: isBoardLoading } = useUpcomingBoard();
-
-  const isInWaitingList =
-    currentUser &&
-    upcomingBoard?.waitingUsersIds &&
-    Array.isArray(upcomingBoard.waitingUsersIds)
-      ? upcomingBoard.waitingUsersIds.includes(currentUser.uid)
-      : false;
+  const { data: upcomingBoard, isLoading, isError, refetch } = useUpcomingBoard();
 
   return {
-    isInWaitingList,
-    isLoading: isBoardLoading,
+    isInWaitingList: isUserWaitlisted(upcomingBoard?.waitingUsersIds, currentUser?.uid),
+    isLoading,
+    isError,
+    refetch,
   };
 }

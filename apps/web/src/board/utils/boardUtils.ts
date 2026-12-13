@@ -33,22 +33,30 @@ export async function fetchBoardsWithUserPermissions(userId: string): Promise<Bo
 }
 
 /**
- * ID로 보드 정보를 가져옵니다
- * @param boardId 가져올 보드 ID
- * @returns Promise<Board | null> 보드 정보 또는 존재하지 않는 경우 null
+ * 보드를 조회한다. 조회 실패는 던지고, 보드가 없으면 null을 돌려준다.
+ * 실패와 "없음"을 구분해야 하는 호출자(React Query 등)가 쓴다.
  */
-export async function fetchBoardById(boardId: string): Promise<Board | null> {
+export async function fetchBoardByIdOrThrow(boardId: string): Promise<Board | null> {
   if (!boardId) {
     console.warn('fetchBoardById called with empty boardId');
     return null;
   }
 
+  const board = await fetchBoardByIdFromSupabase(boardId);
+  if (!board) {
+    console.warn(`fetchBoardById: board not found in Supabase for id "${boardId}". Check if the board was migrated.`);
+  }
+  return board;
+}
+
+/**
+ * ID로 보드 정보를 가져옵니다
+ * @param boardId 가져올 보드 ID
+ * @returns Promise<Board | null> 보드 정보 또는 존재하지 않는 경우 null
+ */
+export async function fetchBoardById(boardId: string): Promise<Board | null> {
   try {
-    const board = await fetchBoardByIdFromSupabase(boardId);
-    if (!board) {
-      console.warn(`fetchBoardById: board not found in Supabase for id "${boardId}". Check if the board was migrated.`);
-    }
-    return board;
+    return await fetchBoardByIdOrThrow(boardId);
   } catch (error) {
     console.error(`Error fetching board with id ${boardId}:`, error);
     return null;

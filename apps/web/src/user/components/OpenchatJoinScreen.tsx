@@ -12,6 +12,9 @@ interface OpenchatJoinScreenProps {
   openchat: OpenchatInfo | null | undefined;
   /** 값이 비었을 때 제목 아래에 보여 줄 안내. 없으면 아무것도 보이지 않는다. */
   emptyNote?: string;
+  /** 조회에 실패했을 때 보여 줄 안내. 값이 비어 있는 것과 구분해 다시 시도 버튼과 함께 보인다. */
+  errorNote?: string;
+  onRetry?: () => void;
 }
 
 /**
@@ -19,7 +22,7 @@ interface OpenchatJoinScreenProps {
  * 값이 있으면 안내·참여코드·내 닉네임과 하단 CTA(오픈채팅 이동 primary, 게시판 가기 secondary)를,
  * 없으면 하단에 게시판 가기 하나만 둔다.
  */
-export function OpenchatJoinScreen({ heading, openchat, emptyNote }: OpenchatJoinScreenProps) {
+export function OpenchatJoinScreen({ heading, openchat, emptyNote, errorNote, onRetry }: OpenchatJoinScreenProps) {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
 
@@ -33,6 +36,17 @@ export function OpenchatJoinScreen({ heading, openchat, emptyNote }: OpenchatJoi
               <p className="text-pretty break-keep leading-relaxed text-muted-foreground lg:text-lg">
                 카카오톡 오픈채팅방에 오시면 기수 시작할 때 알려드려요
               </p>
+            ) : errorNote ? (
+              <>
+                <p role="alert" className="text-pretty break-keep leading-relaxed text-destructive lg:text-lg">
+                  {errorNote}
+                </p>
+                {onRetry ? (
+                  <Button variant="outline" className="h-11" onClick={onRetry}>
+                    다시 시도
+                  </Button>
+                ) : null}
+              </>
             ) : emptyNote ? (
               <p className="text-pretty break-keep leading-relaxed text-muted-foreground lg:text-lg">{emptyNote}</p>
             ) : null}
@@ -47,7 +61,8 @@ export function OpenchatJoinScreen({ heading, openchat, emptyNote }: OpenchatJoi
             <Button asChild variant="default" className="h-11 w-full" size="lg">
               <a href={openchat.link} target="_blank" rel="noopener noreferrer">
                 카카오톡 오픈채팅방 이동하기
-                <ExternalLink className="size-4" />
+                <ExternalLink className="size-4" aria-hidden="true" />
+                <span className="sr-only">(새 창에서 열림)</span>
               </a>
             </Button>
           ) : null}

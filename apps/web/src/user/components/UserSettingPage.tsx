@@ -1,5 +1,5 @@
-import { ChevronRight, Heart, KeyRound, LogOut, MessagesSquare, Trash2, SquareArrowRight, Moon, Sun } from 'lucide-react';
-import { useMemo } from 'react';
+import { Heart, KeyRound, LogOut, Trash2, Moon, Sun } from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from '@/shared/navigation';
 import { toast } from 'sonner';
 import { ROUTES } from '@/shared/constants/routes';
@@ -19,9 +19,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { useKakaoOpenchat } from '@/user/hooks/useKakaoOpenchat';
+import { OpenchatMenuRow } from '@/user/components/OpenchatMenuRow';
 import { Switch } from '@/shared/ui/switch';
 
 const FAIRY_DONATE_URL = 'https://fairy.hada.io/@daily-writing-friends';
@@ -32,14 +31,18 @@ function buildDonateUrl(userId: string | undefined): string {
   return `${FAIRY_DONATE_URL}?payload=${payload}`;
 }
 
-export default function UserSettingPage() {
+interface UserSettingPageProps {
+  /** 다음 기수 신청 행. 기능 경계 때문에 라우터에서 주입한다. */
+  nextCohortMenuItem?: ReactNode;
+}
+
+export default function UserSettingPage({ nextCohortMenuItem }: UserSettingPageProps) {
   const navigate = useNavigate();
   const clearCache = useClearCache();
   const { theme, toggleTheme } = useTheme();
   const { currentUser } = useAuth();
   const donateUrl = useMemo(() => buildDonateUrl(currentUser?.uid), [currentUser?.uid]);
   const hasPassword = useHasPasswordIdentity();
-  const { data: openchat, isLoading: isOpenchatLoading } = useKakaoOpenchat(Boolean(currentUser));
 
   // 로그아웃
   const handleSignOut = async () => {
@@ -148,37 +151,8 @@ export default function UserSettingPage() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-          <Button
-            variant="ghost"
-            className="reading-hover reading-focus flex h-14 w-full items-center justify-start gap-3 rounded-none border-b border-border/30 px-4 text-base transition-[background-color] duration-200"
-            onClick={() => navigate('/join/form')}
-          >
-            <SquareArrowRight className="size-5 text-ring" />
-            <span className="text-ring">다음 기수 신청하기</span>
-          </Button>
-          {isOpenchatLoading ? (
-            <div className="flex h-14 w-full items-center gap-3 border-b border-border/30 px-4">
-              <div className="size-5 rounded-full bg-muted/60" />
-              <div className="h-4 w-36 rounded bg-muted/60" />
-            </div>
-          ) : (
-            <Button
-              variant="ghost"
-              disabled={!openchat}
-              className="reading-hover reading-focus flex h-14 w-full items-center justify-start gap-3 rounded-none border-b border-border/30 px-4 text-base transition-[background-color] duration-200"
-              onClick={() => navigate(ROUTES.OPENCHAT)}
-            >
-              <MessagesSquare className="size-5 text-muted-foreground" />
-              <span className="text-foreground">카카오톡 오픈채팅 참여하기</span>
-              {openchat ? (
-                <ChevronRight className="ml-auto size-5 text-muted-foreground" />
-              ) : (
-                <Badge variant="secondary" className="ml-auto">
-                  준비 중
-                </Badge>
-              )}
-            </Button>
-          )}
+          {nextCohortMenuItem}
+          <OpenchatMenuRow />
           <Button
             asChild
             variant="ghost"

@@ -27,3 +27,16 @@ export function parseOpenchatRow(row: OpenchatRow | null | undefined): OpenchatI
   if (!isHttpsUrl(link)) return null;
   return { link, joinCode };
 }
+
+export type OpenchatMenuRowState = 'loading' | 'error' | 'empty' | 'ready';
+
+/** 조회 실패는 값이 비어 있는 것과 다르게 보여야 한다. 실패를 "준비 중"으로 숨기지 않는다. */
+export function resolveOpenchatMenuRow(input: {
+  isLoading: boolean;
+  isError: boolean;
+  hasValue: boolean;
+}): OpenchatMenuRowState {
+  if (input.isLoading) return 'loading';
+  if (input.isError) return 'error';
+  return input.hasValue ? 'ready' : 'empty';
+}
