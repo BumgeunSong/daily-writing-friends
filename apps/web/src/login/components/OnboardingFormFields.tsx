@@ -1,23 +1,16 @@
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 import type { OnboardingFormSchema } from '@/login/utils/onboardingSchema';
-import ContactMethodTabs from './ContactMethodTabs';
 import FormField from '@/shared/components/FormField';
 
 interface OnboardingFormFieldsProps {
-  tab: 'phone' | 'kakao';
-  onTabChange: (next: 'phone' | 'kakao') => void;
   register: UseFormRegister<any>;
-  typedRegister: UseFormRegister<OnboardingFormSchema>;
   errors: FieldErrors<OnboardingFormSchema>;
   submitError: string | null;
 }
 
 /** All visible form rows + inline error rows for the onboarding form. */
 export default function OnboardingFormFields({
-  tab,
-  onTabChange,
   register,
-  typedRegister,
   errors,
   submitError,
 }: OnboardingFormFieldsProps) {
@@ -40,13 +33,7 @@ export default function OnboardingFormFields({
         placeholder="매글프에서 사용할 이름"
         register={register}
         error={errors.nickname}
-      />
-      <ContactMethodTabs
-        tab={tab}
-        onTabChange={onTabChange}
-        register={register}
-        typedRegister={typedRegister}
-        errors={errors}
+        hint="카카오톡 오픈채팅 닉네임으로도 써요."
       />
       <FormField
         id="referrer"

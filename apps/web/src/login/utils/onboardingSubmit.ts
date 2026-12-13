@@ -12,10 +12,7 @@ import type { User } from '@/user/model/User';
 export interface OnboardingFormValues {
   realName: string;
   nickname: string;
-  phone: string;
-  kakaoId: string;
   referrer: string;
-  activeContactTab: 'phone' | 'kakao';
 }
 
 export interface OnboardingSubmitContext {
@@ -44,12 +41,9 @@ export type SubmitStepKind = 'createUser' | 'writeProfile' | 'joinWaitlist' | 'm
 
 function buildProfilePayload(values: OnboardingFormValues): Partial<User> {
   const trimmedReferrer = values.referrer.trim();
-  const isPhoneTab = values.activeContactTab === 'phone';
   return {
     realName: values.realName.trim(),
     nickname: values.nickname.trim(),
-    phoneNumber: isPhoneTab ? values.phone.replace(/\D/g, '') : null,
-    kakaoId: isPhoneTab ? null : values.kakaoId.trim(),
     referrer: trimmedReferrer.length > 0 ? trimmedReferrer : null,
   };
 }

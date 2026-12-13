@@ -1,9 +1,12 @@
+import { ExternalLink } from "lucide-react"
 import { z } from "zod"
 import { useLocation, useNavigate } from "react-router-dom"
 import { ROUTES } from "@/shared/constants/routes"
 import { useAuth } from "@/shared/hooks/useAuth"
 import { readLocationState } from "@/shared/navigation"
 import { Button } from "@/shared/ui/button"
+import { useKakaoOpenchat } from "@/user/hooks/useKakaoOpenchat"
+import { OpenchatJoinDetails } from "@/user/components/OpenchatJoinDetails"
 
 const joinCompleteStateSchema = z.object({
   name: z.string().optional(),
@@ -18,7 +21,8 @@ export default function JoinCompletePage() {
   const navigate = useNavigate()
   const { currentUser } = useAuth()
   const location = useLocation()
-  const { name = '', cohort = 0 } = readState(location.state)
+  const { name = '' } = readState(location.state)
+  const { data: openchat } = useKakaoOpenchat(Boolean(currentUser))
 
   const handleGoToBoards = () => {
     navigate(ROUTES.BOARDS)
@@ -31,37 +35,43 @@ export default function JoinCompletePage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <main className="flex flex-1 flex-col items-center justify-center px-6">
-        <div className="max-w-md space-y-4 text-center">
-          <h1 className="text-2xl font-semibold text-foreground lg:text-3xl">
-            {name ? `${name}님, 신청이 완료되었습니다` : '신청이 완료되었습니다'}
-          </h1>
-          <p className="leading-relaxed text-muted-foreground lg:text-lg">
-            {cohort > 0 ? `${cohort}기가 시작하기 하루 전 연락을 드려요.` : '시작 하루 전에 연락을 드려요.'}
-            <br />
-            {`조금만 기다려주세요!`}
-          </p>
+        <div className="w-full max-w-md space-y-6">
+          <div className="space-y-4 text-center">
+            <h1 className="text-2xl font-semibold text-foreground lg:text-3xl">
+              {name ? `${name}님, 신청이 완료되었습니다` : '신청이 완료되었습니다'}
+            </h1>
+            {openchat ? (
+              <p className="leading-relaxed text-muted-foreground lg:text-lg">
+                카카오톡 오픈채팅방에 오시면 기수 시작할 때 알려드려요
+              </p>
+            ) : null}
+          </div>
+          {openchat ? <OpenchatJoinDetails joinCode={openchat.joinCode} /> : null}
         </div>
       </main>
 
       <div className="border-t border-border p-6">
-        <div className="mx-auto max-w-3xl lg:max-w-4xl">
-          {currentUser ? (
-            <Button
-              variant="default"
-              onClick={handleGoToBoards}
-              className="w-full"
-              size="lg"
-            >
-              게시판 보기
-            </Button>
+        <div className="mx-auto flex max-w-3xl flex-col gap-3 lg:max-w-4xl">
+          {openchat ? (
+            <>
+              <Button asChild variant="default" className="h-11 w-full" size="lg">
+                <a href={openchat.link} target="_blank" rel="noopener noreferrer">
+                  카카오톡 오픈채팅방 이동하기
+                  <ExternalLink className="size-4" />
+                </a>
+              </Button>
+              <Button variant="outline" onClick={handleGoToBoards} className="h-11 w-full" size="lg">
+                게시판 가기
+              </Button>
+            </>
           ) : (
             <Button
               variant="default"
-              onClick={handleGoHome}
-              className="w-full"
+              onClick={currentUser ? handleGoToBoards : handleGoHome}
+              className="h-11 w-full"
               size="lg"
             >
-              홈으로
+              {currentUser ? '게시판 가기' : '홈으로'}
             </Button>
           )}
         </div>

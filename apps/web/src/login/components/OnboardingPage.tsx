@@ -1,9 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
 import { useForm, type FieldValues, type UseFormRegister } from 'react-hook-form';
-// `tab` is read from `formValues.activeContactTab` (single source of truth) —
-// no local mirror state, to avoid a one-frame flicker when prefill resolves to
-// 'kakao' for a returning user.
 import { useNavigate } from '@/shared/navigation';
 import { useIsUserInWaitingList } from '@/login/hooks/useIsUserInWaitingList';
 import { useOnboardingPrefill } from '@/login/hooks/useOnboardingPrefill';
@@ -40,11 +37,9 @@ export default function OnboardingPage() {
     resolver: zodResolver(onboardingSchema),
     defaultValues: ONBOARDING_FORM_DEFAULTS,
   });
-  const { register: typedRegister, handleSubmit, formState, setValue, watch } = form;
+  const { register: typedRegister, handleSubmit, formState } = form;
   // FormField is typed against FieldValues; widen the typed register to interop.
   const register = typedRegister as unknown as UseFormRegister<FieldValues>;
-  const formValues = watch();
-  const tab = formValues.activeContactTab;
 
   const { isPrefilling, prefillError } = useOnboardingPrefill(
     { uid: currentUser?.uid, displayName: currentUser?.displayName, authLoading },
@@ -67,10 +62,6 @@ export default function OnboardingPage() {
     prefillError,
   });
 
-  const switchTab = (next: 'phone' | 'kakao') => {
-    setValue('activeContactTab', next, { shouldValidate: true });
-  };
-
   if (isLoading) return <OnboardingLoadingSkeleton />;
 
   const { title: headerTitle, subtitle: headerSubtitle } = getOnboardingHeader(upcomingBoard);
@@ -90,10 +81,7 @@ export default function OnboardingPage() {
           <CardContent className="p-6">
             <form id="onboarding-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
               <OnboardingFormFields
-                tab={tab}
-                onTabChange={switchTab}
                 register={register}
-                typedRegister={typedRegister}
                 errors={formState.errors}
                 submitError={submitError}
               />
@@ -108,8 +96,6 @@ export default function OnboardingPage() {
         hasCohort={hasCohort}
       />
 
-      {/* Hidden value sentinel to keep form values from being garbage-collected by linters */}
-      <span className="sr-only" aria-hidden="true">{`${formValues.activeContactTab}`}</span>
     </div>
   );
 }
