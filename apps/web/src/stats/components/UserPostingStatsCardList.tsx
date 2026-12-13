@@ -6,6 +6,7 @@ interface UserPostingStatsCardListProps {
   stats: WritingStats[]
   currentUserStats?: WritingStats | null
   currentUserId?: string
+  currentUserCohortPostCount?: number | null
   isCurrentUserReady?: boolean
   isLoadingOthers?: boolean
   otherUsersCount?: number
@@ -16,6 +17,7 @@ export function UserPostingStatsCardList({
   stats,
   currentUserStats,
   currentUserId,
+  currentUserCohortPostCount,
   isCurrentUserReady = false,
   isLoadingOthers = false,
   otherUsersCount = 0,
@@ -30,6 +32,7 @@ export function UserPostingStatsCardList({
             key={userStats.user.id}
             stats={userStats}
             isCurrentUser={userStats.user.id === currentUserId}
+            cohortPostCount={userStats.user.id === currentUserId ? currentUserCohortPostCount : undefined}
             onClick={onCardClick ? () => onCardClick(userStats.user.id) : undefined}
           />
         ))}
@@ -46,6 +49,7 @@ export function UserPostingStatsCardList({
           key={currentUserStats.user.id}
           stats={currentUserStats}
           isCurrentUser={true}
+          cohortPostCount={currentUserCohortPostCount}
           onClick={onCardClick ? () => onCardClick(currentUserStats.user.id) : undefined}
         />
       )}

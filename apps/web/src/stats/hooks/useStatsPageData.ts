@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRegisterTabHandler } from "@/shared/contexts/BottomTabHandlerContext"
 import { useRemoteConfig } from "@/shared/hooks/useRemoteConfig"
 import { useAuth } from '@/shared/hooks/useAuth';
+import { useCohortPostCount } from "@/stats/hooks/useCohortPostCount"
 import { useCommentingStats } from "@/stats/hooks/useCommentingStats"
 import { useCurrentUserCommentingStats } from "@/stats/hooks/useCurrentUserCommentingStats"
 import { useCurrentUserWritingStats } from "@/stats/hooks/useCurrentUserWritingStats"
@@ -42,6 +43,8 @@ export function useStatsPageData(_tab: TabType) {
         isLoading: isLoadingCurrentUserCommentingStats,
     } = useCurrentUserCommentingStats(currentUserData);
 
+    const { data: currentUserCohortPostCount } = useCohortPostCount(currentUserData?.uid);
+
     // Then load other users' stats (excluding current user to avoid duplicate fetch)
     const {
         data: otherUsersWritingStats,
@@ -79,6 +82,7 @@ export function useStatsPageData(_tab: TabType) {
         otherUsersCount: otherUsers.length,
         currentUserId: currentUser?.uid,
         currentUserWritingStats,
+        currentUserCohortPostCount,
         currentUserCommentingStats,
         isCurrentUserWritingReady,
         isCurrentUserCommentingReady,

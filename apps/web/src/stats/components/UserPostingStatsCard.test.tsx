@@ -1,0 +1,40 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { WritingStats } from '@/stats/model/WritingStats';
+import { UserPostingStatsCard } from './UserPostingStatsCard';
+
+const stats: WritingStats = {
+  user: { id: 'u1', nickname: '글쓰는곰', realname: null, profilePhotoURL: null, bio: null },
+  contributions: [],
+  badges: [],
+  recentStreak: 0,
+};
+
+describe('UserPostingStatsCard 30% 규칙 칩', () => {
+  it('내 카드에 6개 이상이면 충족 문구를 보여 준다', () => {
+    render(<UserPostingStatsCard stats={stats} isCurrentUser cohortPostCount={6} />);
+    expect(screen.getByRole('img', { name: '이번 기수 6개 작성, 다음 기수 신청 조건 충족' })).toBeTruthy();
+    expect(screen.getByText('다음 기수 신청 조건을 채웠어요')).toBeTruthy();
+  });
+
+  it('내 카드에 5개면 남은 개수를 글자로 알린다', () => {
+    render(<UserPostingStatsCard stats={stats} isCurrentUser cohortPostCount={5} />);
+    expect(screen.getByRole('img', { name: '이번 기수 5개 작성, 다음 기수 신청 조건까지 1개 남음' })).toBeTruthy();
+    expect(screen.getByText('1개만 더 쓰면 다음 기수 신청 조건을 채워요')).toBeTruthy();
+  });
+
+  it('0개도 칩을 보여 준다', () => {
+    render(<UserPostingStatsCard stats={stats} isCurrentUser cohortPostCount={0} />);
+    expect(screen.getByText('6개를 쓰면 다음 기수 신청 조건을 채워요')).toBeTruthy();
+  });
+
+  it('다른 사람 카드에는 글 수가 넘어와도 칩이 없다', () => {
+    render(<UserPostingStatsCard stats={stats} cohortPostCount={7} />);
+    expect(screen.queryByRole('img', { name: /이번 기수/ })).toBeNull();
+  });
+
+  it('기수 정보가 없으면 내 카드에도 칩이 없다', () => {
+    render(<UserPostingStatsCard stats={stats} isCurrentUser cohortPostCount={null} />);
+    expect(screen.queryByRole('img', { name: /이번 기수/ })).toBeNull();
+  });
+});

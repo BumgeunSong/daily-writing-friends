@@ -3,6 +3,7 @@ import type { Posting } from '@/post/model/Posting';
 import type { Database } from '@/shared/external/database.types';
 import { getSupabaseClient } from '@/shared/external/supabaseClient';
 import { getRecentWorkingDays } from '@/shared/utils/dateUtils';
+import type { CohortRange } from '@/stats/utils/cohortPostCount';
 import { createUserInfo } from '@/stats/utils/userInfoUtils';
 import { fetchUserCommentingsByDateRange, fetchUserReplyingsByDateRange } from '@/user/external/commenting.api';
 import { fetchUser } from '@/user/external/user.api';
@@ -59,6 +60,42 @@ export async function fetchPostingDataForContributions(
   const dateRange = getDateRange(workingDays);
 
   return fetchPostingsByDateRangeFromSupabase(userId, dateRange.start, dateRange.end);
+}
+
+export interface CohortPostDates {
+  range: CohortRange;
+  createdAts: Date[];
+}
+
+/**
+ * 기수(board)의 first_day~last_day와 그 안에서 사용자가 해당 board에 쓴 글의 작성 시각을 가져온다.
+ * 기간이 없는 board(상시 게시판)이면 null이다.
+ */
+export async function fetchCohortPostDates(
+  userId: string,
+  boardId: string,
+): Promise<CohortPostDates | null> {
+  const supabase = getSupabaseClient();
+  const { data: board, error: boardError } = await supabase
+    .from('boards')
+    .select('first_day, last_day')
+    .eq('id', boardId)
+    .maybeSingle();
+  if (boardError) throw boardError;
+  if (!board?.first_day || !board.last_day) return null;
+
+  const range = { firstDay: new Date(board.first_day), lastDay: new Date(board.last_day) };
+  const { data, error } = await supabase
+    .from('posts_feed')
+    .select('created_at')
+    .eq('author_id', userId)
+    .eq('board_id', boardId)
+    .gte('created_at', range.firstDay.toISOString())
+    .lte('created_at', range.lastDay.toISOString());
+  if (error) throw error;
+
+  const createdAts = (data ?? []).flatMap((row) => (row.created_at ? [new Date(row.created_at)] : []));
+  return { range, createdAts };
 }
 
 /**
