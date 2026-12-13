@@ -52,8 +52,16 @@ describe('nextCohortMenuLabel', () => {
 
 describe('formatStartDateChip', () => {
   it('요일까지 붙여 포맷한다', () => {
-    const firstDay = { toDate: () => new Date(2026, 11, 21) };
+    const firstDay = { toDate: () => new Date('2026-12-20T15:00:00Z') };
     expect(formatStartDateChip(firstDay)).toBe('12월 21일 월요일에 시작해요');
+  });
+  it('한국 시간 자정 직전 UTC 시각은 한국 날짜로 표시한다', () => {
+    const firstDay = { toDate: () => new Date('2026-06-30T15:00:00Z') };
+    expect(formatStartDateChip(firstDay)).toBe('7월 1일 수요일에 시작해요');
+  });
+  it('한국 시간 자정 1ms 전은 전날로 표시한다', () => {
+    const firstDay = { toDate: () => new Date('2026-06-30T14:59:59.999Z') };
+    expect(formatStartDateChip(firstDay)).toBe('6월 30일 화요일에 시작해요');
   });
   it('시작일이 없으면 null', () => {
     expect(formatStartDateChip(undefined)).toBeNull();

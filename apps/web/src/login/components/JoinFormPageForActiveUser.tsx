@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
@@ -5,7 +6,7 @@ import type { Board } from "@/board/model/Board"
 import { ROUTES } from "@/shared/constants/routes"
 import { showErrorToast } from "@/login/components/showErrorToast"
 import { useIsUserInWaitingList } from "@/login/hooks/useIsUserInWaitingList"
-import { useUpcomingBoard } from "@/login/hooks/useUpcomingBoard"
+import { UPCOMING_BOARD_QUERY_KEY, useUpcomingBoard } from "@/login/hooks/useUpcomingBoard"
 import type { JoinFormDataForActiveUser } from "@/login/model/join"
 import { useAuth } from '@/shared/hooks/useAuth'
 import { addUserToBoardWaitingList } from "@/board/utils/boardUtils"
@@ -19,6 +20,7 @@ import FormHeader from "./JoinFormHeader"
  */
 export default function JoinFormPageForActiveUser() {
     const navigate = useNavigate()
+    const queryClient = useQueryClient()
     const { currentUser } = useAuth()
     const { nickname: userNickname } = useUserNickname(currentUser?.uid ?? null)
     const { data: upcomingBoard, isLoading: isBoardLoading } = useUpcomingBoard()
@@ -51,6 +53,8 @@ export default function JoinFormPageForActiveUser() {
       });
 
       if (result.success) {
+        // 설정 메뉴 등 캐시된 대기자 명단을 쓰는 화면이 신청 직후에도 맞도록 새로 받는다.
+        await queryClient.invalidateQueries({ queryKey: UPCOMING_BOARD_QUERY_KEY, refetchType: 'all' })
         navigate(ROUTES.JOIN_COMPLETE, {
           state: { name: result.name, cohort: result.cohort },
         });

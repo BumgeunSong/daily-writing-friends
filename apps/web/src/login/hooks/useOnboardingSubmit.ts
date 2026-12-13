@@ -1,6 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { addUserToBoardWaitingList } from '@/board/utils/boardUtils';
+import { UPCOMING_BOARD_QUERY_KEY } from '@/login/hooks/useUpcomingBoard';
 import { getSubmitErrorMessage } from '@/login/utils/onboardingDerived';
 import type { OnboardingFormSchema } from '@/login/utils/onboardingSchema';
 import {
@@ -63,6 +65,7 @@ export function useOnboardingSubmit({
   prefillError,
 }: SubmitDeps): UseOnboardingSubmitResult {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const runWrites = useCallback(async (action: OnboardingSubmitAction, user: AuthUser) => {
@@ -92,6 +95,7 @@ export function useOnboardingSubmit({
       try {
         await runWrites(action, currentUser);
         if (action.kind === 'updateThenWaitlist') {
+          await queryClient.invalidateQueries({ queryKey: UPCOMING_BOARD_QUERY_KEY, refetchType: 'all' });
           navigate(action.navigateTo.path, { state: action.navigateTo.state });
         } else {
           navigate(action.navigateTo.path);
@@ -101,7 +105,7 @@ export function useOnboardingSubmit({
         setSubmitError(getSubmitErrorMessage(err));
       }
     },
-    [currentUser, prefillError, upcomingBoardId, upcomingCohort, navigate, runWrites],
+    [currentUser, prefillError, upcomingBoardId, upcomingCohort, navigate, queryClient, runWrites],
   );
 
   return { onSubmit, submitError };
