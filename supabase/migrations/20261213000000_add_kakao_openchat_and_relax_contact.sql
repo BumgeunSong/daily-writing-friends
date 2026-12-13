@@ -27,6 +27,9 @@ REVOKE ALL ON public.kakao_openchat FROM anon, authenticated;
 GRANT SELECT ON public.kakao_openchat TO authenticated;
 GRANT ALL ON public.kakao_openchat TO service_role;
 
+-- OAuth(MCP 등 외부 앱) 토큰의 쓰기를 막는 가드. 모든 public 테이블에 필요하다.
+SELECT public.deny_oauth_client_writes('public.kakao_openchat');
+
 -- 2. 연락처 필수 제약 해제. 기존 phone_number/kakao_id 값은 그대로 둔다(컬럼은 이미 NULL 허용).
 ALTER TABLE public.users
   DROP CONSTRAINT IF EXISTS users_contact_required_when_onboarded;
