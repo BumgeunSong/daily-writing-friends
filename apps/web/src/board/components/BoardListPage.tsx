@@ -3,9 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import type React from 'react';
 import { Link } from '@/shared/navigation';
 import type { Board } from '@/board/model/Board';
-import { userBoardsQueryKey } from '@/board/utils/boardQueryKeys';
-import { fetchBoardsWithUserPermissions } from '@/board/utils/boardUtils';
 import { serializeRecentBoard } from '@/board/utils/recentBoardCache';
+import { userBoardsQueryOptions } from '@/board/utils/userBoardsQuery';
 import StatusMessage from '@/shared/components/StatusMessage';
 import { useRemoteConfig } from '@/shared/hooks/useRemoteConfig';
 import { useAuth } from '@/shared/hooks/useAuth';
@@ -16,35 +15,27 @@ const BoardListPage: React.FC = () => {
   const { currentUser } = useAuth();
   const { value: activeBoardId } = useRemoteConfig("active_board_id");
 
-  const { data: boards = [], isLoading, error } = useQuery<Board[]>(
-    userBoardsQueryKey(currentUser?.uid),
-    () => fetchBoardsWithUserPermissions(currentUser!.uid),
-    {
-      enabled: !!currentUser, // currentUser가 있을 때만 쿼리 실행
-      staleTime: 1000 * 60 * 5, // 5분 동안 데이터가 신선하다고 간주
-      cacheTime: 1000 * 60 * 30, // 10분 동안 캐시 유지
-      select: (data) => {
+  const { data: boards = [], isLoading, error } = useQuery({
+    ...userBoardsQueryOptions(currentUser?.uid),
+    select: (data: Board[]) =>
+      [...data].sort((a, b) => {
+        // 1. 활성화된 게시판을 맨 위로
+        if (a.id === activeBoardId && b.id !== activeBoardId) return -1;
+        if (b.id === activeBoardId && a.id !== activeBoardId) return 1;
 
-        return [...data].sort((a, b) => {
-          // 1. 활성화된 게시판을 맨 위로
-          if (a.id === activeBoardId && b.id !== activeBoardId) return -1;
-          if (b.id === activeBoardId && a.id !== activeBoardId) return 1;
-          
-          // 2. cohort 최근 순으로 정렬, cohort가 없는 경우 맨 뒤로
-          if (!a.cohort) return 1;
-          if (!b.cohort) return -1;
-          return b.cohort - a.cohort;
-        });
-      },
-    }
-  );
+        // 2. cohort 최근 순으로 정렬, cohort가 없는 경우 맨 뒤로
+        if (!a.cohort) return 1;
+        if (!b.cohort) return -1;
+        return b.cohort - a.cohort;
+      }),
+  });
 
   const handleBoardClick = (board: Board) => {
-    const cached = serializeRecentBoard(board);
+    const cached = serializeRecentBoard(board, new Date());
     if (cached) {
       storage.set(STORAGE_KEYS.BOARD_ID, cached);
     } else {
-      // 종료일 없는 상시 게시판은 기억하지 않는다. 남아 있던 기수 캐시도 함께 버린다.
+      // 종료일 없는 상시 게시판과 이미 끝난 기수는 기억하지 않는다. 남아 있던 기수 캐시도 함께 버린다.
       storage.remove(STORAGE_KEYS.BOARD_ID);
     }
   };

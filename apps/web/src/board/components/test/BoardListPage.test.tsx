@@ -122,7 +122,7 @@ describe('BoardListPage', () => {
   });
 
   it('handles board click correctly', async () => {
-    const lastDay = new Date('2026-09-20T14:59:59.000Z');
+    const lastDay = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const boardsMock: Board[] = [
       { id: '1', title: 'Board 1', description: 'First board', cohort: 1, createdAt: new Date(), lastDay: createTimestamp(lastDay), waitingUsersIds: [] },
     ];
@@ -134,5 +134,19 @@ describe('BoardListPage', () => {
     expect(localStorage.getItem('boardId')).toBe(
       JSON.stringify({ boardId: '1', expiresAt: lastDay.toISOString() }),
     );
+  });
+
+  // 주말에 지난 기수 카드를 눌러도 지난 만료 시각이 저장되면 안 된다. 저장되면 이후 매 진입이 만료로 판정된다.
+  it('이미 끝난 기수 카드를 누르면 만료 시각을 저장하지 않고 남은 캐시도 지운다', async () => {
+    localStorage.setItem('boardId', JSON.stringify({ boardId: 'old', expiresAt: '2020-01-01T00:00:00.000Z' }));
+    const lastDay = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const boardsMock: Board[] = [
+      { id: '1', title: 'Board 1', description: 'First board', cohort: 1, createdAt: new Date(), lastDay: createTimestamp(lastDay), waitingUsersIds: [] },
+    ];
+    (fetchBoardsWithUserPermissions as unknown as Mock).mockImplementation(() => Promise.resolve(boardsMock));
+    const { findByText } = renderWithProviders(<BoardListPage />);
+    const boardLink = (await findByText(/Board 1/)).closest('a');
+    if (boardLink) boardLink.click();
+    expect(localStorage.getItem('boardId')).toBeNull();
   });
 });

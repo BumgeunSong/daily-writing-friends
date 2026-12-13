@@ -15,8 +15,12 @@ const RecentBoardCacheSchema = z.object({
   expiresAt: z.string().datetime(),
 });
 
+/**
+ * `to`가 null이면 기록만으로는 갈 곳을 정할 수 없다는 뜻이다. 호출자가 서버의 권한 있는
+ * 게시판 목록에서 `pickRecentBoard`로 골라야 한다.
+ */
 export interface RecentBoardRedirect {
-  to: string;
+  to: string | null;
   clearStoredCache: boolean;
 }
 
@@ -35,7 +39,9 @@ export interface RecentBoardMemory {
   storedCache: string | null;
 }
 
-const BOARD_LIST_PATH = '/boards/list';
+function isExpired(expiresAt: string, now: Date): boolean {
+  return now.getTime() > new Date(expiresAt).getTime();
+}
 
 export function resolveRecentBoardRedirect(
   memory: RecentBoardMemory,
@@ -46,29 +52,37 @@ export function resolveRecentBoardRedirect(
     return { to: `/board/${memory.viewingBoardId}`, clearStoredCache: false };
   }
 
-  if (memory.storedCache === null) return { to: BOARD_LIST_PATH, clearStoredCache: false };
+  if (memory.storedCache === null) return { to: null, clearStoredCache: false };
 
   // 파싱 실패는 만료와 같게 다룬다. 이 변경 이전에 저장된 평문 게시판 id도 여기로
   // 떨어지므로, 배포만으로 지난 기수에 묶여 있던 사용자가 풀려난다.
   const cache = parseJson(memory.storedCache, RecentBoardCacheSchema);
-  if (!cache) return { to: BOARD_LIST_PATH, clearStoredCache: true };
+  if (!cache) return { to: null, clearStoredCache: true };
 
-  const expiresAt = new Date(cache.expiresAt);
-  if (now.getTime() > expiresAt.getTime()) return { to: BOARD_LIST_PATH, clearStoredCache: true };
+  // `expiresAt`은 네트워크 없이 빠르게 갈 수 있는지 보는 힌트일 뿐이다. 지났다고 해서
+  // 갈 곳이 없는 것은 아니므로(기수 사이 공백), 서버 값으로 다시 고르게 넘긴다.
+  if (isExpired(cache.expiresAt, now)) return { to: null, clearStoredCache: true };
 
   return { to: `/board/${cache.boardId}`, clearStoredCache: false };
 }
 
 /**
  * 종료일이 없는 게시판은 만료를 판정할 수 없으므로 캐시하지 않는다.
+ * 이미 종료된 기수도 캐시하지 않는다. 지난 만료 시각을 적어두면 다음 진입이 매번
+ * 만료로 판정되어 서버 조회를 거치게 되고, 힌트로서 아무 일도 못 한다.
  *
  * `satisfies`로 쓰기 모양을 읽기 스키마에 묶는다. 이게 없으면 스키마 키를 개명해도
  * 컴파일은 통과하고, 모든 쓰기가 파싱 불가가 되어 사용자가 늘 게시판 목록으로 튕긴다.
  */
-export function serializeRecentBoard(board: Pick<Board, 'id' | 'lastDay'>): string | null {
+export function serializeRecentBoard(
+  board: Pick<Board, 'id' | 'lastDay'>,
+  now: Date,
+): string | null {
   if (!board.lastDay) return null;
+  const expiresAt = board.lastDay.toDate().toISOString();
+  if (isExpired(expiresAt, now)) return null;
   return JSON.stringify({
     boardId: board.id,
-    expiresAt: board.lastDay.toDate().toISOString(),
+    expiresAt,
   } satisfies z.infer<typeof RecentBoardCacheSchema>);
 }
