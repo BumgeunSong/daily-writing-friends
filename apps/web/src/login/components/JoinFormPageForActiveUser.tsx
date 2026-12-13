@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
@@ -5,7 +6,7 @@ import type { Board } from "@/board/model/Board"
 import { ROUTES } from "@/shared/constants/routes"
 import { showErrorToast } from "@/login/components/showErrorToast"
 import { useIsUserInWaitingList } from "@/login/hooks/useIsUserInWaitingList"
-import { useUpcomingBoard } from "@/login/hooks/useUpcomingBoard"
+import { UPCOMING_BOARD_QUERY_KEY, useUpcomingBoard } from "@/login/hooks/useUpcomingBoard"
 import type { JoinFormDataForActiveUser } from "@/login/model/join"
 import { useAuth } from '@/shared/hooks/useAuth'
 import { addUserToBoardWaitingList } from "@/board/utils/boardUtils"
@@ -19,17 +20,18 @@ import FormHeader from "./JoinFormHeader"
  */
 export default function JoinFormPageForActiveUser() {
     const navigate = useNavigate()
+    const queryClient = useQueryClient()
     const { currentUser } = useAuth()
     const { nickname: userNickname } = useUserNickname(currentUser?.uid ?? null)
     const { data: upcomingBoard, isLoading: isBoardLoading } = useUpcomingBoard()
     const { isInWaitingList, isLoading: isCheckingWaitingList } = useIsUserInWaitingList()
     const { title, subtitle } = titleAndSubtitle(upcomingBoard)
 
-    // Already on the waiting list — short-circuit to /boards. The dispatcher should
+    // Already on the waiting list — short-circuit to the notice page. The dispatcher should
     // normally catch this first, but a direct deep-link still needs the guard.
     useEffect(() => {
       if (!isCheckingWaitingList && isInWaitingList) {
-        navigate(ROUTES.BOARDS, { replace: true });
+        navigate(ROUTES.JOIN_ALREADY_APPLIED, { replace: true });
       }
     }, [isCheckingWaitingList, isInWaitingList, navigate]);
 
@@ -54,6 +56,9 @@ export default function JoinFormPageForActiveUser() {
         navigate(ROUTES.JOIN_COMPLETE, {
           state: { name: result.name, cohort: result.cohort },
         });
+        // 완료 화면으로 이동한 뒤에 무효화한다. 이 폼 화면이 남은 채로 명단이 갱신되면
+        // 대기자 가드가 완료 화면 대신 안내 페이지로 보낸다.
+        void queryClient.invalidateQueries({ queryKey: UPCOMING_BOARD_QUERY_KEY, refetchType: 'all' })
       } else {
         showErrorToast(toast, result.error);
       }

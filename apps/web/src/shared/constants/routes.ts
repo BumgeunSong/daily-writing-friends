@@ -8,6 +8,10 @@ export const ROUTES = {
   JOIN: '/join',
   /** 가입 폼 페이지 */
   JOIN_FORM: '/join/form',
+  /** 기존 사용자 신청 폼 */
+  JOIN_FORM_ACTIVE_USER: '/join/form/active-user',
+  /** 이미 다음 기수를 신청한 사람에게 보여 주는 안내 페이지 */
+  JOIN_ALREADY_APPLIED: '/join/already-applied',
   /** 통합 온보딩 페이지 (프로필 + 기수 신청) */
   ONBOARDING: '/join/onboarding',
   /** 신청 완료 페이지 */
