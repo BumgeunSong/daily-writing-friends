@@ -9,7 +9,7 @@ export function wasAuthBackendUnavailable(req: Request): boolean {
 }
 
 export type MemberCheck =
-  | { ok: true; userId: string }
+  | { ok: true; userId: string; verifiedEmail?: string }
   | { ok: false; reason: 'invalid_token' | 'not_member' | 'no_board_access' | 'unavailable' };
 
 /**
@@ -49,7 +49,9 @@ export async function checkMember(accessToken: string): Promise<MemberCheck> {
   if (permissionError) return { ok: false, reason: 'unavailable' };
   if (!permissions || permissions.length === 0) return { ok: false, reason: 'no_board_access' };
 
-  return { ok: true, userId };
+  // 이메일/비밀번호 가입은 확인 전에도 이메일 값이 들어 있다. admin 판별에는 확인이 끝난 이메일만 쓴다.
+  const verifiedEmail = userData.user.email && userData.user.email_confirmed_at ? userData.user.email : undefined;
+  return { ok: true, userId, verifiedEmail };
 }
 
 function readClientId(accessToken: string): string | undefined {
@@ -91,6 +93,6 @@ export async function verifyMcpToken(
     token: bearerToken,
     clientId,
     scopes: [],
-    extra: { userId: member.userId },
+    extra: { userId: member.userId, email: member.verifiedEmail },
   };
 }

@@ -1,7 +1,7 @@
 /**
- * 매글푸들 공지의 순수 규칙. 앱 렌더링과 `scripts/admin` 운영 스크립트가 함께 쓰므로
- * 어떤 모듈도 import하지 않는다. DB CHECK 제약(20261208000100_add_maegeul_poodle_notice.sql)과
- * 같은 규칙이어야 한다.
+ * 매글푸들 공지의 순수 규칙. 앱 렌더링이 쓰므로 어떤 모듈도 import하지 않는다.
+ * MCP 공지 도구가 쓰는 `apps/mcp/lib/notice/rules.ts`가 이 파일의 복사본이다. 한쪽을 고치면 다른 쪽도 같이 고친다.
+ * DB CHECK 제약(20261208000100_add_maegeul_poodle_notice.sql)과 같은 규칙이어야 한다.
  */
 
 /** 로그인할 수 없는 매글푸들 user의 고정 id. 환경과 무관하게 같다. */
@@ -73,7 +73,7 @@ export function validateNoticeCta(input: {
   const hasUrl = input.url !== undefined;
   if (!hasLabel && !hasUrl) return { ok: true, value: null };
   if (!hasLabel || !hasUrl) {
-    return { ok: false, error: 'CTA는 --cta-label과 --cta-url을 함께 지정해야 합니다.' };
+    return { ok: false, error: 'CTA는 ctaLabel과 ctaUrl을 함께 지정해야 합니다.' };
   }
 
   const label = validateNoticeCtaLabel(input.label!);

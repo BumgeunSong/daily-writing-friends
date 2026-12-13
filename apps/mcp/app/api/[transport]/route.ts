@@ -1,4 +1,5 @@
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createMcpHandler, withMcpAuth } from 'mcp-handler';
 import { z } from 'zod';
 import { verifyMcpToken, wasAuthBackendUnavailable } from '@/lib/app/auth';
@@ -11,6 +12,8 @@ import {
   searchPosts,
 } from '@/lib/app/queries';
 import { stripHtml } from '@/lib/app/preview';
+import { isAdminAuth } from '@/lib/admin/admin';
+import { registerNoticeTools } from '@/lib/admin/register-notice-tools';
 
 /** 도구 안에서 로그인 사용자의 토큰으로 만든 클라이언트와 사용자 ID를 꺼낸다. */
 function sessionOf(authInfo: AuthInfo | undefined) {
@@ -52,103 +55,118 @@ function formatPostList(
 
 const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] });
 
-const handler = createMcpHandler(
+/** 읽기 도구. 로그인한 사용자의 토큰과 RLS로만 읽는다. service role을 쓰지 않는다. */
+function registerReadTools(server: McpServer) {
+  server.tool(
+    'get_my_posts',
+    'List my posts with metadata and preview. Use this to browse writing history before reading full content.',
+    {
+      board: z.string().optional().describe('Filter by board title (partial match)'),
+      limit: z.number().int().min(1).max(50).default(20).describe('Number of posts to return'),
+      offset: z.number().int().min(0).default(0).describe('Pagination offset'),
+    },
+    async ({ board, limit, offset }, extra) => {
+      const { supabase, userId } = sessionOf(extra.authInfo);
+      return text(formatPostList(await getMyPosts(supabase, userId, { board, limit, offset })));
+    }
+  );
+
+  server.tool(
+    'list_board_posts',
+    'List posts written in the boards (cohorts) I have joined, including past ones. Filter by board title or author name. Private posts of other people are never included.',
+    {
+      board: z.string().optional().describe('Filter by board title (partial match)'),
+      author: z.string().optional().describe('Filter by author display name (partial match)'),
+      limit: z.number().int().min(1).max(50).default(20).describe('Number of posts to return'),
+      offset: z.number().int().min(0).default(0).describe('Pagination offset'),
+    },
+    async ({ board, author, limit, offset }, extra) => {
+      const { supabase, userId } = sessionOf(extra.authInfo);
+      return text(
+        formatPostList(await getBoardPosts(supabase, userId, { board, author, limit, offset }))
+      );
+    }
+  );
+
+  server.tool(
+    'get_post_content',
+    'Read the full content of a specific post. Use postId from get_my_posts, list_board_posts or search_posts results. Only posts I am allowed to read are returned.',
+    {
+      postId: z.string().describe('The post ID to read'),
+    },
+    async ({ postId }, extra) => {
+      const { supabase } = sessionOf(extra.authInfo);
+      const post = await getPostContent(supabase, postId);
+      if (!post) return text(`Post not found: ${postId}`);
+      return text(
+        `# ${post.title}\n\n` +
+          `**Author:** ${post.authorName}\n` +
+          `**Board:** ${post.boardTitle}\n` +
+          `**Date:** ${post.createdAt.slice(0, 10)}\n` +
+          `**Engagement:** ${post.engagementScore}\n\n` +
+          `---\n\n` +
+          stripHtml(post.content)
+      );
+    }
+  );
+
+  server.tool(
+    'get_best_posts',
+    'Get the highest-engagement posts. Great for finding my best writing, or the best writing in my boards.',
+    {
+      scope: scopeSchema,
+      board: z.string().optional().describe('Filter by board title (partial match)'),
+      limit: z.number().int().min(1).max(50).default(10).describe('Number of posts to return'),
+    },
+    async ({ scope, board, limit }, extra) => {
+      const { supabase, userId } = sessionOf(extra.authInfo);
+      return text(formatPostList(await getBestPosts(supabase, userId, { scope, board, limit })));
+    }
+  );
+
+  server.tool(
+    'search_posts',
+    'Search posts by keyword in both title and content.',
+    {
+      scope: scopeSchema,
+      query: z.string().min(1).describe('Search keyword'),
+      limit: z.number().int().min(1).max(50).default(10).describe('Number of results to return'),
+    },
+    async ({ scope, query, limit }, extra) => {
+      const { supabase, userId } = sessionOf(extra.authInfo);
+      return text(formatPostList(await searchPosts(supabase, userId, query, { scope, limit })));
+    }
+  );
+}
+
+const handlerConfig = {
+  serverInfo: {
+    name: 'daily-writing-friends',
+    version: '2.0.0',
+  },
+  capabilities: {
+    tools: {},
+  },
+};
+const handlerOptions = { basePath: '/api', maxDuration: 30 };
+
+const readHandler = createMcpHandler(registerReadTools, handlerConfig, handlerOptions);
+
+// ADMIN_EMAILS가 비어 있으면 isAdminAuth가 항상 false라서 이 서버로는 아무도 가지 못한다.
+const adminHandler = createMcpHandler(
   (server) => {
-    server.tool(
-      'get_my_posts',
-      'List my posts with metadata and preview. Use this to browse writing history before reading full content.',
-      {
-        board: z.string().optional().describe('Filter by board title (partial match)'),
-        limit: z.number().int().min(1).max(50).default(20).describe('Number of posts to return'),
-        offset: z.number().int().min(0).default(0).describe('Pagination offset'),
-      },
-      async ({ board, limit, offset }, extra) => {
-        const { supabase, userId } = sessionOf(extra.authInfo);
-        return text(formatPostList(await getMyPosts(supabase, userId, { board, limit, offset })));
-      }
-    );
-
-    server.tool(
-      'list_board_posts',
-      'List posts written in the boards (cohorts) I have joined, including past ones. Filter by board title or author name. Private posts of other people are never included.',
-      {
-        board: z.string().optional().describe('Filter by board title (partial match)'),
-        author: z.string().optional().describe('Filter by author display name (partial match)'),
-        limit: z.number().int().min(1).max(50).default(20).describe('Number of posts to return'),
-        offset: z.number().int().min(0).default(0).describe('Pagination offset'),
-      },
-      async ({ board, author, limit, offset }, extra) => {
-        const { supabase, userId } = sessionOf(extra.authInfo);
-        return text(
-          formatPostList(await getBoardPosts(supabase, userId, { board, author, limit, offset }))
-        );
-      }
-    );
-
-    server.tool(
-      'get_post_content',
-      'Read the full content of a specific post. Use postId from get_my_posts, list_board_posts or search_posts results. Only posts I am allowed to read are returned.',
-      {
-        postId: z.string().describe('The post ID to read'),
-      },
-      async ({ postId }, extra) => {
-        const { supabase } = sessionOf(extra.authInfo);
-        const post = await getPostContent(supabase, postId);
-        if (!post) return text(`Post not found: ${postId}`);
-        return text(
-          `# ${post.title}\n\n` +
-            `**Author:** ${post.authorName}\n` +
-            `**Board:** ${post.boardTitle}\n` +
-            `**Date:** ${post.createdAt.slice(0, 10)}\n` +
-            `**Engagement:** ${post.engagementScore}\n\n` +
-            `---\n\n` +
-            stripHtml(post.content)
-        );
-      }
-    );
-
-    server.tool(
-      'get_best_posts',
-      'Get the highest-engagement posts. Great for finding my best writing, or the best writing in my boards.',
-      {
-        scope: scopeSchema,
-        board: z.string().optional().describe('Filter by board title (partial match)'),
-        limit: z.number().int().min(1).max(50).default(10).describe('Number of posts to return'),
-      },
-      async ({ scope, board, limit }, extra) => {
-        const { supabase, userId } = sessionOf(extra.authInfo);
-        return text(formatPostList(await getBestPosts(supabase, userId, { scope, board, limit })));
-      }
-    );
-
-    server.tool(
-      'search_posts',
-      'Search posts by keyword in both title and content.',
-      {
-        scope: scopeSchema,
-        query: z.string().min(1).describe('Search keyword'),
-        limit: z.number().int().min(1).max(50).default(10).describe('Number of results to return'),
-      },
-      async ({ scope, query, limit }, extra) => {
-        const { supabase, userId } = sessionOf(extra.authInfo);
-        return text(formatPostList(await searchPosts(supabase, userId, query, { scope, limit })));
-      }
-    );
+    registerReadTools(server);
+    registerNoticeTools(server);
   },
-  {
-    serverInfo: {
-      name: 'daily-writing-friends',
-      version: '2.0.0',
-    },
-    capabilities: {
-      tools: {},
-    },
-  },
-  {
-    basePath: '/api',
-    maxDuration: 30,
-  }
+  handlerConfig,
+  handlerOptions
 );
+
+/** admin 토큰이면 쓰기 도구가 있는 서버로, 아니면 읽기 도구만 있는 서버로 보낸다. 도구 목록에서 숨기는 층이다. */
+function handler(req: Request): Promise<Response> {
+  const authInfo = (req as Request & { auth?: AuthInfo }).auth;
+  return (isAdminAuth(authInfo) ? adminHandler : readHandler)(req);
+}
 
 // 인증 없는 경로는 두지 않는다. required: true라 토큰이 없거나 틀리면 401이다.
 const authedHandler = withMcpAuth(handler, verifyMcpToken, { required: true });
