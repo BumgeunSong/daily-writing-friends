@@ -1,8 +1,8 @@
 import ComposedAvatar from '@/shared/ui/ComposedAvatar';
 import { Card, CardContent } from '@/shared/ui/card';
 import type { WritingStats } from '@/stats/model/WritingStats';
-import { cohortProgressNote } from '@/stats/utils/cohortPostCount';
-import { CohortPostChip } from './CohortPostChip';
+import type { CohortChipState } from '@/stats/utils/cohortPostCount';
+import { CohortChipSlot, CohortNoteSlot } from './CohortPostChip';
 import { ContributionGraph } from './ContributionGraph';
 import { WritingBadgeComponent } from './WritingBadgeComponent';
 
@@ -10,13 +10,13 @@ interface UserPostingStatsCardProps {
   stats: WritingStats;
   onClick?: () => void;
   isCurrentUser?: boolean;
-  /** 이번 기수에 인정되는 내 글 수. 내 카드에서만 칩으로 보인다. */
-  cohortPostCount?: number | null;
+  /** 이번 기수 글 수 칩의 상태. 내 카드에서만 쓴다. */
+  cohortChip?: CohortChipState;
 }
 
-export function UserPostingStatsCard({ stats, onClick, isCurrentUser = false, cohortPostCount }: UserPostingStatsCardProps) {
+export function UserPostingStatsCard({ stats, onClick, isCurrentUser = false, cohortChip }: UserPostingStatsCardProps) {
   const { user, contributions } = stats;
-  const cohortCount = isCurrentUser && typeof cohortPostCount === 'number' ? cohortPostCount : undefined;
+  const ownChip = isCurrentUser ? cohortChip : undefined;
 
   return (
     <Card className='w-full rounded-xl border border-border/50 bg-card shadow-sm'>
@@ -44,18 +44,14 @@ export function UserPostingStatsCard({ stats, onClick, isCurrentUser = false, co
                 <WritingBadgeComponent key={badge.name} badge={badge} />
               ))}
             </div>
-            {cohortCount !== undefined && <CohortPostChip count={cohortCount} />}
+            {ownChip && <CohortChipSlot state={ownChip} />}
           </div>
         </div>
         <div className='flex shrink-0 flex-col items-end gap-2'>
           <ContributionGraph type='posting' contributions={contributions} className='w-24' />
         </div>
       </CardContent>
-      {cohortCount !== undefined && (
-        <p className='mx-3 border-t border-border/50 py-3 text-sm text-muted-foreground md:mx-4'>
-          {cohortProgressNote(cohortCount)}
-        </p>
-      )}
+      {ownChip && <CohortNoteSlot state={ownChip} />}
     </Card>
   );
 }

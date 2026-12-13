@@ -1,4 +1,5 @@
 import type { WritingStats } from '@/stats/model/WritingStats'
+import type { CohortChipState } from '@/stats/utils/cohortPostCount'
 import { UserPostingStatsCard } from './UserPostingStatsCard'
 import { UserPostingStatsCardSkeleton } from './UserPostingStatsCardSkeleton'
 
@@ -6,7 +7,7 @@ interface UserPostingStatsCardListProps {
   stats: WritingStats[]
   currentUserStats?: WritingStats | null
   currentUserId?: string
-  currentUserCohortPostCount?: number | null
+  currentUserCohortChip?: CohortChipState
   isCurrentUserReady?: boolean
   isLoadingOthers?: boolean
   otherUsersCount?: number
@@ -17,7 +18,7 @@ export function UserPostingStatsCardList({
   stats,
   currentUserStats,
   currentUserId,
-  currentUserCohortPostCount,
+  currentUserCohortChip,
   isCurrentUserReady = false,
   isLoadingOthers = false,
   otherUsersCount = 0,
@@ -32,7 +33,7 @@ export function UserPostingStatsCardList({
             key={userStats.user.id}
             stats={userStats}
             isCurrentUser={userStats.user.id === currentUserId}
-            cohortPostCount={userStats.user.id === currentUserId ? currentUserCohortPostCount : undefined}
+            cohortChip={userStats.user.id === currentUserId ? currentUserCohortChip : undefined}
             onClick={onCardClick ? () => onCardClick(userStats.user.id) : undefined}
           />
         ))}
@@ -49,7 +50,7 @@ export function UserPostingStatsCardList({
           key={currentUserStats.user.id}
           stats={currentUserStats}
           isCurrentUser={true}
-          cohortPostCount={currentUserCohortPostCount}
+          cohortChip={currentUserCohortChip}
           onClick={onCardClick ? () => onCardClick(currentUserStats.user.id) : undefined}
         />
       )}

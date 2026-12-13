@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   countRecognizedCohortPosts,
+  endOfSecond,
   getThirtyPercentRuleProgress,
+  toCohortChipState,
 } from './cohortPostCount';
 
 // 기수: 2026-12-14(월) 00:00 KST ~ 2027-01-08(금) 23:59:59.999 KST
@@ -78,6 +80,48 @@ describe('countRecognizedCohortPosts', () => {
     // 2026-12-13T15:00:00Z === 2026-12-14T00:00:00+09:00
     expect(countRecognizedCohortPosts([new Date('2026-12-13T15:00:00Z')], cohort)).toBe(1);
     expect(countRecognizedCohortPosts([new Date('2026-12-13T14:59:59Z')], cohort)).toBe(0);
+  });
+});
+
+describe('실제 boards.last_day처럼 밀리초가 없는 끝 경계', () => {
+  const realShape = {
+    firstDay: new Date('2026-12-06T15:00:00Z'),
+    lastDay: new Date('2027-01-08T14:59:59Z'),
+  };
+
+  it('마지막 날 마지막 1초(23:59:59.5 KST)에 쓴 글도 센다', () => {
+    expect(countRecognizedCohortPosts([new Date('2027-01-08T14:59:59.500Z')], realShape)).toBe(1);
+  });
+
+  it('그 다음 초(자정 KST)에 쓴 글은 세지 않는다', () => {
+    expect(countRecognizedCohortPosts([new Date('2027-01-08T15:00:00Z')], realShape)).toBe(0);
+  });
+
+  it('endOfSecond는 그 초의 .999까지다', () => {
+    expect(endOfSecond(new Date('2027-01-08T14:59:59Z'))).toBe(new Date('2027-01-08T14:59:59.999Z').getTime());
+  });
+});
+
+describe('비공개 글', () => {
+  it('공개 여부와 상관없이 세므로 입력 글을 거르지 않는다', () => {
+    // posts_feed가 본인에게는 비공개 글도 돌려준다. 함수는 작성 시각만 받아 공개 여부로 거르지 않는다.
+    const posts = ['14', '15', '16', '17', '18', '21'].map((d) => at(`2026-12-${d}T10:00:00`));
+    expect(countRecognizedCohortPosts(posts, cohort)).toBe(6);
+  });
+});
+
+describe('toCohortChipState', () => {
+  it('에러가 데이터보다 우선한다', () => {
+    expect(toCohortChipState({ data: undefined, isError: true })).toEqual({ status: 'error' });
+  });
+  it('데이터가 없으면 로딩이다', () => {
+    expect(toCohortChipState({ data: undefined, isError: false })).toEqual({ status: 'loading' });
+  });
+  it('null이면 기수 기간 없음이다', () => {
+    expect(toCohortChipState({ data: null, isError: false })).toEqual({ status: 'none' });
+  });
+  it('0도 값이다', () => {
+    expect(toCohortChipState({ data: 0, isError: false })).toEqual({ status: 'ready', count: 0 });
   });
 });
 

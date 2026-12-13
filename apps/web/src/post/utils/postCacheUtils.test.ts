@@ -22,6 +22,7 @@ vi.mock('@/shared/utils/dateUtils', () => ({
 
 // Import after mocking
 import {
+  invalidateCohortPostCountCaches,
   invalidateMoreFromAuthorCaches,
   invalidatePostCaches,
   optimisticallyUpdatePostingStreak,
@@ -196,6 +197,24 @@ describe('더보기 캐시 무효화', () => {
     invalidateMoreFromAuthorCaches();
 
     expect(isInvalidated()).toBe(true);
+  });
+
+  it('글을 발행한 뒤에는 이번 기수 글 수가 낡은 것으로 표시된다', () => {
+    const key = ['cohortPostCount', 'b1', 'author-1'];
+    queryClient.setQueryData(key, 5);
+
+    invalidatePostCaches('b1', 'author-1');
+
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it('글을 지운 뒤에도 이번 기수 글 수가 낡은 것으로 표시된다', () => {
+    const key = ['cohortPostCount', 'b1', 'author-1'];
+    queryClient.setQueryData(key, 5);
+
+    invalidateCohortPostCountCaches();
+
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
   it('더보기와 무관한 캐시는 건드리지 않는다', () => {

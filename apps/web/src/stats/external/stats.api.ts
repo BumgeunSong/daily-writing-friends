@@ -3,7 +3,7 @@ import type { Posting } from '@/post/model/Posting';
 import type { Database } from '@/shared/external/database.types';
 import { getSupabaseClient } from '@/shared/external/supabaseClient';
 import { getRecentWorkingDays } from '@/shared/utils/dateUtils';
-import type { CohortRange } from '@/stats/utils/cohortPostCount';
+import { type CohortRange, endOfSecond } from '@/stats/utils/cohortPostCount';
 import { createUserInfo } from '@/stats/utils/userInfoUtils';
 import { fetchUserCommentingsByDateRange, fetchUserReplyingsByDateRange } from '@/user/external/commenting.api';
 import { fetchUser } from '@/user/external/user.api';
@@ -91,7 +91,7 @@ export async function fetchCohortPostDates(
     .eq('author_id', userId)
     .eq('board_id', boardId)
     .gte('created_at', range.firstDay.toISOString())
-    .lte('created_at', range.lastDay.toISOString());
+    .lte('created_at', new Date(endOfSecond(range.lastDay)).toISOString());
   if (error) throw error;
 
   const createdAts = (data ?? []).flatMap((row) => (row.created_at ? [new Date(row.created_at)] : []));

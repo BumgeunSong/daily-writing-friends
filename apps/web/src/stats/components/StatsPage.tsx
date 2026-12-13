@@ -26,7 +26,7 @@ export default function StatsPage() {
     commentingStats,
     currentUserId,
     currentUserWritingStats,
-    currentUserCohortPostCount,
+    currentUserCohortChip,
     currentUserCommentingStats,
     isCurrentUserWritingReady,
     isCurrentUserCommentingReady,
@@ -77,7 +77,7 @@ export default function StatsPage() {
                       stats={writingStats || []}
                       currentUserStats={currentUserWritingStats}
                       currentUserId={currentUserId}
-                      currentUserCohortPostCount={currentUserCohortPostCount}
+                      currentUserCohortChip={currentUserCohortChip}
                       isCurrentUserReady={isCurrentUserWritingReady}
                       isLoadingOthers={isLoading}
                       otherUsersCount={otherUsersCount}
