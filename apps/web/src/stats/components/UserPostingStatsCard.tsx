@@ -1,7 +1,8 @@
 import ComposedAvatar from '@/shared/ui/ComposedAvatar';
 import { Card, CardContent } from '@/shared/ui/card';
 import type { WritingStats } from '@/stats/model/WritingStats';
-import { CohortPostChip, cohortProgressNote } from './CohortPostChip';
+import { cohortProgressNote } from '@/stats/utils/cohortPostCount';
+import { CohortPostChip } from './CohortPostChip';
 import { ContributionGraph } from './ContributionGraph';
 import { WritingBadgeComponent } from './WritingBadgeComponent';
 
@@ -15,7 +16,7 @@ interface UserPostingStatsCardProps {
 
 export function UserPostingStatsCard({ stats, onClick, isCurrentUser = false, cohortPostCount }: UserPostingStatsCardProps) {
   const { user, contributions } = stats;
-  const cohortCount = isCurrentUser ? cohortPostCount : undefined;
+  const cohortCount = isCurrentUser && typeof cohortPostCount === 'number' ? cohortPostCount : undefined;
 
   return (
     <Card className='w-full rounded-xl border border-border/50 bg-card shadow-sm'>
@@ -43,14 +44,14 @@ export function UserPostingStatsCard({ stats, onClick, isCurrentUser = false, co
                 <WritingBadgeComponent key={badge.name} badge={badge} />
               ))}
             </div>
-            {cohortCount != null && <CohortPostChip count={cohortCount} />}
+            {cohortCount !== undefined && <CohortPostChip count={cohortCount} />}
           </div>
         </div>
         <div className='flex shrink-0 flex-col items-end gap-2'>
           <ContributionGraph type='posting' contributions={contributions} className='w-24' />
         </div>
       </CardContent>
-      {cohortCount != null && (
+      {cohortCount !== undefined && (
         <p className='mx-3 border-t border-border/50 py-3 text-sm text-muted-foreground md:mx-4'>
           {cohortProgressNote(cohortCount)}
         </p>

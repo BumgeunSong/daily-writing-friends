@@ -43,3 +43,16 @@ export function getThirtyPercentRuleProgress(count: number): ThirtyPercentRulePr
     remaining: Math.max(0, THIRTY_PERCENT_RULE_POST_COUNT - count),
   };
 }
+
+export function describeCohortProgress(count: number): string {
+  const { isMet, remaining } = getThirtyPercentRuleProgress(count);
+  return isMet ? '다음 기수 신청 조건 충족' : `다음 기수 신청 조건까지 ${remaining}개 남음`;
+}
+
+export function cohortProgressNote(count: number): string {
+  const { isMet, remaining } = getThirtyPercentRuleProgress(count);
+  if (isMet) return '다음 기수 신청 조건을 채웠어요';
+  return count === 0
+    ? `${remaining}개를 쓰면 다음 기수 신청 조건을 채워요`
+    : `${remaining}개만 더 쓰면 다음 기수 신청 조건을 채워요`;
+}
