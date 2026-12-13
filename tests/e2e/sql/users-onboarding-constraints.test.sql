@@ -34,24 +34,17 @@ VALUES
   ('a0000000-0000-0000-0000-000000000002'::uuid, 'Waitlist Person'),
   ('a0000000-0000-0000-0000-000000000004'::uuid, 'No Signal Person');
 
--- T.10: CHECK constraint rejects onboarded row without contact info.
--- Capture the constraint name so this test fails if the violation is masked by
--- some unrelated CHECK that gets added later.
+-- T.10: 연락처 필수 제약은 20261213000000 에서 제거됐다.
+-- 신규 가입은 전화번호/카카오톡 ID 없이 onboarding_complete 를 켠다.
+UPDATE public.users
+   SET onboarding_complete = true
+ WHERE id = 'a0000000-0000-0000-0000-000000000004'::uuid;
+
 DO $$
-DECLARE
-  v_constraint TEXT;
 BEGIN
-  BEGIN
-    UPDATE public.users
-       SET onboarding_complete = true
-     WHERE id = 'a0000000-0000-0000-0000-000000000004'::uuid;
-    RAISE EXCEPTION 'expected users_contact_required_when_onboarded violation but UPDATE succeeded';
-  EXCEPTION WHEN check_violation THEN
-    GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
-    IF v_constraint <> 'users_contact_required_when_onboarded' THEN
-      RAISE EXCEPTION 'expected users_contact_required_when_onboarded but got %', v_constraint;
-    END IF;
-  END;
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'users_contact_required_when_onboarded') THEN
+    RAISE EXCEPTION 'users_contact_required_when_onboarded should have been dropped';
+  END IF;
 END $$;
 
 -- T.10: valid path — set onboarding_complete on a row that already has contact info.

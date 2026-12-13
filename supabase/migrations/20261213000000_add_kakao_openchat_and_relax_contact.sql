@@ -2,6 +2,10 @@
 -- 1) 링크와 참여코드를 담을 단일 행 테이블. 값은 운영자가 Supabase 대시보드에서 직접 넣는다.
 -- 2) 신규 가입에서 전화번호/카카오톡 ID를 더 받지 않으므로 "온보딩 완료면 연락처 필수" 제약을 푼다.
 
+-- 테이블 락 대기열에서 다른 요청을 오래 막지 않도록 5초 안에 락을 못 잡으면 실패시킨다.
+-- 한 트랜잭션이라 실패하면 전부 롤백되고, 다시 적용하면 된다.
+SET lock_timeout = '5s';
+
 -- 1. 단일 행 설정 테이블. id 를 true 로 고정해 행이 둘 이상 생길 수 없게 한다.
 CREATE TABLE public.kakao_openchat (
   id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
@@ -33,3 +37,5 @@ SELECT public.deny_oauth_client_writes('public.kakao_openchat');
 -- 2. 연락처 필수 제약 해제. 기존 phone_number/kakao_id 값은 그대로 둔다(컬럼은 이미 NULL 허용).
 ALTER TABLE public.users
   DROP CONSTRAINT IF EXISTS users_contact_required_when_onboarded;
+
+RESET lock_timeout;
