@@ -13,6 +13,7 @@ import {
 } from '@/post/utils/ImageValidation';
 import { planFileTransfer } from '@/post/utils/fileTransferPlan';
 import { captureProcessingFailure } from '@/post/utils/imageUploadTelemetry';
+import { DomainFailure, isDomainFailure } from '@/shared/model/DomainFailure';
 import { buildImageStoragePath, resolveImageContentType } from '@/post/utils/storagePath';
 import type { Editor } from '@tiptap/react';
 
@@ -68,13 +69,13 @@ export function useTiptapImageUpload({ editor }: UseTiptapImageUploadProps) {
       const typeResult = validateFileType(file);
       if (!typeResult.valid) {
         logValidationRejection(typeResult.reason, file.size);
-        throw new Error(getValidationMessage(typeResult.reason));
+        throw new DomainFailure(getValidationMessage(typeResult.reason));
       }
 
       const rawSizeResult = validateFileSize(file);
       if (!rawSizeResult.valid) {
         logValidationRejection(rawSizeResult.reason, file.size);
-        throw new Error(getValidationMessage(rawSizeResult.reason));
+        throw new DomainFailure(getValidationMessage(rawSizeResult.reason));
       }
 
       const processed = await processImageForUpload(file, {
@@ -95,7 +96,7 @@ export function useTiptapImageUpload({ editor }: UseTiptapImageUploadProps) {
           processed.rawSize,
           processed.processedSize,
         );
-        throw new Error(getValidationMessage(processedResult.reason));
+        throw new DomainFailure(getValidationMessage(processedResult.reason));
       }
 
       setStage('uploading');
@@ -225,10 +226,12 @@ const handleUploadError = (error: unknown, operation: string, file: File) => {
   const errorMessage =
     error instanceof Error ? error.message : '이미지 업로드에 실패했습니다.';
 
-  Sentry.captureException(error, {
-    tags: { feature: 'image_upload', operation },
-    extra: { fileName: file?.name, fileSize: file?.size, fileType: file?.type },
-  });
+  if (!isDomainFailure(error)) {
+    Sentry.captureException(error, {
+      tags: { feature: 'image_upload', operation },
+      extra: { fileName: file?.name, fileSize: file?.size, fileType: file?.type },
+    });
+  }
 
   toast.error(errorMessage, { position: 'bottom-center' });
 };

@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { RESERVED_NAME_MESSAGE, isMaegeulPoodleName, isReservedNameError } from '@/post/utils/noticeRules';
+import { DomainFailure } from '@/shared/model/DomainFailure';
 import { userQueryKey } from '@/user/utils/userQueryKeys';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { updateUser } from '@/user/external/user.api';
@@ -18,9 +19,19 @@ interface UpdateUserDataParams {
 }
 
 /** 사칭 방지 규칙에 걸린 이름. 요청을 보내기 전에 막고, 사용자에게 이유를 보여 준다. */
-class ReservedNameError extends Error {
+class ReservedNameError extends DomainFailure {
   constructor() {
     super(RESERVED_NAME_MESSAGE);
+  }
+}
+
+/** DB 트리거가 던진 사칭 방지 오류를 같은 도메인 실패로 통일한다. */
+async function updateUserOrExplainReservedName(userId: string, updates: Partial<User>) {
+  try {
+    await updateUser(userId, updates);
+  } catch (error) {
+    if (isReservedNameError(error)) throw new ReservedNameError();
+    throw error;
   }
 }
 
@@ -42,7 +53,7 @@ export function useUpdateUserData() {
         }
       }
 
-      await updateUser(userId, updates);
+      await updateUserOrExplainReservedName(userId, updates);
 
       if (currentUser && currentUser.uid === userId) {
         await updateAuthUserMetadata({ full_name: nickname });
@@ -55,7 +66,7 @@ export function useUpdateUserData() {
       });
     },
     onError: (err: unknown) => {
-      if (err instanceof ReservedNameError || isReservedNameError(err)) {
+      if (err instanceof ReservedNameError) {
         toast.error(RESERVED_NAME_MESSAGE, { position: 'bottom-center' });
         return;
       }

@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/react';
 import type { Query, Mutation } from '@tanstack/react-query';
 import { addSentryBreadcrumb, setSentryContext, setSentryTags } from '@/sentry';
+import { isDomainFailure } from '@/shared/model/DomainFailure';
 import { getCurrentUserIdFromStorage } from '@/shared/utils/getCurrentUserId';
 
 // Performance tracking constants
@@ -212,6 +213,8 @@ export function trackMutationError(
   error: unknown,
   mutation: Mutation<unknown, unknown, unknown, unknown>,
 ) {
+  if (isDomainFailure(error)) return;
+
   const {
     options: { mutationKey },
     state: { variables },

@@ -1,7 +1,8 @@
 import * as Sentry from '@sentry/react';
-import type { Query } from '@tanstack/react-query';
+import type { Mutation, Query } from '@tanstack/react-query';
 import { describe, it, expect, vi } from 'vitest';
-import { getErrorMessage, trackQueryError } from './queryErrorTracking';
+import { DomainFailure } from '@/shared/model/DomainFailure';
+import { getErrorMessage, trackMutationError, trackQueryError } from './queryErrorTracking';
 
 vi.mock('@sentry/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@sentry/react')>();
@@ -90,5 +91,26 @@ describe('getErrorMessage', () => {
   it('handles object with nested object as message property', () => {
     const obj = { message: { nested: 'value' } };
     expect(getErrorMessage(obj)).toBe(JSON.stringify({ nested: 'value' }));
+  });
+});
+
+// 보고 정책 자체가 변경 대상이라 순수 판정(무엇을 Sentry로 보내는가)을 직접 검증한다.
+describe('trackMutationError 보고 정책', () => {
+  const failedMutation = { options: { mutationKey: ['updateUser'] }, state: {} } as unknown as Mutation<unknown, unknown, unknown, unknown>;
+
+  it('제품 규칙이 거절한 도메인 실패는 Sentry 이슈로 보내지 않는다', () => {
+    vi.mocked(Sentry.captureException).mockClear();
+
+    trackMutationError(new DomainFailure('파일이 너무 큽니다.'), failedMutation);
+
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+  });
+
+  it('종류를 알 수 없는 오류는 결함으로 보고 보낸다', () => {
+    vi.mocked(Sentry.captureException).mockClear();
+
+    trackMutationError(new Error('boom'), failedMutation);
+
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
   });
 });
