@@ -1,10 +1,12 @@
 /// <reference types="vitest/config" />
+import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import devLogPlugin from './vite-plugin-dev-log';
+import { resolveSentryRelease } from './src/shared/utils/sentryRelease';
 
 /**
  * Vite 구성 파일
@@ -59,6 +61,14 @@ function logSupabaseTarget(url: string, mode: string): void {
   );
 }
 
+function readLocalGitSha(): string | undefined {
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export default defineConfig(({ mode }) => {
   // 환경 변수 로드 - 모노레포 루트의 .env 파일에서 로드
   // pnpm --filter web dev 실행 시 cwd가 apps/web/이므로 루트를 명시적으로 지정
@@ -92,6 +102,15 @@ export default defineConfig(({ mode }) => {
   // 참고: mode === 'development'는 import.meta.env.MODE === 'development'와 동일하지만
   // import.meta.env.DEV는 NODE_ENV에 따라 결정됩니다
   const isProduction = mode === 'production';
+
+  // 플러그인과 SDK가 같은 릴리스 이름을 쓰도록 여기서 한 번만 계산한다.
+  // 값이 없으면 릴리스를 설정하지 않는다(빌드는 실패시키지 않는다).
+  const sentryRelease = isProduction
+    ? resolveSentryRelease({
+        ciSha: getEnvVariable('SENTRY_RELEASE_SHA'),
+        localSha: readLocalGitSha(),
+      })
+    : undefined;
   
   // Firebase 에뮬레이터 사용 여부
   // 이 설정은 모드별로 다르게 구성할 수 있습니다 (예: .env.development에서는 true, .env.production에서는 false)
@@ -184,12 +203,22 @@ export default defineConfig(({ mode }) => {
             },
           }]
         : []),
-      // Sentry 플러그인: 토큰이 있고 프로덕션 빌드일 때만 활성화
-      ...(sentryAuthToken && isProduction
+      // Sentry 플러그인: 토큰·릴리스 이름이 있고 프로덕션 빌드일 때만 활성화
+      // 릴리스 생성, 소스맵 업로드, 커밋 연결, 배포 기록이 실패해도 빌드와 배포는 계속한다.
+      // 공개 .map은 지우지 않는다. 업로드는 추가로만 한다.
+      ...(sentryAuthToken && sentryRelease && isProduction
         ? [sentryVitePlugin({
             authToken: sentryAuthToken,
             org: 'bumgeun-song',
             project: 'daily-writing-friends',
+            release: sentryRelease,
+            include: [path.resolve(__dirname, 'dist')],
+            setCommits: { auto: true, ignoreMissing: true, ignoreEmpty: true },
+            deploy: { env: 'production' },
+            telemetry: false,
+            errorHandler: (err) => {
+              console.warn(`[sentry] release step failed, continuing build: ${err.message}`);
+            },
           })]
         : []),
     ],
@@ -204,6 +233,7 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID': JSON.stringify(firebaseConfig.messagingSenderId),
       'import.meta.env.VITE_FIREBASE_APP_ID': JSON.stringify(firebaseConfig.appId),
       'import.meta.env.VITE_USE_FIREBASE_EMULATOR': JSON.stringify(useFirebaseEmulator),
+      'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(sentryRelease ?? ''),
       
       // NODE_ENV 값은 여전히 필요할 수 있으므로 유지
       'process.env.NODE_ENV': JSON.stringify(mode),
