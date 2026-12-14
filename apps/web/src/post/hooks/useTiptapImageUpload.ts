@@ -80,7 +80,7 @@ export function useTiptapImageUpload({ editor }: UseTiptapImageUploadProps) {
 
       const processed = await processImageForUpload(file, {
         onStage: setStage,
-        onError: captureProcessingFailure,
+        onError: (failure, error) => captureProcessingFailure(failure, error, file),
       });
 
       // Decode/canvas failure leaves processed.file as the original undecodable bytes.
