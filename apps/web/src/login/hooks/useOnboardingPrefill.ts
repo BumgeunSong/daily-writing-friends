@@ -21,10 +21,6 @@ export interface UseOnboardingPrefillResult {
  * the derived values. While in flight, `isPrefilling` is true. If the fetch
  * fails, `prefillError` is set so the page can BLOCK submit — preventing a
  * transient outage from overwriting real profile data with blank defaults.
- *
- * The form's `activeContactTab` field is the single source of truth for which
- * contact tab is active — `reset()` sets it from the prefilled values, so the
- * page can simply read it via `watch()` without mirroring into local state.
  */
 export function useOnboardingPrefill(
   { uid, displayName, authLoading }: PrefillSource,

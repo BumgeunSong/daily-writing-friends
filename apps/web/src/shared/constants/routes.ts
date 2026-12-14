@@ -32,6 +32,8 @@ export const ROUTES = {
   ADD_LOGIN_METHOD: '/settings/add-login-method',
   /** 설정 - 비밀번호 변경 페이지 */
   CHANGE_PASSWORD: '/settings/change-password',
+  /** 설정 - 카카오톡 오픈채팅 참여 안내 페이지 */
+  OPENCHAT: '/settings/openchat',
 } as const;
 
 /** 특정 사용자의 프로필 페이지 경로. userId를 인코딩해 URL에 안전하게 삽입한다. */

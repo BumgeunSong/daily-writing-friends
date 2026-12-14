@@ -3,15 +3,6 @@ import type { User } from '@/user/model/User';
 import { ONBOARDING_FORM_DEFAULTS, type OnboardingFormSchema } from './onboardingSchema';
 
 /**
- * Pure decision for which contact tab to show given an existing profile.
- * Existing kakaoId without a phone number → kakao tab; otherwise phone tab.
- */
-export function pickInitialContactTab(existing: User | null): 'phone' | 'kakao' {
-  if (!existing) return 'phone';
-  return existing.kakaoId && !existing.phoneNumber ? 'kakao' : 'phone';
-}
-
-/**
  * Pure derivation of initial form values for the onboarding form.
  * Handles both the returning-user path (seed from `existing`) and the
  * first-time path (seed nickname from auth `displayName` if available).
@@ -26,10 +17,7 @@ export function buildPrefillFormValues(
     return {
       realName: existing.realName ?? '',
       nickname: existing.nickname ?? withoutReservedName(displayName) ?? '',
-      phone: existing.phoneNumber ?? '',
-      kakaoId: existing.kakaoId ?? '',
       referrer: existing.referrer ?? '',
-      activeContactTab: pickInitialContactTab(existing),
     };
   }
   return {

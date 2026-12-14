@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { ONBOARDING_FORM_DEFAULTS, onboardingSchema } from './onboardingSchema';
 
-const valid = { ...ONBOARDING_FORM_DEFAULTS, realName: '김철수', nickname: '철수', phone: '010-1234-5678' };
+const valid = { ...ONBOARDING_FORM_DEFAULTS, realName: '김철수', nickname: '철수' };
 
 function errorFor(overrides: Record<string, string>, field: string) {
   const result = onboardingSchema.safeParse({ ...valid, ...overrides });
   if (result.success) return null;
   return result.error.issues.find((issue) => issue.path[0] === field)?.message ?? null;
 }
+
+describe('onboardingSchema 연락처', () => {
+  it('전화번호와 카카오톡 ID 없이도 통과한다', () => {
+    expect(onboardingSchema.safeParse(valid).success).toBe(true);
+  });
+});
 
 describe('onboardingSchema 예약된 이름', () => {
   it('필명이 매글푸들(변형 포함)이면 필드 오류를 낸다', () => {

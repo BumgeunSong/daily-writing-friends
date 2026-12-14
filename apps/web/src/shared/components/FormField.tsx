@@ -18,6 +18,8 @@ interface FormFieldProps {
   register: UseFormRegister<any>
   error?: FieldError
   optional?: boolean
+  /** 입력란 아래 보조 문구. 에러가 있으면 에러가 대신 보인다. */
+  hint?: string
 }
 
 export default function FormField({
@@ -31,6 +33,7 @@ export default function FormField({
   register,
   error,
   optional,
+  hint,
 }: FormFieldProps) {
   return (
     <div className="space-y-2">
@@ -60,7 +63,11 @@ export default function FormField({
           className="h-12 rounded-md text-base transition-shadow focus-visible:ring-slate-400 lg:h-14"
         />
       )}
-      {error && <p className="mt-1 text-sm text-red-500">{error.message}</p>}
+      {error ? (
+        <p className="mt-1 text-sm text-red-500">{error.message}</p>
+      ) : hint ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
     </div>
   )
 }

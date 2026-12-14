@@ -20,6 +20,7 @@ import {
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
+import { OpenchatMenuRow } from '@/user/components/OpenchatMenuRow';
 import { Switch } from '@/shared/ui/switch';
 
 const FAIRY_DONATE_URL = 'https://fairy.hada.io/@daily-writing-friends';
@@ -151,6 +152,7 @@ export default function UserSettingPage({ nextCohortMenuItem }: UserSettingPageP
             </AlertDialogContent>
           </AlertDialog>
           {nextCohortMenuItem}
+          <OpenchatMenuRow />
           <Button
             asChild
             variant="ghost"

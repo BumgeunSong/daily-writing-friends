@@ -10,20 +10,17 @@ import {
 const baseValues: OnboardingFormValues = {
   realName: '홍길동',
   nickname: '글쓴이',
-  phone: '010-1234-5678',
-  kakaoId: 'kakao_user',
   referrer: '추천인',
-  activeContactTab: 'phone',
 };
 
 describe('resolveOnboardingSubmit', () => {
-  it('phone tab + cohort → updateThenWaitlist with phoneNumber set, kakaoId null', () => {
+  it('cohort 있음 → updateThenWaitlist, 연락처 필드는 payload에 싣지 않는다', () => {
     const ctx: OnboardingSubmitContext = { uid: 'u1', upcomingBoardId: 'b1', upcomingCohort: 11 };
     const action = resolveOnboardingSubmit(baseValues, ctx);
     expect(action.kind).toBe('updateThenWaitlist');
     if (action.kind === 'updateThenWaitlist') {
-      expect(action.profilePayload.phoneNumber).toBe('01012345678');
-      expect(action.profilePayload.kakaoId).toBeNull();
+      expect(action.profilePayload).not.toHaveProperty('phoneNumber');
+      expect(action.profilePayload).not.toHaveProperty('kakaoId');
       expect(action.profilePayload.onboardingComplete).toBeUndefined();
       expect(action.boardId).toBe('b1');
       expect(action.cohort).toBe(11);
@@ -32,32 +29,14 @@ describe('resolveOnboardingSubmit', () => {
     }
   });
 
-  it('kakao tab + cohort → kakaoId set, phoneNumber null', () => {
-    const ctx: OnboardingSubmitContext = { uid: 'u1', upcomingBoardId: 'b1', upcomingCohort: 11 };
-    const action = resolveOnboardingSubmit({ ...baseValues, activeContactTab: 'kakao' }, ctx);
-    expect(action.kind).toBe('updateThenWaitlist');
-    if (action.kind === 'updateThenWaitlist') {
-      expect(action.profilePayload.kakaoId).toBe('kakao_user');
-      expect(action.profilePayload.phoneNumber).toBeNull();
-    }
-  });
-
-  it('phone tab + no upcoming cohort → updateOnly, navigates to /boards', () => {
+  it('cohort 없음 → updateOnly, /boards로 이동하고 연락처 필드는 싣지 않는다', () => {
     const ctx: OnboardingSubmitContext = { uid: 'u1', upcomingBoardId: null, upcomingCohort: null };
     const action = resolveOnboardingSubmit(baseValues, ctx);
     expect(action.kind).toBe('updateOnly');
     if (action.kind === 'updateOnly') {
       expect(action.navigateTo.path).toBe('/boards');
-    }
-  });
-
-  it('kakao tab + no upcoming cohort → updateOnly with kakaoId only', () => {
-    const ctx: OnboardingSubmitContext = { uid: 'u1', upcomingBoardId: null, upcomingCohort: null };
-    const action = resolveOnboardingSubmit({ ...baseValues, activeContactTab: 'kakao' }, ctx);
-    expect(action.kind).toBe('updateOnly');
-    if (action.kind === 'updateOnly') {
-      expect(action.profilePayload.kakaoId).toBe('kakao_user');
-      expect(action.profilePayload.phoneNumber).toBeNull();
+      expect(action.profilePayload).not.toHaveProperty('phoneNumber');
+      expect(action.profilePayload).not.toHaveProperty('kakaoId');
     }
   });
 

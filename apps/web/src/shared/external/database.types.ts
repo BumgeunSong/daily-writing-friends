@@ -339,6 +339,27 @@ export type Database = {
         }
         Relationships: []
       }
+      kakao_openchat: {
+        Row: {
+          id: boolean
+          join_code: string | null
+          link: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          join_code?: string | null
+          link?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          join_code?: string | null
+          link?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       likes: {
         Row: {
           created_at: string
