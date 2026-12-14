@@ -86,32 +86,14 @@ function sanitizeEvent(event: Sentry.Event): void {
 }
 
 /**
- * Determine if error should be filtered out in development
- */
-function shouldFilterInDevelopment(event: Sentry.Event, isDevelopment: boolean): boolean {
-  return isDevelopment && event.exception?.values?.[0]?.type === 'NetworkError';
-}
-
-/**
- * 로컬·CI E2E의 Firebase 오류(가짜 키 등)가 운영 프로젝트로 유입되지 않게 걸러낸다.
- */
-export function isDevelopmentFirebaseError(event: Sentry.Event): boolean {
-  return (
-    event.environment === 'development' &&
-    event.exception?.values?.[0]?.type === 'FirebaseError'
-  );
-}
-
-/**
  * Initialize Sentry with comprehensive error tracking configuration
  */
 export const initSentry = (): void => {
-  const isDevelopment = import.meta.env.DEV;
-  const environment = isDevelopment ? 'development' : 'production';
-
   Sentry.init({
     dsn: SENTRY_CONFIG.DSN,
-    environment,
+    // 개발 환경(로컬, dev 서버로 띄우는 e2e)의 결함은 로컬에서 바로 드러나므로 Sentry로 보내지 않는다.
+    enabled: !import.meta.env.DEV,
+    environment: 'production',
     sendDefaultPii: true,
     integrations: [
       Sentry.reactRouterV6BrowserTracingIntegration({
@@ -135,15 +117,6 @@ export const initSentry = (): void => {
     ignoreErrors: [...IGNORED_ERRORS],
 
     beforeSend(event, hint) {
-      // Filter out development network errors
-      if (shouldFilterInDevelopment(event, isDevelopment)) {
-        return null;
-      }
-
-      if (isDevelopmentFirebaseError(event)) {
-        return null;
-      }
-
       const error = hint.originalException;
       if (error instanceof Error) {
         applyCustomFingerprinting(event, error);

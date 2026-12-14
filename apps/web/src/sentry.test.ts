@@ -1,26 +1,28 @@
-import type * as Sentry from '@sentry/react';
-import { describe, expect, it } from 'vitest';
-import { isDevelopmentFirebaseError } from './sentry';
+import * as Sentry from '@sentry/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { initSentry } from './sentry';
 
-const firebaseEvent = (environment: string, type = 'FirebaseError'): Sentry.Event => ({
-  environment,
-  exception: { values: [{ type, value: 'Installations: API key not valid (installations/request-failed)' }] },
+const initOptions = () => {
+  vi.mocked(Sentry.init).mockClear();
+  initSentry();
+  return vi.mocked(Sentry.init).mock.calls[0][0];
+};
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
-describe('isDevelopmentFirebaseError', () => {
-  it('development 환경의 FirebaseError면 true를 반환한다', () => {
-    expect(isDevelopmentFirebaseError(firebaseEvent('development'))).toBe(true);
+// 보고 정책 자체가 변경 대상이라, SDK에 넘기는 설정이 무엇을 보내는지만 확인한다.
+describe('initSentry 전송 정책', () => {
+  it('개발 환경에서는 이벤트를 보내지 않는다', () => {
+    vi.stubEnv('DEV', true);
+
+    expect(initOptions()?.enabled).toBe(false);
   });
 
-  it('production 환경의 FirebaseError면 false를 반환한다', () => {
-    expect(isDevelopmentFirebaseError(firebaseEvent('production'))).toBe(false);
-  });
+  it('운영 환경에서는 이벤트를 보낸다', () => {
+    vi.stubEnv('DEV', false);
 
-  it('development 환경이어도 FirebaseError가 아니면 false를 반환한다', () => {
-    expect(isDevelopmentFirebaseError(firebaseEvent('development', 'TypeError'))).toBe(false);
-  });
-
-  it('예외 정보가 없으면 false를 반환한다', () => {
-    expect(isDevelopmentFirebaseError({ environment: 'development' })).toBe(false);
+    expect(initOptions()?.enabled).toBe(true);
   });
 });
