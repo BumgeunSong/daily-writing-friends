@@ -36,15 +36,14 @@ const captureProcessingFailure = async (
   file?: File,
 ): Promise<void> => {
   const diagnostics = file && (await collectDiagnostics(file));
+  const extra = file && {
+    ...(diagnostics ?? { diagnosticsUnavailable: true }),
+    ...describeDecodeError(error),
+    decodeMethod: typeof createImageBitmap === 'function' ? 'createImageBitmap' : 'imageElement',
+  };
   Sentry.captureException(error, {
     tags: { feature: 'image_upload', operation: failure },
-    ...(diagnostics && {
-      extra: {
-        ...diagnostics,
-        ...describeDecodeError(error),
-        decodeMethod: typeof createImageBitmap === 'function' ? 'createImageBitmap' : 'imageElement',
-      },
-    }),
+    ...(extra && { extra }),
   });
 };
 

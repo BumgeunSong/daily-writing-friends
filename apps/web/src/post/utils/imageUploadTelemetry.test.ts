@@ -42,6 +42,26 @@ describe('captureProcessingFailure', () => {
     });
   });
 
+  describe('when reading the file bytes fails', () => {
+    it('still reports the error, flagged as diagnosticsUnavailable, without throwing', async () => {
+      const file = Object.assign(new File(['x'], 'IMG.jpg', { type: 'image/jpeg' }), {
+        slice: () => ({ arrayBuffer: () => Promise.reject(new Error('read failed')) }),
+      });
+
+      await expect(captureProcessingFailure('resize', decodeError, file)).resolves.toBeUndefined();
+
+      expect(Sentry.captureException).toHaveBeenCalledWith(decodeError, {
+        tags: { feature: 'image_upload', operation: 'resize' },
+        extra: {
+          diagnosticsUnavailable: true,
+          decodeErrorName: 'InvalidStateError',
+          decodeErrorMessage: 'The source image could not be decoded.',
+          decodeMethod: expect.any(String),
+        },
+      });
+    });
+  });
+
   describe('when no file is provided', () => {
     it('reports with tags only, as before', async () => {
       await captureProcessingFailure('resize', decodeError);
