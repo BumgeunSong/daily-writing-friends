@@ -204,7 +204,10 @@ export default defineConfig(({ mode }) => {
           }]
         : []),
       // Sentry 플러그인: 토큰·릴리스 이름이 있고 프로덕션 빌드일 때만 활성화
-      // 릴리스 생성, 소스맵 업로드, 커밋 연결, 배포 기록이 실패해도 빌드와 배포는 계속한다.
+      // errorHandler는 writeBundle의 릴리스 파이프라인(릴리스 생성, 소스맵 업로드, 커밋 연결,
+      // 완료 처리, 배포 기록)과 옵션 검증 실패만 받아 경고로 바꾼다. 다른 훅의 실패는 덮지 않는다.
+      // include는 dist/assets만 올린다(mockServiceWorker.js 등 public 파일 제외).
+      // 업로드 이름이 배포 URL(/assets/...)과 맞도록 urlPrefix를 붙인다.
       // 공개 .map은 지우지 않는다. 업로드는 추가로만 한다.
       ...(sentryAuthToken && sentryRelease && isProduction
         ? [sentryVitePlugin({
@@ -212,12 +215,13 @@ export default defineConfig(({ mode }) => {
             org: 'bumgeun-song',
             project: 'daily-writing-friends',
             release: sentryRelease,
-            include: [path.resolve(__dirname, 'dist')],
+            include: [path.resolve(__dirname, 'dist', 'assets')],
+            urlPrefix: '~/assets',
             setCommits: { auto: true, ignoreMissing: true, ignoreEmpty: true },
             deploy: { env: 'production' },
             telemetry: false,
             errorHandler: (err: Error) => {
-              console.warn(`[sentry] release step failed, continuing build: ${err.message}`);
+              console.warn(`[sentry] release pipeline failed, continuing build: ${err.message}`);
             },
           })]
         : []),
