@@ -1,6 +1,8 @@
 import ComposedAvatar from '@/shared/ui/ComposedAvatar';
 import { Card, CardContent } from '@/shared/ui/card';
 import type { WritingStats } from '@/stats/model/WritingStats';
+import type { CohortChipState } from '@/stats/utils/cohortPostCount';
+import { CohortChipSlot, CohortNoteSlot } from './CohortPostChip';
 import { ContributionGraph } from './ContributionGraph';
 import { WritingBadgeComponent } from './WritingBadgeComponent';
 
@@ -8,10 +10,13 @@ interface UserPostingStatsCardProps {
   stats: WritingStats;
   onClick?: () => void;
   isCurrentUser?: boolean;
+  /** 이번 기수 글 수 칩의 상태. 내 카드에서만 쓴다. */
+  cohortChip?: CohortChipState;
 }
 
-export function UserPostingStatsCard({ stats, onClick, isCurrentUser = false }: UserPostingStatsCardProps) {
+export function UserPostingStatsCard({ stats, onClick, isCurrentUser = false, cohortChip }: UserPostingStatsCardProps) {
   const { user, contributions } = stats;
+  const ownChip = isCurrentUser ? cohortChip : undefined;
 
   return (
     <Card className='w-full rounded-xl border border-border/50 bg-card shadow-sm'>
@@ -39,12 +44,14 @@ export function UserPostingStatsCard({ stats, onClick, isCurrentUser = false }: 
                 <WritingBadgeComponent key={badge.name} badge={badge} />
               ))}
             </div>
+            {ownChip && <CohortChipSlot state={ownChip} />}
           </div>
         </div>
         <div className='flex shrink-0 flex-col items-end gap-2'>
           <ContributionGraph type='posting' contributions={contributions} className='w-24' />
         </div>
       </CardContent>
+      {ownChip && <CohortNoteSlot state={ownChip} />}
     </Card>
   );
 }

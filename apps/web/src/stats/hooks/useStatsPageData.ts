@@ -3,10 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useRegisterTabHandler } from "@/shared/contexts/BottomTabHandlerContext"
 import { useRemoteConfig } from "@/shared/hooks/useRemoteConfig"
 import { useAuth } from '@/shared/hooks/useAuth';
+import { useCohortPostCount } from "@/stats/hooks/useCohortPostCount"
 import { useCommentingStats } from "@/stats/hooks/useCommentingStats"
 import { useCurrentUserCommentingStats } from "@/stats/hooks/useCurrentUserCommentingStats"
 import { useCurrentUserWritingStats } from "@/stats/hooks/useCurrentUserWritingStats"
 import { useWritingStats } from "@/stats/hooks/useWritingStats"
+import { COHORT_POST_COUNT_QUERY_ROOT } from "@/stats/utils/statsQueryKeys"
 import { mergeCurrentUserFirst } from "@/stats/utils/mergeStatsUtils"
 import { getBlockedByUsers } from '@/user/external/user.api';
 import { useUserInBoard } from "@/user/hooks/useUserInBoard"
@@ -42,6 +44,8 @@ export function useStatsPageData(_tab: TabType) {
         isLoading: isLoadingCurrentUserCommentingStats,
     } = useCurrentUserCommentingStats(currentUserData);
 
+    const currentUserCohortChip = useCohortPostCount(currentUserData?.uid);
+
     // Then load other users' stats (excluding current user to avoid duplicate fetch)
     const {
         data: otherUsersWritingStats,
@@ -70,6 +74,7 @@ export function useStatsPageData(_tab: TabType) {
         queryClient.invalidateQueries(['writingStatsV2']);
         queryClient.invalidateQueries(['commentingStats']);
         queryClient.invalidateQueries(['currentUserWritingStats']);
+        queryClient.invalidateQueries(COHORT_POST_COUNT_QUERY_ROOT);
         queryClient.invalidateQueries(['currentUserCommentingStats']);
     };
     // Stats 탭 핸들러 등록
@@ -79,6 +84,7 @@ export function useStatsPageData(_tab: TabType) {
         otherUsersCount: otherUsers.length,
         currentUserId: currentUser?.uid,
         currentUserWritingStats,
+        currentUserCohortChip,
         currentUserCommentingStats,
         isCurrentUserWritingReady,
         isCurrentUserCommentingReady,
