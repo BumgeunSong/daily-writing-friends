@@ -216,7 +216,7 @@ export default defineConfig(({ mode }) => {
             setCommits: { auto: true, ignoreMissing: true, ignoreEmpty: true },
             deploy: { env: 'production' },
             telemetry: false,
-            errorHandler: (err) => {
+            errorHandler: (err: Error) => {
               console.warn(`[sentry] release step failed, continuing build: ${err.message}`);
             },
           })]
