@@ -101,8 +101,8 @@ function seed() {
   for (const key of Object.keys(db)) delete db[key];
   db.boards = [{ id: BOARD, title: '게시판' }];
   db.posts = [
-    { id: NOTICE, board_id: BOARD, author_id: MAEGEUL_POODLE_USER_ID, title: '공지', visibility: 'public', notice_pinned_at: null },
-    { id: GENERAL, board_id: BOARD, author_id: 'someone', title: '일반 글', visibility: 'public', notice_pinned_at: null },
+    { id: NOTICE, board_id: BOARD, author_id: MAEGEUL_POODLE_USER_ID, title: '공지', visibility: 'board', notice_pinned_at: null },
+    { id: GENERAL, board_id: BOARD, author_id: 'someone', title: '일반 글', visibility: 'board', notice_pinned_at: null },
     { id: 'private-1', board_id: BOARD, author_id: 'someone', title: '비공개', visibility: 'private' },
   ];
   db.comments = [{ id: 'comment-1', post_id: GENERAL, user_id: 'someone' }];

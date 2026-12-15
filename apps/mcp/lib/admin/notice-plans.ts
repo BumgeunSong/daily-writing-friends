@@ -87,12 +87,12 @@ async function requireNotice(supabase: SupabaseClient, postId: string) {
   };
 }
 
-/** 댓글을 달 글. 어느 글이든 되지만 비공개 글은 거부한다. 제목이 미리보기에 나오기 때문이다. */
+/** 댓글을 달 글. 어느 글이든 되지만 '나만' 글은 거부한다. 제목이 미리보기에 나오기 때문이다. */
 async function requireCommentablePost(supabase: SupabaseClient, postId: string) {
   const { data, error } = await supabase.from('posts').select('id, title, visibility').eq('id', postId).maybeSingle();
   if (error) throw dbError('posts 조회 실패', error);
   if (!data) throw new UserError(`존재하지 않는 글입니다: ${postId}`);
-  if (data.visibility !== 'public') throw new UserError(`비공개 글에는 댓글을 달 수 없습니다: ${postId}`);
+  if (data.visibility === 'private') throw new UserError(`비공개 글에는 댓글을 달 수 없습니다: ${postId}`);
   return data as { id: string; title: string };
 }
 
@@ -118,7 +118,7 @@ export async function planCreate(supabase: SupabaseClient, args: CreateArgs): Pr
     author_name: MAEGEUL_POODLE_NAME,
     title: c.title,
     content: c.bodyHtml,
-    visibility: 'public',
+    visibility: 'board',
     created_at: now.toISOString(),
     ...toNoticeColumnPatch({ pinnedAt: c.pin ? now : null, badge: c.badge, cta: c.cta }),
   };

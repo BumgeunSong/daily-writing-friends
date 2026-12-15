@@ -73,8 +73,8 @@ serve(async (req) => {
       .maybeSingle();
     if (postError) throw postError;
     if (!post) return skipped(postId, 'post not found');
-    // 트리거가 거르지만, 호출 시점과 실행 시점 사이에 비공개로 바뀔 수 있어 한 번 더 확인한다.
-    if (post.visibility !== 'public') return skipped(postId, 'not public');
+    // 트리거가 거르지만, 호출 시점과 실행 시점 사이에 나만으로 바뀔 수 있어 한 번 더 확인한다.
+    if (post.visibility === 'private') return skipped(postId, 'private post');
 
     const sourceType = detectSourceType(post.content ?? '');
     const client = new Anthropic({
