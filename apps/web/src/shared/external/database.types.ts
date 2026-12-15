@@ -1147,7 +1147,6 @@ export type Database = {
         Args: { p_comment_id: string; p_reply_id: string }
         Returns: boolean
       }
-      can_read_post: { Args: { p_post_id: string }; Returns: boolean }
       can_view_post_discussion: {
         Args: { p_post_id: string }
         Returns: boolean
