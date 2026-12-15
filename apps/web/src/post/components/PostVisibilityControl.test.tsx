@@ -77,4 +77,37 @@ describe('PostVisibilityControl', () => {
 
     expect(onChange).toHaveBeenCalledWith(PostVisibility.PRIVATE);
   });
+
+  it('moves focus between options with the arrow keys without selecting them', async () => {
+    const user = setup();
+    const onChange = vi.fn();
+    render(<Harness initial={PostVisibility.PRIVATE} onChange={onChange} />);
+
+    await user.click(screen.getByRole('button', { name: /공개 범위/ }));
+    const radios = screen.getAllByRole('radio');
+    radios[2].focus();
+
+    await user.keyboard('{ArrowUp}');
+    expect(radios[1]).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(radios[0]).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(radios[2]).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(radios[0]).toHaveFocus();
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByText('정말로 공개하시겠어요?')).not.toBeInTheDocument();
+  });
+
+  it('gives only the selected option a tab stop', async () => {
+    const user = setup();
+    render(<Harness initial={PostVisibility.BOARD} />);
+
+    await user.click(screen.getByRole('button', { name: /공개 범위/ }));
+
+    const tabStops = screen.getAllByRole('radio').filter((radio) => radio.tabIndex === 0);
+    expect(tabStops).toHaveLength(1);
+    expect(tabStops[0]).toHaveAccessibleName(/같은 기수만/);
+  });
 });

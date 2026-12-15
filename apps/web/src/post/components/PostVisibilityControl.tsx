@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import type { PostVisibility } from '@/post/model/Post';
 import {
   POST_VISIBILITY_COPY,
@@ -37,6 +37,18 @@ export function PostVisibilityControl({ value, onChange, defaultValue, disabled 
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<PostVisibility | null>(null);
   const isChanged = value !== defaultValue;
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // 라디오 그룹의 화살표 키 이동. 포커스만 옮기고, 고르는 건 Enter나 Space다.
+  // 화살표로 바로 고르면 '나만'에서 지나가기만 해도 확인 dialog가 뜬다.
+  const moveFocus = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    const current = optionRefs.current.findIndex((node) => node === document.activeElement);
+    const next = (current + step + POST_VISIBILITY_ORDER.length) % POST_VISIBILITY_ORDER.length;
+    optionRefs.current[next]?.focus();
+  };
 
   const select = (next: PostVisibility) => {
     setOpen(false);
@@ -76,15 +88,20 @@ export function PostVisibilityControl({ value, onChange, defaultValue, disabled 
         </PopoverTrigger>
         <PopoverContent align='end' className='w-72 p-1.5'>
           <div role='radiogroup' aria-label='공개 범위' className='flex flex-col gap-0.5'>
-            {POST_VISIBILITY_ORDER.map((visibility) => {
+            {POST_VISIBILITY_ORDER.map((visibility, index) => {
               const copy = POST_VISIBILITY_COPY[visibility];
               const selected = visibility === value;
               return (
                 <button
                   key={visibility}
+                  ref={(node) => {
+                    optionRefs.current[index] = node;
+                  }}
                   type='button'
                   role='radio'
                   aria-checked={selected}
+                  tabIndex={selected ? 0 : -1}
+                  onKeyDown={moveFocus}
                   onClick={() => select(visibility)}
                   className={cn(
                     'flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors reading-focus',

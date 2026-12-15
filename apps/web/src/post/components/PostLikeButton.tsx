@@ -1,8 +1,11 @@
 import { Heart } from 'lucide-react';
+import { useId } from 'react';
 import { toast } from 'sonner';
 import { usePostLikes } from '@/post/hooks/usePostLikes';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { Button } from '@/shared/ui/button';
+
+const NO_PARTICIPATION_NOTICE = '이 기수에 참여하지 않아서 공감할 수 없어요';
 
 interface PostLikeButtonProps {
   boardId: string;
@@ -14,6 +17,7 @@ interface PostLikeButtonProps {
 
 export function PostLikeButton({ boardId, postId, authorId, canLike = true }: PostLikeButtonProps) {
   const { verifiedUser } = useAuth();
+  const noParticipationNoticeId = useId();
   const { hasLiked, likeCount, toggleLike } = usePostLikes({ boardId, postId });
 
   const handleToggleLike = async () => {
@@ -44,6 +48,7 @@ export function PostLikeButton({ boardId, postId, authorId, canLike = true }: Po
   const isDisabled = isAuthor || !canLike;
 
   return (
+    <>
     <Button
       variant='ghost'
       size='sm'
@@ -55,11 +60,18 @@ export function PostLikeButton({ boardId, postId, authorId, canLike = true }: Po
       `}
       onClick={handleToggleLike}
       disabled={isDisabled}
-      title={canLike ? undefined : '이 기수에 참여하지 않아서 공감할 수 없어요'}
+      title={canLike ? undefined : NO_PARTICIPATION_NOTICE}
+      aria-describedby={canLike ? undefined : noParticipationNoticeId}
     >
       <Heart className={`size-4 transition-[transform,fill,opacity] duration-200 ${hasLiked ? 'fill-current scale-110' : 'scale-100'}`} />
       <span className='text-sm font-medium'>공감</span>
       {showCount && <span className='text-sm font-semibold tabular-nums'>{likeCount}</span>}
     </Button>
+    {!canLike && (
+      <span id={noParticipationNoticeId} className='sr-only'>
+        {NO_PARTICIPATION_NOTICE}
+      </span>
+    )}
+    </>
   );
 }
