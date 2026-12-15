@@ -27,9 +27,9 @@ INSERT INTO public.user_board_permissions (user_id, board_id, permission) VALUES
   ('00000000-0000-0000-0000-0000000000a1', 't-closed', 'write'),
   ('00000000-0000-0000-0000-0000000000b1', 't-open', 'write');
 INSERT INTO public.posts (id, board_id, author_id, author_name, title, content, visibility) VALUES
-  ('t-open-public',    't-open',   '00000000-0000-0000-0000-0000000000a1', 'author', 'open public',    '<p>preview</p>', 'public'),
+  ('t-open-public',    't-open',   '00000000-0000-0000-0000-0000000000a1', 'author', 'open public',    '<p>preview</p>', 'board'),
   ('t-open-private',   't-open',   '00000000-0000-0000-0000-0000000000a1', 'author', 'open private',   '<p>secret</p>',  'private'),
-  ('t-closed-public',  't-closed', '00000000-0000-0000-0000-0000000000a1', 'author', 'closed public',  '<p>hidden</p>',  'public'),
+  ('t-closed-public',  't-closed', '00000000-0000-0000-0000-0000000000a1', 'author', 'closed public',  '<p>hidden</p>',  'board'),
   ('t-closed-private', 't-closed', '00000000-0000-0000-0000-0000000000a1', 'author', 'closed private', '<p>hidden</p>',  'private');
 
 CREATE FUNCTION pg_temp.ids_as(uid text, q text) RETURNS text
@@ -56,7 +56,7 @@ DECLARE
   reader  text := '00000000-0000-0000-0000-0000000000b1';
   outside text := '00000000-0000-0000-0000-0000000000c1';
   more_from_author text := $q$SELECT id FROM posts_feed
-    WHERE author_id = '00000000-0000-0000-0000-0000000000a1' AND visibility = 'public'$q$;
+    WHERE author_id = '00000000-0000-0000-0000-0000000000a1' AND visibility = 'board'$q$;
 BEGIN
   PERFORM pg_temp.assert_that('reader sees only public posts of boards they belong to',
     pg_temp.ids_as(reader, more_from_author) = 't-open-public');
