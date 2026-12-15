@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 import type { PostgrestError } from '@supabase/supabase-js';
+import { PostVisibility } from '@/post/model/Post';
 import { SupabaseWriteError } from '@/shared/external/supabaseClient';
 import {
   hasContentChanged,
@@ -35,6 +36,18 @@ describe('draftAutosaveLogic', () => {
         const current = { title: 'A', content: 'B1' };
         const lastSaved = { title: 'A', content: 'B2' };
         expect(hasContentChanged(current, lastSaved)).toBe(true);
+      });
+    });
+
+    describe('when only visibility differs', () => {
+      it('returns true so a visibility change alone is saved', () => {
+        const current = { title: 'A', content: 'B', visibility: PostVisibility.PRIVATE };
+        const lastSaved = { title: 'A', content: 'B', visibility: PostVisibility.BOARD };
+        expect(hasContentChanged(current, lastSaved)).toBe(true);
+      });
+
+      it('treats a missing visibility and null as the same', () => {
+        expect(hasContentChanged({ title: 'A', content: 'B' }, { title: 'A', content: 'B', visibility: null })).toBe(false);
       });
     });
   });

@@ -18,7 +18,7 @@ function makePost(createdAtIso: string, overrides: Partial<Post> = {}): Post {
     countOfComments: 0,
     countOfReplies: 0,
     countOfLikes: 0,
-    visibility: 'public' as Post['visibility'],
+    visibility: 'board' as Post['visibility'],
     ...overrides,
   };
 }

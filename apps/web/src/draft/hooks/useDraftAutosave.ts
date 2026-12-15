@@ -5,6 +5,7 @@ import { useInterval } from 'react-simplikit';
 import { toast } from 'sonner';
 
 import type { Draft } from '@/draft/model/Draft';
+import type { PostVisibility } from '@/post/model/Post';
 import { saveDraft as defaultSaveDraft } from '@/draft/utils/draftUtils';
 import {
   calculateDraftRetryDelay,
@@ -29,6 +30,8 @@ interface UseDraftAutosaveProps {
   userId: string | undefined;
   title: string;
   content: string;
+  /** 임시 저장 글에 같이 저장한다. 생략하면 저장하지 않는다. */
+  visibility?: PostVisibility;
   initialDraftId?: string;
   intervalMs?: number;
   enabled?: boolean;
@@ -81,6 +84,7 @@ export function useDraftAutosave({
   userId,
   title,
   content,
+  visibility,
   initialDraftId,
   intervalMs = DEFAULT_DRAFT_AUTOSAVE_INTERVAL_MS,
   enabled = true,
@@ -91,6 +95,7 @@ export function useDraftAutosave({
   const [lastSavedSnapshot, setLastSavedSnapshot] = useState<DraftContentSnapshot>({
     title,
     content,
+    visibility,
   });
 
   const draftIdRef = useRef<string | null>(initialDraftId ?? null);
@@ -99,6 +104,7 @@ export function useDraftAutosave({
   }
   const titleRef = useLatestValueRef(title);
   const contentRef = useLatestValueRef(content);
+  const visibilityRef = useLatestValueRef(visibility);
   const saveDraftFnRef = useLatestValueRef(saveDraftFn);
 
   const { mutateAsync, isLoading, error } = useMutation<Draft | null, Error, void>({
@@ -120,6 +126,7 @@ export function useDraftAutosave({
           boardId,
           title: currentTitle,
           content: currentContent,
+          visibility: visibilityRef.current,
         },
         userId,
       );
@@ -127,7 +134,7 @@ export function useDraftAutosave({
       draftIdRef.current = savedDraft.id;
       setDraftId(savedDraft.id);
       setLastSavedAt(savedDraft.savedAt.toDate());
-      setLastSavedSnapshot({ title: currentTitle, content: currentContent });
+      setLastSavedSnapshot({ title: currentTitle, content: currentContent, visibility: visibilityRef.current });
       return savedDraft;
     },
     retry: (failureCount, mutationError) => shouldRetryDraftSave(failureCount, mutationError),
@@ -158,6 +165,7 @@ export function useDraftAutosave({
       const current: DraftContentSnapshot = {
         title: titleRef.current,
         content: contentRef.current,
+        visibility: visibilityRef.current,
       };
       if (shouldSkipEmptyDraft(current.title, current.content)) return;
       if (!hasContentChanged(current, lastSavedSnapshot)) return;

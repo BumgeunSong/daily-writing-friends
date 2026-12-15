@@ -101,9 +101,11 @@ function seed() {
   for (const key of Object.keys(db)) delete db[key];
   db.boards = [{ id: BOARD, title: '게시판' }];
   db.posts = [
-    { id: NOTICE, board_id: BOARD, author_id: MAEGEUL_POODLE_USER_ID, title: '공지', visibility: 'public', notice_pinned_at: null },
-    { id: GENERAL, board_id: BOARD, author_id: 'someone', title: '일반 글', visibility: 'public', notice_pinned_at: null },
+    { id: NOTICE, board_id: BOARD, author_id: MAEGEUL_POODLE_USER_ID, title: '공지', visibility: 'board', notice_pinned_at: null },
+    { id: GENERAL, board_id: BOARD, author_id: 'someone', title: '일반 글', visibility: 'board', notice_pinned_at: null },
     { id: 'private-1', board_id: BOARD, author_id: 'someone', title: '비공개', visibility: 'private' },
+    { id: 'null-1', board_id: BOARD, author_id: 'someone', title: '범위 없음', visibility: null },
+    { id: 'members-1', board_id: BOARD, author_id: 'someone', title: '모든 회원', visibility: 'members' },
   ];
   db.comments = [{ id: 'comment-1', post_id: GENERAL, user_id: 'someone' }];
   db.replies = [];
@@ -253,6 +255,16 @@ describe('admin: 일반 글 보호', () => {
     const before = snapshot();
     expect((await call(ADMIN, 'poodle_comment', { postId: 'private-1', text: 'x', apply: true })).isError).toBe(true);
     expect(snapshot()).toBe(before);
+  });
+
+  it('공개 범위가 없거나 모르는 글에도 댓글을 달 수 없다(허용 목록)', async () => {
+    const before = snapshot();
+    expect((await call(ADMIN, 'poodle_comment', { postId: 'null-1', text: 'x', apply: true })).isError).toBe(true);
+    expect(snapshot()).toBe(before);
+  });
+
+  it('모든 회원 글에는 댓글을 달 수 있다', async () => {
+    expect((await call(ADMIN, 'poodle_comment', { postId: 'members-1', text: 'x', apply: true })).isError).not.toBe(true);
   });
 });
 

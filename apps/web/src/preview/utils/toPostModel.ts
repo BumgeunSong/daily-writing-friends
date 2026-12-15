@@ -10,7 +10,7 @@ import type { PreviewPost } from '@/shared/preview-content/previewPosts';
  * Only the fields the preview actually surfaces are populated; everything else
  * is a deliberately safe default chosen to keep the read-only preview inert:
  * - `boardId: 'preview'` — synthetic; the preview never links into a real board.
- * - `visibility: PUBLIC` — every preview post is public by definition.
+ * - `visibility: BOARD` — every preview post is readable by definition.
  * - `countOfLikes: 0` — likes do not render on the preview.
  * - `weekDaysFromFirstDay` — coerced from `null` to `undefined` to match `Post`'s optional `number`.
  *
@@ -27,7 +27,7 @@ export function toPostModel(previewPost: PreviewPost): Post {
     authorId: previewPost.author.id,
     authorName: previewPost.author.displayName,
     authorProfileImageURL: previewPost.author.profileImageURL,
-    visibility: PostVisibility.PUBLIC,
+    visibility: PostVisibility.BOARD,
     thumbnailImageURL: previewPost.thumbnailImageURL,
     countOfComments: previewPost.countOfComments,
     countOfReplies: previewPost.countOfReplies,

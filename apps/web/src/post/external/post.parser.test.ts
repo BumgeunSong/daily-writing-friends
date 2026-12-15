@@ -10,8 +10,17 @@ describe('parsePostVisibility', () => {
     vi.restoreAllMocks();
   });
 
-  it('passes through PUBLIC', () => {
-    expect(parsePostVisibility('public')).toBe(PostVisibility.PUBLIC);
+  it('passes through MEMBERS', () => {
+    expect(parsePostVisibility('members')).toBe(PostVisibility.MEMBERS);
+  });
+
+  it('passes through BOARD', () => {
+    expect(parsePostVisibility('board')).toBe(PostVisibility.BOARD);
+  });
+
+  // 마이그레이션 뒤에는 DB에 'public'이 없다. 남아 있다면 모르는 값이므로 닫는다.
+  it('fails closed to PRIVATE for the retired public value', () => {
+    expect(parsePostVisibility('public')).toBe(PostVisibility.PRIVATE);
   });
 
   it('passes through PRIVATE', () => {

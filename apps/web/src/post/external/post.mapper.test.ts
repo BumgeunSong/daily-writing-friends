@@ -14,7 +14,7 @@ function makeRow(overrides: Partial<PostFeedRow> = {}): PostFeedRow {
     title: 'Test Post',
     content_preview: null,
     thumbnail_image_url: null,
-    visibility: 'public',
+    visibility: 'board',
     count_of_comments: 3,
     count_of_replies: 1,
     count_of_likes: 5,
@@ -214,7 +214,7 @@ function postWithCreatedAt(iso: string | null): Post {
     countOfComments: 0,
     countOfReplies: 0,
     countOfLikes: 0,
-    visibility: PostVisibility.PUBLIC,
+    visibility: PostVisibility.BOARD,
   };
 }
 

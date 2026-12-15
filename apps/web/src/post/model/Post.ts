@@ -35,7 +35,12 @@ export interface PostNotice {
   cta: { label: string; url: string } | null;
 }
 
+/** 값은 DB `posts.visibility`와 같다. */
 export enum PostVisibility {
-  PUBLIC = 'public',
+  /** 모든 회원: 로그인한 모든 회원이 읽는다. 댓글과 좋아요는 게시판 멤버만 쓴다. */
+  MEMBERS = 'members',
+  /** 같은 기수만: 그 게시판 권한이 있는 회원만 읽는다. 기본값. */
+  BOARD = 'board',
+  /** 나만: 작성자만 본문을 읽는다. */
   PRIVATE = 'private',
 }

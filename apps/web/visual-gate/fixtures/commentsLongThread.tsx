@@ -83,7 +83,7 @@ export const commentsLongThread: Fixture = {
         postId={POST_ID}
         postAuthorId={POST_AUTHOR_ID}
         postAuthorNickname='작성자'
-        postVisibility={PostVisibility.PUBLIC}
+        postVisibility={PostVisibility.BOARD}
       />
     </MemoryRouter>
   ),

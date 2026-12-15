@@ -52,7 +52,7 @@ INSERT INTO public.boards (id, title, cohort) VALUES ('guard-board', 'Guard boar
 INSERT INTO public.user_board_permissions (user_id, board_id, permission)
 VALUES ('e0000000-0000-0000-0000-000000000001'::uuid, 'guard-board', 'write');
 INSERT INTO public.posts (id, board_id, author_id, author_name, title, content, visibility)
-VALUES ('guard-post', 'guard-board', 'e0000000-0000-0000-0000-000000000001'::uuid, 'Guard', 'mine', 'body', 'public');
+VALUES ('guard-post', 'guard-board', 'e0000000-0000-0000-0000-000000000001'::uuid, 'Guard', 'mine', 'body', 'board');
 INSERT INTO public.comments (id, post_id, user_id, user_name, content)
 VALUES ('guard-comment', 'guard-post', 'e0000000-0000-0000-0000-000000000001'::uuid, 'Guard', 'hi');
 
@@ -74,7 +74,7 @@ DECLARE v_rows bigint;
 BEGIN
   BEGIN
     INSERT INTO public.posts (id, board_id, author_id, author_name, title, content, visibility)
-    VALUES ('guard-post-2', 'guard-board', 'e0000000-0000-0000-0000-000000000001'::uuid, 'Guard', 't', 'c', 'public');
+    VALUES ('guard-post-2', 'guard-board', 'e0000000-0000-0000-0000-000000000001'::uuid, 'Guard', 't', 'c', 'board');
     RAISE EXCEPTION 'OAuth token inserted into posts';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;

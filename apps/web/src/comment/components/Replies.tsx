@@ -1,6 +1,7 @@
 import { Loader2, MessageCircle } from "lucide-react"
 import { useState, Suspense } from "react"
 import { toast } from "sonner"
+import { useCanInteractWithComments } from '@/comment/components/CommentInteractionContext'
 import { useCreateReply } from '@/comment/hooks/useCreateReply'
 import { useReplyCount } from '@/comment/hooks/useReplyCount'
 import { REPLY_PLACEHOLDER } from '@/comment/model/Reply'
@@ -23,6 +24,7 @@ const LoadingIndicator: React.FC = () => <Loader2 className="ml-1 size-4 animate
 const Replies: React.FC<RepliesProps> = ({ boardId, postId, commentId }) => {
   const [isExpanded, setIsExpanded] = useState(false)
   const { currentUser } = useAuth()
+  const canInteract = useCanInteractWithComments()
   const { replyCount } = useReplyCount(boardId, postId, commentId)
   const createReply = useCreateReply(boardId, postId, commentId)
 
@@ -68,14 +70,16 @@ const Replies: React.FC<RepliesProps> = ({ boardId, postId, commentId }) => {
           <Suspense fallback={null}>
             <ReplyList boardId={boardId} postId={postId} commentId={commentId} currentUserId={currentUser?.uid} />
           </Suspense>
-          <div className="space-y-2">
-            <MentionableInput
-              boardId={boardId}
-              allowImage
-              onSubmit={handleSubmit}
-              placeholder={REPLY_PLACEHOLDER}
-            />
-          </div>
+          {canInteract && (
+            <div className="space-y-2">
+              <MentionableInput
+                boardId={boardId}
+                allowImage
+                onSubmit={handleSubmit}
+                placeholder={REPLY_PLACEHOLDER}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

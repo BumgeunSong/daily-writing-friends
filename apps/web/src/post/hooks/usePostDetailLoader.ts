@@ -5,6 +5,7 @@ import {
   checkBoardAccess,
   isUnknownLoaderError,
   mapPostLoaderError,
+  resolveAccessDenial,
 } from '@/post/utils/postLoaderAccess';
 import { postQueryKey } from '@/post/utils/postQueryKeys';
 import { fetchPost } from '@/post/utils/postUtils';
@@ -37,13 +38,13 @@ export async function postDetailLoader({ params }: LoaderFunctionArgs) {
       queryFn: () => fetchUser(user.uid),
     });
 
-    const denial = checkBoardAccess(userData, boardId);
-    if (denial) throw buildAccessDenialResponse(denial);
-
+    // 게시판 권한이 없어도 '모든 회원' 글은 읽힌다. 그 외에는 DB가 글을 내주지 않아 post가 null이다.
     const post = await queryClient.ensureQueryData({
       queryKey: postQueryKey(boardId, postId),
       queryFn: () => fetchPost(boardId, postId),
     });
+    const denial = resolveAccessDenial(checkBoardAccess(userData, boardId), post);
+    if (denial) throw buildAccessDenialResponse(denial);
     return { post, boardId, postId };
   } catch (error) {
     // Unknown errors (TypeError, schema mismatch, etc.) default to a 404 via

@@ -7,7 +7,7 @@ import { usePrefetchPost } from "@/post/hooks/usePrefetchPost"
 import { Card, CardContent, CardFooter } from "@/shared/ui/card"
 import { Skeleton } from "@/shared/ui/skeleton"
 import { formatDate, toDate } from "@/shared/utils/dateUtils"
-import type { Post } from "@/post/model/Post"
+import { type Post, PostVisibility } from "@/post/model/Post"
 
 interface PostItemProps {
     post: Post
@@ -16,7 +16,7 @@ interface PostItemProps {
 export const PostItem: React.FC<PostItemProps> = ({ post }) => {
     const queryClient = useQueryClient();
     usePrefetchPost(post.boardId, post.id);
-    const isPrivate = post.visibility === 'private';
+    const isPrivate = post.visibility === PostVisibility.PRIVATE;
     const contentPreview = renderPostPreviewHtml(post.contentPreview ?? post.content)
     const handleClick = () => seedPostCache(queryClient, post);
 
