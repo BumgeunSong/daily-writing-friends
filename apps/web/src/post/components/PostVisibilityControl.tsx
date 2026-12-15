@@ -63,8 +63,10 @@ export function PostVisibilityControl({ value, onChange, defaultValue, disabled 
             disabled={disabled}
             aria-label={`공개 범위: ${POST_VISIBILITY_COPY[value].label}`}
             className={cn(
-              'h-9 gap-1.5 px-2 text-muted-foreground sm:px-3',
-              isChanged && 'bg-accent/10 text-accent hover:bg-accent/15 hover:text-accent',
+              'h-9 gap-1.5 px-2 sm:px-3',
+              isChanged
+                ? 'bg-accent/10 text-accent hover:bg-accent/15 hover:text-accent data-[state=open]:bg-accent/15'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted',
             )}
           >
             <PostVisibilityIcon visibility={value} />
