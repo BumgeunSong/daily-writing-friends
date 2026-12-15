@@ -4,17 +4,46 @@
 -- 'members' 글은 'public'(= 같은 기수만)으로 좁혀서 돌린다. 되돌리면서 범위가 넓어지는 일은 없다.
 -- 'board' -> 'public', 'private'은 그대로다.
 
+-- 락 시간을 줄이려고 올리는 쪽과 같은 순서로 구간을 나눠 커밋한다(NOT VALID 제약, 락 없는 UPDATE, VALIDATE).
+-- 모든 구간이 멱등이라 도중에 실패하면 다시 실행하면 된다.
+--
+-- 이 파일은 supabase_migrations.schema_migrations의 20261215000000 행을 지우지 않는다. 운영이나 로컬에서
+-- 되돌린 뒤 같은 마이그레이션을 다시 적용하려면 행을 지워야 한다:
+--   delete from supabase_migrations.schema_migrations where version = '20261215000000';
+
+-- 구간 1: 과도기 제약. 옛 값과 새 값을 모두 허용하고, 호환 트리거는 걷는다.
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+DROP TRIGGER IF EXISTS trg_normalize_legacy_post_visibility ON public.posts;
+DROP FUNCTION IF EXISTS public.normalize_legacy_post_visibility();
+ALTER TABLE public.posts DROP CONSTRAINT IF EXISTS posts_visibility_check;
+ALTER TABLE public.posts
+  ADD CONSTRAINT posts_visibility_check
+  CHECK (visibility IN ('members', 'board', 'private', 'public')) NOT VALID;
+ALTER TABLE public.posts ALTER COLUMN visibility SET DEFAULT 'public';
+COMMIT;
+
+-- 구간 2: 값 이전 (테이블 락 없음)
+UPDATE public.posts SET visibility = 'public' WHERE visibility IN ('board', 'members');
+
+-- 구간 3, 4: 옛 제약
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+ALTER TABLE public.posts DROP CONSTRAINT IF EXISTS posts_visibility_check;
+ALTER TABLE public.posts
+  ADD CONSTRAINT posts_visibility_check CHECK (visibility IN ('public', 'private')) NOT VALID;
+COMMIT;
+ALTER TABLE public.posts VALIDATE CONSTRAINT posts_visibility_check;
+
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
-DROP TRIGGER IF EXISTS trg_normalize_legacy_post_visibility ON public.posts;
-DROP FUNCTION IF EXISTS public.normalize_legacy_post_visibility();
+DROP TRIGGER IF EXISTS trg_reject_comment_reparenting ON public.comments;
+DROP TRIGGER IF EXISTS trg_reject_reply_reparenting ON public.replies;
+DROP FUNCTION IF EXISTS public.reject_comment_reparenting();
 
-ALTER TABLE public.posts DROP CONSTRAINT IF EXISTS posts_visibility_check;
-UPDATE public.posts SET visibility = 'public' WHERE visibility IN ('board', 'members');
-ALTER TABLE public.posts
-  ADD CONSTRAINT posts_visibility_check CHECK (visibility IN ('public', 'private'));
-ALTER TABLE public.posts ALTER COLUMN visibility SET DEFAULT 'public';
+ALTER TABLE public.drafts DROP CONSTRAINT IF EXISTS drafts_visibility_check;
+ALTER TABLE public.drafts DROP COLUMN IF EXISTS visibility;
 
 -- 읽기 정책을 20260823/20261020 상태로 복원한다.
 DROP POLICY IF EXISTS "Posts are viewable by author, board members, or all members" ON public.posts;

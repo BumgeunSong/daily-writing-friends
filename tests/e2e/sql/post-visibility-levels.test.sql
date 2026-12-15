@@ -49,6 +49,14 @@ VALUES
   ('vis-c-board',   'vis-board',   'f0000000-0000-0000-0000-000000000002'::uuid, 'Member', 'c2'),
   ('vis-c-private', 'vis-private', 'f0000000-0000-0000-0000-000000000002'::uuid, 'Member', 'c3');
 
+-- Board B's own post with the other-board member's own comment and reply (re-parenting attack source).
+INSERT INTO public.posts (id, board_id, author_id, author_name, title, content, visibility)
+VALUES ('vis-b-board', 'vis-board-b', 'f0000000-0000-0000-0000-000000000003'::uuid, 'Other', 'T b', 'body b', 'board');
+INSERT INTO public.comments (id, post_id, user_id, user_name, content)
+VALUES ('vis-c-b', 'vis-b-board', 'f0000000-0000-0000-0000-000000000003'::uuid, 'Other', 'my own comment');
+INSERT INTO public.replies (id, post_id, comment_id, user_id, user_name, content)
+VALUES ('vis-r-b', 'vis-b-board', 'vis-c-b', 'f0000000-0000-0000-0000-000000000003'::uuid, 'Other', 'my own reply');
+
 INSERT INTO public.likes (id, post_id, user_id, user_name)
 VALUES ('vis-l-members', 'vis-members', 'f0000000-0000-0000-0000-000000000002'::uuid, 'Member');
 
@@ -166,6 +174,23 @@ SELECT pg_temp.assert_write('other-board cannot react on a members-post comment'
   $q$INSERT INTO public.reactions (id, comment_id, user_id, user_name, reaction_type) VALUES ('wx2','vis-c-members','f0000000-0000-0000-0000-000000000003','Other','like')$q$, false);
 SELECT pg_temp.assert_write('other-board cannot comment on board post',
   $q$INSERT INTO public.comments (id, post_id, user_id, user_name, content) VALUES ('w3','vis-board','f0000000-0000-0000-0000-000000000003','Other','x')$q$, false);
+-- Re-parenting: UPDATE only checks auth.uid() = user_id, so without a guard the member could move their own
+-- comment/reply onto a members post of another board and so skip the INSERT policy.
+SELECT pg_temp.assert_write('other-board cannot move own comment onto a members post of another board',
+  $q$UPDATE public.comments SET post_id = 'vis-members' WHERE id = 'vis-c-b'$q$, false);
+SELECT pg_temp.assert_write('other-board cannot move own reply onto a members post of another board',
+  $q$UPDATE public.replies SET post_id = 'vis-members' WHERE id = 'vis-r-b'$q$, false);
+SELECT pg_temp.assert_write('other-board cannot move own reply under a comment of another board',
+  $q$UPDATE public.replies SET comment_id = 'vis-c-members' WHERE id = 'vis-r-b'$q$, false);
+SELECT pg_temp.assert_write('other-board can still edit own comment content',
+  $q$UPDATE public.comments SET content = 'edited' WHERE id = 'vis-c-b'$q$, true);
+SELECT pg_temp.assert_count('own comment stayed on its post',
+  $q$SELECT count(*) FROM public.comments WHERE id = 'vis-c-b' AND post_id = 'vis-b-board' AND content = 'edited'$q$, 1);
+-- likes and reactions have no UPDATE policy: RLS turns the UPDATE into a no-op instead of an error.
+UPDATE public.likes SET post_id = 'vis-b-board' WHERE id = 'vis-l-members';
+SELECT pg_temp.assert_count('likes cannot be moved by UPDATE (no UPDATE policy)',
+  $q$SELECT count(*) FROM public.likes WHERE id = 'vis-l-members' AND post_id = 'vis-members'$q$, 1);
+
 SELECT pg_temp.assert_write('other-board cannot like private post',
   $q$INSERT INTO public.likes (id, post_id, user_id, user_name) VALUES ('wl3','vis-private','f0000000-0000-0000-0000-000000000003','Other')$q$, false);
 
@@ -196,5 +221,23 @@ SELECT pg_temp.assert_write('anon cannot comment on members post',
 -- posts_detail is not even granted to anon.
 SELECT pg_temp.assert_write('anon cannot select posts_detail',
   $q$SELECT 1 FROM public.posts_detail$q$, false);
+
+-- ===============================================================
+-- Catalog checks (run as the fixture owner)
+-- ===============================================================
+RESET role;
+SELECT pg_temp.assert_count('posts_detail grants no write privileges to authenticated/anon',
+  $q$SELECT count(*) FROM (VALUES ('authenticated'), ('anon')) r(role),
+       (VALUES ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) p(priv)
+     WHERE has_table_privilege(r.role, 'public.posts_detail', p.priv)$q$, 0);
+SELECT pg_temp.assert_count('anon has no SELECT on posts_detail',
+  $q$SELECT count(*) FROM (SELECT 1 WHERE has_table_privilege('anon', 'public.posts_detail', 'SELECT')) x$q$, 0);
+SELECT pg_temp.assert_count('dead can_read_post is gone',
+  $q$SELECT count(*) FROM pg_proc WHERE proname = 'can_read_post' AND pronamespace = 'public'::regnamespace$q$, 0);
+SELECT pg_temp.assert_count('drafts.visibility rejects unknown values',
+  $q$SELECT count(*) FROM pg_constraint WHERE conname = 'drafts_visibility_check' AND convalidated$q$, 1);
+SELECT pg_temp.assert_count('posts visibility check is validated and strict',
+  $q$SELECT count(*) FROM pg_constraint WHERE conname = 'posts_visibility_check' AND convalidated
+       AND pg_get_constraintdef(oid) NOT LIKE '%public%'$q$, 1);
 
 ROLLBACK;
