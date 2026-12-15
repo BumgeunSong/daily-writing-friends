@@ -4,7 +4,9 @@ import {
   checkBoardAccess,
   isUnknownLoaderError,
   mapPostLoaderError,
+  resolveAccessDenial,
 } from './postLoaderAccess';
+import { PostVisibility } from '@/post/model/Post';
 import { SupabaseNetworkError } from '@/shared/external/supabaseClient';
 import type { User } from '@/user/model/User';
 
@@ -133,5 +135,30 @@ describe('isUnknownLoaderError', () => {
   it('returns true for non-Error values (e.g. a thrown string or undefined)', () => {
     expect(isUnknownLoaderError('boom')).toBe(true);
     expect(isUnknownLoaderError(undefined)).toBe(true);
+  });
+});
+
+describe('resolveAccessDenial', () => {
+  it('lets a member through when the board check passed', () => {
+    expect(resolveAccessDenial(null, null)).toBeNull();
+  });
+
+  it('lets a user without board permission read a members post', () => {
+    expect(resolveAccessDenial('no-permission', { visibility: PostVisibility.MEMBERS })).toBeNull();
+  });
+
+  it.each([PostVisibility.BOARD, PostVisibility.PRIVATE])(
+    'keeps the permission error for a %s post',
+    (visibility) => {
+      expect(resolveAccessDenial('no-permission', { visibility })).toBe('no-permission');
+    },
+  );
+
+  it('keeps the permission error when the post could not be read', () => {
+    expect(resolveAccessDenial('no-permission', null)).toBe('no-permission');
+  });
+
+  it('never lets a missing user through', () => {
+    expect(resolveAccessDenial('user-not-found', { visibility: PostVisibility.MEMBERS })).toBe('user-not-found');
   });
 });

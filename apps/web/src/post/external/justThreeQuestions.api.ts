@@ -1,3 +1,4 @@
+import { PostVisibility } from '@/post/model/Post';
 import { getSupabaseClient, throwOnError } from '@/shared/external/supabaseClient';
 
 export async function fetchJustThreeQuestions(): Promise<string[]> {
@@ -21,9 +22,9 @@ export interface PersonalizedQuestion {
 }
 
 /**
- * 사용자의 최근 public 글 10개 중 10일 이내이면서 아직 답하지 않은 개인화 질문.
+ * 사용자의 최근 '나만'이 아닌 글 10개 중 10일 이내이면서 아직 답하지 않은 개인화 질문.
  * 질문이 없는 글은 결과에 기여하지 않으므로 0 ~ 10개가 돌아온다.
- * 비공개로 바뀐 글은 조회 시점의 visibility 조건으로 빠지고, 삭제된 글의 질문은 FK cascade로 사라진다.
+ * '나만'으로 바뀐 글은 조회 시점의 visibility 조건으로 빠지고, 삭제된 글의 질문은 FK cascade로 사라진다.
  */
 export async function fetchPersonalizedQuestions(
   userId: string,
@@ -35,7 +36,7 @@ export async function fetchPersonalizedQuestions(
     .from('posts')
     .select('id, personalized_questions(id, question, answered_at)')
     .eq('author_id', userId)
-    .eq('visibility', 'public')
+    .neq('visibility', PostVisibility.PRIVATE)
     .gte('created_at', windowStart.toISOString())
     .order('created_at', { ascending: false })
     .limit(RECENT_POST_LIMIT);

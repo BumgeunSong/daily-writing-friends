@@ -16,7 +16,11 @@ import { PostVisibility } from '@/post/model/Post';
  * any non-empty unknown string is truthy and would pass through.
  */
 export function parsePostVisibility(raw: unknown): PostVisibility {
-  if (raw === PostVisibility.PUBLIC || raw === PostVisibility.PRIVATE) {
+  if (
+    raw === PostVisibility.MEMBERS ||
+    raw === PostVisibility.BOARD ||
+    raw === PostVisibility.PRIVATE
+  ) {
     return raw;
   }
   Sentry.captureMessage('Unknown post visibility value', {

@@ -4,7 +4,7 @@ import { CornerDownLeft, Loader2, RefreshCw, Send } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from '@/shared/navigation';
 import { toast } from 'sonner';
-import { PostVisibility } from '@/post/model/Post';
+import { DEFAULT_POST_VISIBILITY } from '@/post/utils/postVisibility';
 import { PostJustThreeQuestionAnswerInput } from '@/post/components/PostJustThreeQuestionAnswerInput';
 import { markPersonalizedQuestionsAnswered } from '@/post/external/justThreeQuestions.api';
 import { useJustThreeQuestions } from '@/post/hooks/useJustThreeQuestions';
@@ -132,7 +132,7 @@ function JustThreeQuestionsSession({ pool }: { pool: readonly QuestionCandidate[
         content,
         authorId: currentUser.uid,
         authorName: userNickname ?? '??',
-        visibility: PostVisibility.PUBLIC,
+        visibility: DEFAULT_POST_VISIBILITY,
       });
 
       consumeAnsweredPersonalizedQuestions(finalAnswers, queryClient);

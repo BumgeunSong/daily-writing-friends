@@ -29,7 +29,7 @@ function createMockPost(authorId: string, id = `post-${authorId}`): Post {
     countOfComments: 0,
     countOfReplies: 0,
     countOfLikes: 0,
-    visibility: 'public' as Post['visibility'],
+    visibility: 'board' as Post['visibility'],
   };
 }
 

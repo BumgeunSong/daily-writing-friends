@@ -6,7 +6,9 @@ import {
   invalidatePostCaches,
   optimisticallyUpdatePostingStreak,
 } from '@/post/utils/postCacheUtils';
+import type { PostVisibility } from '@/post/model/Post';
 import { createPost } from '@/post/utils/postUtils';
+import { DEFAULT_POST_VISIBILITY, isPostVisibility } from '@/post/utils/postVisibility';
 import { parseContentJson } from '@/shared/external/proseMirrorContentJson';
 import { parseJsonUnknown } from '@/shared/lib/parseJson';
 
@@ -16,6 +18,7 @@ export interface ValidatedCreatePostInput {
   authorId: string;
   authorName: string;
   boardId: string;
+  visibility: PostVisibility;
 }
 
 export type CreatePostValidation =
@@ -35,6 +38,7 @@ export function validateCreatePostFormData(
   const content = ((formData.get('content') as string | null) ?? '').trim();
   const authorId = (formData.get('authorId') as string | null) ?? '';
   const authorName = (formData.get('authorName') as string | null) ?? '';
+  const rawVisibility = formData.get('visibility');
 
   if (!title) return { valid: false, error: '제목을 입력해주세요.' };
   if (!content) return { valid: false, error: '내용을 입력해주세요.' };
@@ -42,7 +46,13 @@ export function validateCreatePostFormData(
   if (!authorId) return { valid: false, error: '사용자 인증이 필요합니다.' };
   if (!authorName) return { valid: false, error: '사용자 이름이 누락되었습니다.' };
 
-  return { valid: true, input: { title, content, authorId, authorName, boardId } };
+  // 폼에 공개 범위가 없으면 기본값이다. 있는데 모르는 값이면 넓게 공개하지 않도록 거부한다.
+  if (rawVisibility !== null && !isPostVisibility(rawVisibility)) {
+    return { valid: false, error: '공개 범위가 올바르지 않습니다.' };
+  }
+  const visibility = rawVisibility ?? DEFAULT_POST_VISIBILITY;
+
+  return { valid: true, input: { title, content, authorId, authorName, boardId, visibility } };
 }
 
 /**
@@ -67,14 +77,14 @@ export async function createPostAction({ request, params }: ActionFunctionArgs) 
   if (!validation.valid) {
     return { error: validation.error };
   }
-  const { title, content, authorId, authorName, boardId: validBoardId } = validation.input;
+  const { title, content, authorId, authorName, boardId: validBoardId, visibility } = validation.input;
 
   const draftId = formData.get('draftId') as string | null;
   const contentJsonStr = formData.get('contentJson') as string | null;
   const contentJson = parseContentJson(parseJsonUnknown(contentJsonStr));
 
   try {
-    await createPost({ boardId: validBoardId, title, content, authorId, authorName, contentJson });
+    await createPost({ boardId: validBoardId, title, content, authorId, authorName, visibility, contentJson });
 
     if (draftId) {
       try {

@@ -1012,6 +1012,51 @@ export type Database = {
           },
         ]
       }
+      posts_detail: {
+        Row: {
+          author_id: string | null
+          author_name: string | null
+          author_profile_photo_url: string | null
+          board_first_day: string | null
+          board_id: string | null
+          content: string | null
+          content_json: Json | null
+          content_length: number | null
+          content_preview: string | null
+          count_of_comments: number | null
+          count_of_likes: number | null
+          count_of_replies: number | null
+          created_at: string | null
+          engagement_score: number | null
+          id: string | null
+          is_notice: boolean | null
+          notice_badge: string | null
+          notice_cta_label: string | null
+          notice_cta_url: string | null
+          notice_pinned_at: string | null
+          thumbnail_image_url: string | null
+          title: string | null
+          updated_at: string | null
+          visibility: string | null
+          week_days_from_first_day: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       posts_feed: {
         Row: {
           author_id: string | null
@@ -1065,6 +1110,11 @@ export type Database = {
         Returns: boolean
       }
       can_read_post: { Args: { p_post_id: string }; Returns: boolean }
+      can_view_post_discussion: { Args: { p_post_id: string }; Returns: boolean }
+      can_view_reaction_discussion: {
+        Args: { p_comment_id: string; p_reply_id: string }
+        Returns: boolean
+      }
       check_counter_integrity: {
         Args: never
         Returns: {

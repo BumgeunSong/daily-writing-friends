@@ -202,7 +202,7 @@ async function seedPosts(userIds: UserIds): Promise<string[]> {
       author_name: 'E2E Test User',
       title: `E2E Seeded Post ${i + 1}`,
       content: `<p>This is seeded post number ${i + 1} for E2E testing.</p>`,
-      visibility: 'public',
+      visibility: 'board',
       created_at: daysAgo(daysBack),
       updated_at: daysAgo(daysBack),
     });

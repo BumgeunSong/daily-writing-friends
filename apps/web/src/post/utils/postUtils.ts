@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { createTimestamp } from '@/shared/model/Timestamp';
 
 import type { Post, ProseMirrorDoc } from '@/post/model/Post';
-import { PostVisibility } from '@/post/model/Post';
+import { DEFAULT_POST_VISIBILITY } from '@/post/utils/postVisibility';
+import type { PostVisibility } from '@/post/model/Post';
 // eslint-disable-next-line no-restricted-imports -- 기존 위반: external/ 레이어로 이관 예정인 raw 접근
 import { getSupabaseClient, throwOnError } from '@/shared/external/supabaseClient';
 import { mapToPost } from '@/post/external/post.mapper';
@@ -11,7 +12,7 @@ import { toContentJson } from '@/shared/external/proseMirrorContentJson';
 export const fetchPost = async (boardId: string, postId: string): Promise<Post | null> => {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
-    .from('posts_feed')
+    .from('posts_detail')
     .select('*')
     .eq('id', postId)
     .eq('board_id', boardId)
@@ -67,7 +68,7 @@ export async function createPost({
     title,
     content,
     thumbnail_image_url: thumbnailImageURL || null,
-    visibility: visibility || PostVisibility.PUBLIC,
+    visibility: visibility ?? DEFAULT_POST_VISIBILITY,
     count_of_comments: 0,
     count_of_replies: 0,
     count_of_likes: 0,
@@ -90,7 +91,7 @@ export async function createPost({
     countOfReplies: 0,
     countOfLikes: 0,
     createdAt: createTimestamp(new Date(createdAt)),
-    visibility: visibility || PostVisibility.PUBLIC,
+    visibility: visibility ?? DEFAULT_POST_VISIBILITY,
   };
 
   if (contentJson !== undefined) {
@@ -105,6 +106,8 @@ export interface UpdatePostInput {
   title: string;
   content: string;
   contentJson?: ProseMirrorDoc;
+  /** 생략하면 공개 범위를 바꾸지 않는다. */
+  visibility?: PostVisibility;
 }
 
 export const updatePost = async ({
@@ -112,6 +115,7 @@ export const updatePost = async ({
   title,
   content,
   contentJson,
+  visibility,
 }: UpdatePostInput): Promise<void> => {
   const supabase = getSupabaseClient();
   const updatedAt = new Date().toISOString();
@@ -121,6 +125,7 @@ export const updatePost = async ({
     content,
     thumbnail_image_url: extractFirstImageUrl(content) || null,
     updated_at: updatedAt,
+    ...(visibility !== undefined ? { visibility } : {}),
     ...(contentJson !== undefined ? { content_json: toContentJson(contentJson) } : {}),
   };
 

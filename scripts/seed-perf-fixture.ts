@@ -250,7 +250,7 @@ async function seedPosts(memberId: string): Promise<SeededPost[]> {
       title: `${i + 1}일차 글쓰기`,
       content,
       thumbnail_image_url: hasThumbnail ? THUMBNAIL_URL : null,
-      visibility: 'public',
+      visibility: 'board',
       created_at: createdAt,
       updated_at: createdAt,
     });
