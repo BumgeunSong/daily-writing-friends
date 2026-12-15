@@ -181,6 +181,13 @@ export type Database = {
             foreignKeyName: "comments_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
+            referencedRelation: "posts_detail"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
             referencedRelation: "posts_feed"
             referencedColumns: ["id"]
           },
@@ -397,6 +404,13 @@ export type Database = {
             foreignKeyName: "likes_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
+            referencedRelation: "posts_detail"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "likes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
             referencedRelation: "posts_feed"
             referencedColumns: ["id"]
           },
@@ -527,6 +541,13 @@ export type Database = {
             foreignKeyName: "notifications_post_id_fkey"
             columns: ["post_id"]
             isOneToOne: false
+            referencedRelation: "posts_detail"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
             referencedRelation: "posts_feed"
             referencedColumns: ["id"]
           },
@@ -577,6 +598,13 @@ export type Database = {
             columns: ["source_post_id"]
             isOneToOne: true
             referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "personalized_questions_source_post_id_fkey"
+            columns: ["source_post_id"]
+            isOneToOne: true
+            referencedRelation: "posts_detail"
             referencedColumns: ["id"]
           },
           {
@@ -793,6 +821,13 @@ export type Database = {
             columns: ["post_id"]
             isOneToOne: false
             referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "replies_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts_detail"
             referencedColumns: ["id"]
           },
           {
@@ -1110,7 +1145,10 @@ export type Database = {
         Returns: boolean
       }
       can_read_post: { Args: { p_post_id: string }; Returns: boolean }
-      can_view_post_discussion: { Args: { p_post_id: string }; Returns: boolean }
+      can_view_post_discussion: {
+        Args: { p_post_id: string }
+        Returns: boolean
+      }
       can_view_reaction_discussion: {
         Args: { p_comment_id: string; p_reply_id: string }
         Returns: boolean
