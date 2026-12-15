@@ -262,6 +262,7 @@ export type Database = {
           saved_at: string
           title: string
           user_id: string
+          visibility: string | null
         }
         Insert: {
           board_id: string
@@ -271,6 +272,7 @@ export type Database = {
           saved_at?: string
           title?: string
           user_id: string
+          visibility?: string | null
         }
         Update: {
           board_id?: string
@@ -280,6 +282,7 @@ export type Database = {
           saved_at?: string
           title?: string
           user_id?: string
+          visibility?: string | null
         }
         Relationships: [
           {

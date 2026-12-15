@@ -1,3 +1,4 @@
+import type { PostVisibility } from '@/post/model/Post';
 import { SupabaseWriteError } from '@/shared/external/supabaseClient';
 
 export const DEFAULT_DRAFT_AUTOSAVE_INTERVAL_MS = 10_000;
@@ -11,6 +12,8 @@ const GENERIC_ERROR_MESSAGE = '임시 저장에 문제가 생겼어요';
 export interface DraftContentSnapshot {
   title: string;
   content: string;
+  /** 공개 범위만 바뀌어도 임시 저장 글을 다시 저장한다. */
+  visibility?: PostVisibility | null;
 }
 
 export function hasContentChanged(
@@ -19,6 +22,7 @@ export function hasContentChanged(
 ): boolean {
   if (current.title !== lastSaved.title) return true;
   if (current.content !== lastSaved.content) return true;
+  if ((current.visibility ?? null) !== (lastSaved.visibility ?? null)) return true;
   return false;
 }
 

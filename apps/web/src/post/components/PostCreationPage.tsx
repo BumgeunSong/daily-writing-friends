@@ -58,6 +58,12 @@ export default function PostCreationPage() {
   });
 
   const [visibility, setVisibility] = useState<PostVisibility>(DEFAULT_POST_VISIBILITY);
+  // 임시 저장 글을 불러오면 그때 골랐던 공개 범위로 돌아온다. 기본값으로 풀리면 "나만"으로 쓰던 글이
+  // 확인 없이 넓게 공개될 수 있다.
+  useEffect(() => {
+    if (draft?.visibility) setVisibility(draft.visibility);
+  }, [draft]);
+
   const [showErrorDialog, setShowErrorDialog] = useState(false);
   const [isImageUploading, setIsImageUploading] = useState(false);
   const [isFlushingDraft, setIsFlushingDraft] = useState(false);
@@ -83,6 +89,7 @@ export default function PostCreationPage() {
     userId: currentUser?.uid,
     title,
     content,
+    visibility,
     initialDraftId: loadedDraftId || undefined,
     intervalMs: 10000,
     enabled: navigation.state === 'idle' && !isFlushingDraft,
