@@ -1,7 +1,6 @@
 import { Edit, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Post } from '@/post/model/Post';
-import { PostVisibility } from '@/post/model/Post';
 import { userProfilePath } from '@/shared/constants/routes';
 import { Button } from '@/shared/ui/button';
 import { Row } from '@/shared/ui/row';
@@ -10,6 +9,7 @@ import { formatDateToKorean } from '@/shared/utils/dateUtils';
 import type { WritingBadge } from '@/stats/model/WritingStats';
 import type { PostAuthorData } from './PostUserProfile';
 import { PostUserProfile } from './PostUserProfile';
+import { PostVisibilityBadge } from './PostVisibilityBadge';
 
 interface PostDetailHeaderProps {
   post: Post;
@@ -72,10 +72,13 @@ export function PostDetailHeader({
             {post.title}
           </h1>
           <Row align='center' justify='between'>
-            <span className='text-xs text-muted-foreground'>
-              {post.createdAt ? formatDateToKorean(post.createdAt.toDate()) : '?'}
-            </span>
-            {isAuthor && post.visibility !== PostVisibility.PRIVATE && boardId && postId && (
+            <Row align='center' gap='xs'>
+              <span className='text-xs text-muted-foreground'>
+                {post.createdAt ? formatDateToKorean(post.createdAt.toDate()) : '?'}
+              </span>
+              <PostVisibilityBadge visibility={post.visibility} />
+            </Row>
+            {isAuthor && boardId && postId && (
               <Row align='center' gap='xs'>
                 <Button variant='ghost' size='icon' aria-label='수정' asChild>
                   <Link to={`/board/${boardId}/edit/${postId}`}>

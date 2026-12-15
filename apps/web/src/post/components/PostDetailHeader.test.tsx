@@ -24,7 +24,7 @@ const POST: Post = {
   countOfComments: 0,
   countOfReplies: 0,
   countOfLikes: 0,
-  visibility: PostVisibility.PUBLIC,
+  visibility: PostVisibility.BOARD,
 };
 
 function renderHeader(props: Partial<React.ComponentProps<typeof PostDetailHeader>> = {}) {

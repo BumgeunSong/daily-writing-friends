@@ -1,12 +1,14 @@
 import { Loader2 } from 'lucide-react';
 import { Suspense } from 'react';
+import { Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import CommentList from '@/comment/components/CommentList';
+import { CommentInteractionProvider } from '@/comment/components/CommentInteractionContext';
 import { MentionableInput } from '@/comment/components/MentionableInput';
 import { useActivity } from '@/comment/hooks/useActivity';
 import { useCreateComment } from '@/comment/hooks/useCreateComment';
 import { useAuth } from '@/shared/hooks/useAuth';
-import type { PostVisibility } from '@/post/model/Post';
+import { PostVisibility } from '@/post/model/Post';
 import type { ProseMirrorDoc } from '@/shared/model/ProseMirror';
 import type React from 'react';
 
@@ -16,6 +18,8 @@ interface CommentsProps {
   postAuthorId: string;
   postAuthorNickname: string | null;
   postVisibility?: PostVisibility;
+  /** false면 댓글창을 닫고 안내만 보인다. 기본은 true. */
+  canInteract?: boolean;
 }
 
 // 로딩 인디케이터 컴포넌트
@@ -29,6 +33,7 @@ const Comments: React.FC<CommentsProps> = ({
   postAuthorId,
   postAuthorNickname,
   postVisibility,
+  canInteract = true,
 }) => {
   const { currentUser, verifiedUser } = useAuth();
   const addComment = useCreateComment(boardId, postId);
@@ -38,14 +43,14 @@ const Comments: React.FC<CommentsProps> = ({
   const { data: activity, isLoading } = useActivity(postAuthorId, fromDaysAgo);
   const totalActivityCounts = (activity?.commentings || 0) + (activity?.replyings || 0);
   const authorNickname = postAuthorNickname || '작성자';
-  const isAuthorViewingPrivatePost = postVisibility === 'private' && verifiedUser?.uid === postAuthorId;
+  const isAuthorViewingPrivatePost = postVisibility === PostVisibility.PRIVATE && verifiedUser?.uid === postAuthorId;
 
   // Create dynamic placeholder
   const getPlaceholder = () => {
     if (isAuthorViewingPrivatePost) {
       return '이 프리라이팅의 내용에서 중요하다고 느껴지는 부분을 요약해보세요. 내가 쓰고 싶은 글감을 찾는데 큰 도움이 될 거예요!';
     }
-    if (postVisibility === 'private') {
+    if (postVisibility === PostVisibility.PRIVATE) {
       return `${authorNickname}님에게 응원을 남겨보세요.`;
     }
     if (!isLoading && totalActivityCounts > 0) {
@@ -68,6 +73,7 @@ const Comments: React.FC<CommentsProps> = ({
   };
 
   return (
+    <CommentInteractionProvider value={canInteract}>
     <section className='space-y-4'>
       <div className='flex items-center'>
         <Suspense fallback={<LoadingIndicator />}>
@@ -83,14 +89,22 @@ const Comments: React.FC<CommentsProps> = ({
         />
       </Suspense>
       <div className='mt-6 space-y-4 border-t border-border pt-6'>
-        <MentionableInput
-          boardId={boardId}
-          allowImage
-          onSubmit={handleSubmit}
-          placeholder={placeholder}
-        />
+        {canInteract ? (
+          <MentionableInput
+            boardId={boardId}
+            allowImage
+            onSubmit={handleSubmit}
+            placeholder={placeholder}
+          />
+        ) : (
+          <p className='flex items-center gap-2 rounded-md bg-muted px-3 py-3 text-sm text-muted-foreground'>
+            <Lock aria-hidden='true' className='size-4 shrink-0' />
+            이 기수에 참여하지 않아서 댓글창이 닫혀있어요
+          </p>
+        )}
       </div>
     </section>
+    </CommentInteractionProvider>
   );
 };
 

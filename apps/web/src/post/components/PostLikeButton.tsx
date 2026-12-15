@@ -8,9 +8,11 @@ interface PostLikeButtonProps {
   boardId: string;
   postId: string;
   authorId: string;
+  /** false면 비활성으로 그린다. 게시판 권한이 없는 회원이 읽는 글이 그렇다. */
+  canLike?: boolean;
 }
 
-export function PostLikeButton({ boardId, postId, authorId }: PostLikeButtonProps) {
+export function PostLikeButton({ boardId, postId, authorId, canLike = true }: PostLikeButtonProps) {
   const { verifiedUser } = useAuth();
   const { hasLiked, likeCount, toggleLike } = usePostLikes({ boardId, postId });
 
@@ -39,6 +41,7 @@ export function PostLikeButton({ boardId, postId, authorId }: PostLikeButtonProp
 
   const isAuthor = verifiedUser.uid === authorId;
   const showCount = isAuthor && likeCount > 0;
+  const isDisabled = isAuthor || !canLike;
 
   return (
     <Button
@@ -48,10 +51,11 @@ export function PostLikeButton({ boardId, postId, authorId }: PostLikeButtonProp
         flex items-center gap-1.5 rounded-full border border-border bg-transparent px-3 py-1.5
         text-foreground transition-[transform,background-color] hover:bg-muted hover:text-foreground
         active:scale-[0.96]
-        ${isAuthor ? 'cursor-not-allowed opacity-50' : ''}
+        ${isDisabled ? 'cursor-not-allowed opacity-50' : ''}
       `}
       onClick={handleToggleLike}
-      disabled={isAuthor}
+      disabled={isDisabled}
+      title={canLike ? undefined : '이 기수에 참여하지 않아서 공감할 수 없어요'}
     >
       <Heart className={`size-4 transition-[transform,fill,opacity] duration-200 ${hasLiked ? 'fill-current scale-110' : 'scale-100'}`} />
       <span className='text-sm font-medium'>공감</span>

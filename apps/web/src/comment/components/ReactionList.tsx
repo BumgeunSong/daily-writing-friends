@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import EmojiReaction from "@/comment/components/EmojiReaction"
 import ReactWithEmoji from "@/comment/components/ReactWithEmoji"
+import { useCanInteractWithComments } from "@/comment/components/CommentInteractionContext"
 import { type UseReactionsReturn, useCommentReactions, useReplyReactions } from "@/comment/hooks/useReactions"
 import type { CommentParams, ReactionEntity, ReplyParams } from "@/comment/model/Reaction"
 import { useAuth } from "@/shared/hooks/useAuth"
@@ -81,6 +82,10 @@ const ReactionFallback: React.FC = () => {
 
 // 메인 ReactionList 컴포넌트
 const ReactionList: React.FC<ReactionListProps> = ({ entity }) => {
+  // 반응은 쓰기 권한이 있어야 하므로 없는 회원에게는 숨긴다.
+  const canInteract = useCanInteractWithComments()
+  if (!canInteract) return null
+
   return (
     <div className="mb-3 mt-2">
       <Suspense fallback={<ReactionFallback />}>

@@ -19,7 +19,9 @@ import {
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
-import type { ProseMirrorDoc } from '@/post/model/Post';
+import type { PostVisibility, ProseMirrorDoc } from '@/post/model/Post';
+import { DEFAULT_POST_VISIBILITY } from '@/post/utils/postVisibility';
+import { PostVisibilityControl } from './PostVisibilityControl';
 import { PostEditor, type PostEditorHandle } from './PostEditor';
 import { PostEditorHeader } from './PostEditorHeader';
 import { PostTitleEditor } from './PostTitleEditor';
@@ -55,6 +57,7 @@ export default function PostCreationPage() {
     initialContent,
   });
 
+  const [visibility, setVisibility] = useState<PostVisibility>(DEFAULT_POST_VISIBILITY);
   const [showErrorDialog, setShowErrorDialog] = useState(false);
   const [isImageUploading, setIsImageUploading] = useState(false);
   const [isFlushingDraft, setIsFlushingDraft] = useState(false);
@@ -124,6 +127,12 @@ export default function PostCreationPage() {
                 임시 저장 글
               </Button>
             </DraftsDrawer>
+            <PostVisibilityControl
+              value={visibility}
+              onChange={setVisibility}
+              defaultValue={DEFAULT_POST_VISIBILITY}
+              disabled={isSubmitting}
+            />
             <Button
               variant='default'
               type='submit'
@@ -148,6 +157,7 @@ export default function PostCreationPage() {
           <input type='hidden' name='title' value={title} />
           <input type='hidden' name='content' value={content} />
           <input type='hidden' name='draftId' value={draftIdToSubmit} />
+          <input type='hidden' name='visibility' value={visibility} />
           {contentJson && (
             <input type='hidden' name='contentJson' value={JSON.stringify(contentJson)} />
           )}

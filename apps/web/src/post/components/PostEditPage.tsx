@@ -5,7 +5,9 @@ import { useState, Suspense } from 'react';
 import { useNavigate, useRequiredParams } from '@/shared/navigation';
 import { MORE_FROM_AUTHOR_QUERY_ROOT, postQueryKey } from '@/post/utils/postQueryKeys';
 import { fetchPost, updatePost } from '@/post/utils/postUtils';
-import type { ProseMirrorDoc } from '@/post/model/Post';
+import type { PostVisibility, ProseMirrorDoc } from '@/post/model/Post';
+import { DEFAULT_POST_VISIBILITY } from '@/post/utils/postVisibility';
+import { PostVisibilityControl } from './PostVisibilityControl';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { toast } from 'sonner';
 import { Button } from '@/shared/ui/button';
@@ -66,6 +68,7 @@ function PostEditForm({ boardId, postId }: { boardId: string; postId: string }) 
   const [editState, setEditState] = useState({
     title: post?.title || '',
     content: post?.content || '',
+    visibility: post?.visibility ?? DEFAULT_POST_VISIBILITY,
   });
   const [isImageUploading, setIsImageUploading] = useState(false);
   const [contentJson, setContentJson] = useState<ProseMirrorDoc | undefined>();
@@ -78,12 +81,16 @@ function PostEditForm({ boardId, postId }: { boardId: string; postId: string }) 
     setEditState((prev) => ({ ...prev, content }));
   };
 
+  const setVisibility = (visibility: PostVisibility) => {
+    setEditState((prev) => ({ ...prev, visibility }));
+  };
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!editState.title.trim() || !editState.content.trim()) return;
 
     try {
-      await updatePost({ postId, title: editState.title, content: editState.content, contentJson });
+      await updatePost({ postId, title: editState.title, content: editState.content, contentJson, visibility: editState.visibility });
       navigate(`/board/${boardId}/post/${postId}`);
       // Invalidate after navigation to avoid unnecessary refetching on edit page
       queryClient.invalidateQueries(postQueryKey(boardId, postId));
@@ -98,14 +105,21 @@ function PostEditForm({ boardId, postId }: { boardId: string; postId: string }) 
     <div>
       <PostEditorHeader
         rightActions={
-          <Button
-            variant='default'
-            type='button'
-            onClick={() => handleSubmit()}
-            disabled={isImageUploading || !editState.title.trim() || !editState.content.trim()}
-          >
-            <Save className='mr-2 size-4' /> 수정 완료
-          </Button>
+          <>
+            <PostVisibilityControl
+              value={editState.visibility}
+              onChange={setVisibility}
+              defaultValue={DEFAULT_POST_VISIBILITY}
+            />
+            <Button
+              variant='default'
+              type='button'
+              onClick={() => handleSubmit()}
+              disabled={isImageUploading || !editState.title.trim() || !editState.content.trim()}
+            >
+              <Save className='mr-2 size-4' /> 수정 완료
+            </Button>
+          </>
         }
       />
 
