@@ -51,4 +51,11 @@ SELECT pg_temp.assert_calls('private post does not', 'n-private', 0);
 SELECT pg_temp.assert_calls('post with NULL visibility does not', 'n-null', 0);
 SELECT pg_temp.assert_calls('legacy public (normalized to board) triggers', 'n-legacy', 1);
 
+-- The condition is an allow list. A value added to the CHECK later must not start calling the function by
+-- accident, so simulate one: lift the CHECK inside this transaction (rolled back below) and insert an unknown value.
+ALTER TABLE public.posts DROP CONSTRAINT posts_visibility_check;
+INSERT INTO public.posts (id, board_id, author_id, author_name, title, content, visibility)
+VALUES ('n-future', 'notify-board', 'f1000000-0000-0000-0000-000000000001'::uuid, 'Notify', 't', 'c', 'some-future-value');
+SELECT pg_temp.assert_calls('a value that is not on the allow list does not trigger (allow list, not "<> private")', 'n-future', 0);
+
 ROLLBACK;

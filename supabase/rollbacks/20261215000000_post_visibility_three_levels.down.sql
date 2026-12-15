@@ -21,6 +21,59 @@ ALTER TABLE public.posts
   ADD CONSTRAINT posts_visibility_check
   CHECK (visibility IN ('members', 'board', 'private', 'public')) NOT VALID;
 ALTER TABLE public.posts ALTER COLUMN visibility SET DEFAULT 'public';
+
+-- 값을 'public'으로 되돌리는 동안에도 같은 기수 멤버가 글을 읽을 수 있게, 정책과 posts_feed 마스킹을
+-- 'public'과 'board' 모두 허용하는 모양으로 먼저 바꿔 둔다. 마지막 구간에서 옛 정책으로 복원한다.
+DROP POLICY IF EXISTS "Posts are viewable by board members, and by their author" ON public.posts;
+DROP POLICY IF EXISTS "Posts are viewable by author, board members, or all members" ON public.posts;
+CREATE POLICY "Posts are viewable by author, board members, or all members"
+  ON public.posts FOR SELECT USING (
+    (SELECT auth.uid()) = author_id
+    OR (visibility IN ('public', 'board') AND public.has_board_access(board_id))
+    OR (visibility = 'members' AND (SELECT auth.uid()) IS NOT NULL)
+  );
+
+CREATE OR REPLACE VIEW public.posts_feed
+WITH (security_barrier = true, security_invoker = false)
+AS
+SELECT
+  p.id,
+  p.board_id,
+  p.author_id,
+  p.author_name,
+  p.title,
+  CASE WHEN p.visibility IN ('public', 'board', 'members') OR auth.uid() = p.author_id
+       THEN p.content ELSE NULL END AS content,
+  CASE WHEN p.visibility IN ('public', 'board', 'members') OR auth.uid() = p.author_id
+       THEN p.content_preview ELSE NULL END AS content_preview,
+  CASE WHEN p.visibility IN ('public', 'board', 'members') OR auth.uid() = p.author_id
+       THEN p.content_json ELSE NULL END AS content_json,
+  CASE WHEN p.visibility IN ('public', 'board', 'members') OR auth.uid() = p.author_id
+       THEN p.thumbnail_image_url ELSE NULL END AS thumbnail_image_url,
+  p.visibility,
+  p.count_of_comments,
+  p.count_of_replies,
+  p.count_of_likes,
+  p.engagement_score,
+  p.week_days_from_first_day,
+  p.created_at,
+  p.updated_at,
+  p.content_length,
+  b.first_day AS board_first_day,
+  u.profile_photo_url AS author_profile_photo_url,
+  public.is_maegeul_poodle(p.author_id) AS is_notice,
+  p.notice_pinned_at,
+  p.notice_badge,
+  p.notice_cta_label,
+  p.notice_cta_url
+FROM public.posts p
+LEFT JOIN public.boards b ON b.id = p.board_id
+LEFT JOIN public.users u ON u.id = p.author_id
+WHERE auth.uid() = p.author_id
+   OR public.has_board_access(p.board_id);
+
+GRANT SELECT ON public.posts_feed TO anon, authenticated;
+
 COMMIT;
 
 -- 구간 2: 값 이전 (테이블 락 없음)
@@ -41,12 +94,14 @@ SET LOCAL lock_timeout = '5s';
 DROP TRIGGER IF EXISTS trg_reject_comment_reparenting ON public.comments;
 DROP TRIGGER IF EXISTS trg_reject_reply_reparenting ON public.replies;
 DROP FUNCTION IF EXISTS public.reject_comment_reparenting();
+DROP FUNCTION IF EXISTS public.reject_reply_reparenting();
 
 ALTER TABLE public.drafts DROP CONSTRAINT IF EXISTS drafts_visibility_check;
 ALTER TABLE public.drafts DROP COLUMN IF EXISTS visibility;
 
 -- 읽기 정책을 20260823/20261020 상태로 복원한다.
 DROP POLICY IF EXISTS "Posts are viewable by author, board members, or all members" ON public.posts;
+DROP POLICY IF EXISTS "Posts are viewable by board members, and by their author" ON public.posts;
 CREATE POLICY "Posts are viewable by board members, and by their author"
   ON public.posts FOR SELECT USING (
     (SELECT auth.uid()) = author_id
@@ -54,18 +109,22 @@ CREATE POLICY "Posts are viewable by board members, and by their author"
   );
 
 DROP POLICY IF EXISTS "Comments are viewable by whoever can view the post discussion" ON public.comments;
+DROP POLICY IF EXISTS "Comments are viewable by board members and the post author" ON public.comments;
 CREATE POLICY "Comments are viewable by board members and the post author"
   ON public.comments FOR SELECT USING (public.can_interact_with_post(post_id));
 
 DROP POLICY IF EXISTS "Replies are viewable by whoever can view the post discussion" ON public.replies;
+DROP POLICY IF EXISTS "Replies are viewable by board members and the post author" ON public.replies;
 CREATE POLICY "Replies are viewable by board members and the post author"
   ON public.replies FOR SELECT USING (public.can_interact_with_post(post_id));
 
 DROP POLICY IF EXISTS "Likes are viewable by whoever can view the post discussion" ON public.likes;
+DROP POLICY IF EXISTS "Likes are viewable by board members and the post author" ON public.likes;
 CREATE POLICY "Likes are viewable by board members and the post author"
   ON public.likes FOR SELECT USING (public.can_interact_with_post(post_id));
 
 DROP POLICY IF EXISTS "Reactions are viewable by whoever can view the post discussion" ON public.reactions;
+DROP POLICY IF EXISTS "Reactions are viewable by board members and the post author" ON public.reactions;
 CREATE POLICY "Reactions are viewable by board members and the post author"
   ON public.reactions FOR SELECT USING (
     public.can_interact_with_reaction_target(comment_id, reply_id)

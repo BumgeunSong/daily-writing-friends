@@ -182,6 +182,20 @@ SELECT pg_temp.assert_write('other-board cannot move own reply onto a members po
   $q$UPDATE public.replies SET post_id = 'vis-members' WHERE id = 'vis-r-b'$q$, false);
 SELECT pg_temp.assert_write('other-board cannot move own reply under a comment of another board',
   $q$UPDATE public.replies SET comment_id = 'vis-c-members' WHERE id = 'vis-r-b'$q$, false);
+-- A client that sends the whole row (or upserts) repeats the current post_id/comment_id. That is not re-parenting
+-- and must succeed: the guard only rejects a changed value. (The guard once read NEW.comment_id on comments rows
+-- and failed with "record new has no field comment_id" for every UPDATE that listed post_id.)
+SELECT pg_temp.assert_write('same post_id on own comment is accepted',
+  $q$UPDATE public.comments SET post_id = 'vis-b-board', content = 'full row' WHERE id = 'vis-c-b'$q$, true);
+SELECT pg_temp.assert_write('same post_id and comment_id on own reply are accepted',
+  $q$UPDATE public.replies SET post_id = 'vis-b-board', comment_id = 'vis-c-b', content = 'full row' WHERE id = 'vis-r-b'$q$, true);
+SELECT pg_temp.assert_write('upsert of own comment with the same post_id is accepted',
+  $q$INSERT INTO public.comments (id, post_id, user_id, user_name, content)
+     VALUES ('vis-c-b', 'vis-b-board', 'f0000000-0000-0000-0000-000000000003', 'Other', 'upserted')
+     ON CONFLICT (id) DO UPDATE SET post_id = EXCLUDED.post_id, content = EXCLUDED.content$q$, true);
+SELECT pg_temp.assert_count('same-value updates left the rows where they were',
+  $q$SELECT (SELECT count(*) FROM public.comments WHERE id = 'vis-c-b' AND post_id = 'vis-b-board' AND content = 'upserted')
+          + (SELECT count(*) FROM public.replies WHERE id = 'vis-r-b' AND post_id = 'vis-b-board' AND comment_id = 'vis-c-b')$q$, 2);
 SELECT pg_temp.assert_write('other-board can still edit own comment content',
   $q$UPDATE public.comments SET content = 'edited' WHERE id = 'vis-c-b'$q$, true);
 SELECT pg_temp.assert_count('own comment stayed on its post',

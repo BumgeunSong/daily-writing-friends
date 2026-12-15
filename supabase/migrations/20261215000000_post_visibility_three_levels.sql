@@ -64,6 +64,59 @@ CREATE TRIGGER trg_normalize_legacy_post_visibility
   BEFORE INSERT OR UPDATE OF visibility ON public.posts
   FOR EACH ROW EXECUTE FUNCTION public.normalize_legacy_post_visibility();
 
+-- 값을 옮기는 동안(구간 2)과 그 직후에는 'public'과 'board' 행이 섞여 있다. 마지막 구간에서 정책과 뷰를 바꿀
+-- 때까지 옛 정책이 'public'만 허용하면 같은 기수의 다른 멤버에게 'board' 글이 0행으로 보이고 피드 본문이
+-- 마스킹된다. 그래서 정책과 posts_feed 마스킹을 먼저 두 값 모두 허용하는 모양으로 바꿔 둔다.
+DROP POLICY IF EXISTS "Posts are viewable by board members, and by their author" ON public.posts;
+DROP POLICY IF EXISTS "Posts are viewable by author, board members, or all members" ON public.posts;
+CREATE POLICY "Posts are viewable by author, board members, or all members"
+  ON public.posts FOR SELECT USING (
+    (SELECT auth.uid()) = author_id
+    OR (visibility IN ('public', 'board') AND public.has_board_access(board_id))
+    OR (visibility = 'members' AND (SELECT auth.uid()) IS NOT NULL)
+  );
+
+CREATE OR REPLACE VIEW public.posts_feed
+WITH (security_barrier = true, security_invoker = false)
+AS
+SELECT
+  p.id,
+  p.board_id,
+  p.author_id,
+  p.author_name,
+  p.title,
+  CASE WHEN p.visibility IN ('public', 'board', 'members') OR auth.uid() = p.author_id
+       THEN p.content ELSE NULL END AS content,
+  CASE WHEN p.visibility IN ('public', 'board', 'members') OR auth.uid() = p.author_id
+       THEN p.content_preview ELSE NULL END AS content_preview,
+  CASE WHEN p.visibility IN ('public', 'board', 'members') OR auth.uid() = p.author_id
+       THEN p.content_json ELSE NULL END AS content_json,
+  CASE WHEN p.visibility IN ('public', 'board', 'members') OR auth.uid() = p.author_id
+       THEN p.thumbnail_image_url ELSE NULL END AS thumbnail_image_url,
+  p.visibility,
+  p.count_of_comments,
+  p.count_of_replies,
+  p.count_of_likes,
+  p.engagement_score,
+  p.week_days_from_first_day,
+  p.created_at,
+  p.updated_at,
+  p.content_length,
+  b.first_day AS board_first_day,
+  u.profile_photo_url AS author_profile_photo_url,
+  public.is_maegeul_poodle(p.author_id) AS is_notice,
+  p.notice_pinned_at,
+  p.notice_badge,
+  p.notice_cta_label,
+  p.notice_cta_url
+FROM public.posts p
+LEFT JOIN public.boards b ON b.id = p.board_id
+LEFT JOIN public.users u ON u.id = p.author_id
+WHERE auth.uid() = p.author_id
+   OR public.has_board_access(p.board_id);
+
+GRANT SELECT ON public.posts_feed TO anon, authenticated;
+
 COMMIT;
 
 -- =============================================
@@ -193,9 +246,22 @@ SET search_path = ''
 AS $$
 BEGIN
   IF NEW.post_id IS DISTINCT FROM OLD.post_id THEN
-    RAISE EXCEPTION 'post_id of a % cannot be changed', TG_TABLE_NAME USING ERRCODE = '42501';
+    RAISE EXCEPTION 'post_id of a comment cannot be changed' USING ERRCODE = '42501';
   END IF;
-  IF TG_TABLE_NAME = 'replies' AND NEW.comment_id IS DISTINCT FROM OLD.comment_id THEN
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- comments에는 comment_id 열이 없다. 한 함수에서 NEW.comment_id를 참조하면 comments 행에서 필드가 없다는 오류가
+-- 나므로 테이블마다 함수를 나눈다. 같은 값으로 보내는 UPDATE(전체 행 PATCH, upsert)는 통과한다.
+CREATE OR REPLACE FUNCTION public.reject_reply_reparenting() RETURNS TRIGGER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.post_id IS DISTINCT FROM OLD.post_id THEN
+    RAISE EXCEPTION 'post_id of a reply cannot be changed' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.comment_id IS DISTINCT FROM OLD.comment_id THEN
     RAISE EXCEPTION 'comment_id of a reply cannot be changed' USING ERRCODE = '42501';
   END IF;
   RETURN NEW;
@@ -210,7 +276,7 @@ CREATE TRIGGER trg_reject_comment_reparenting
 DROP TRIGGER IF EXISTS trg_reject_reply_reparenting ON public.replies;
 CREATE TRIGGER trg_reject_reply_reparenting
   BEFORE UPDATE OF post_id, comment_id ON public.replies
-  FOR EACH ROW EXECUTE FUNCTION public.reject_comment_reparenting();
+  FOR EACH ROW EXECUTE FUNCTION public.reject_reply_reparenting();
 
 -- =============================================
 -- 3. 뷰
@@ -313,13 +379,13 @@ GRANT SELECT ON public.posts_detail TO authenticated;
 -- =============================================
 
 -- 이 트리거는 질문 생성 Edge Function을 부른다. 조건을 "공개"에서 "나만이 아님"으로 바꾼다.
--- 'board'와 'members' 글이 대상이고 'private' 글은 함수에 닿지 않는다. 공지 글 제외 조건은 그대로다.
+-- 허용 목록이다: 'board'와 'members' 글만 대상이다. 'private'과 NULL, 앞으로 생길 값은 함수에 닿지 않는다. 공지 글 제외 조건은 그대로다.
 CREATE OR REPLACE FUNCTION notify_on_public_post() RETURNS TRIGGER
 SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 BEGIN
-  IF NEW.visibility <> 'private' AND NOT public.is_maegeul_poodle(NEW.author_id) THEN
+  IF NEW.visibility IN ('board', 'members') AND NOT public.is_maegeul_poodle(NEW.author_id) THEN
     PERFORM net.http_post(
       url := get_app_config('edge_function_url') || '/generate-personalized-question',
       headers := jsonb_build_object(
