@@ -14,6 +14,7 @@ export const onboardingSchema = z
       .min(1, '필명을 입력해주세요.')
       .refine((v) => !isMaegeulPoodleName(v), RESERVED_NAME_MESSAGE),
     referrer: z.string(),
+    newsletter: z.boolean(),
   });
 
 export type OnboardingFormSchema = z.infer<typeof onboardingSchema>;
@@ -22,4 +23,5 @@ export const ONBOARDING_FORM_DEFAULTS: OnboardingFormSchema = {
   realName: '',
   nickname: '',
   referrer: '',
+  newsletter: false,
 };

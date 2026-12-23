@@ -14,6 +14,8 @@ import {
   type OnboardingFormSchema,
 } from '@/login/utils/onboardingSchema';
 import { useAuth } from '@/shared/hooks/useAuth';
+import { useNewsletterState } from '@/user/hooks/useNewsletterSubscription';
+import { shouldShowNewsletterCheckbox } from '@/user/utils/newsletter';
 import { Card, CardContent } from '@/shared/ui/card';
 import CohortSummaryCard from './CohortSummaryCard';
 import FormHeader from './JoinFormHeader';
@@ -32,6 +34,7 @@ export default function OnboardingPage() {
   const { currentUser, loading: authLoading } = useAuth();
   const { data: upcomingBoard, isLoading: isBoardLoading } = useUpcomingBoard();
   const { isInWaitingList, isLoading: isWaitingLoading } = useIsUserInWaitingList();
+  const { data: newsletterState, isLoading: isNewsletterLoading } = useNewsletterState(currentUser?.uid);
 
   const form = useForm<OnboardingFormSchema>({
     resolver: zodResolver(onboardingSchema),
@@ -52,7 +55,8 @@ export default function OnboardingPage() {
     }
   }, [isInWaitingList, isWaitingLoading, navigate]);
 
-  const isLoading = authLoading || isBoardLoading || isWaitingLoading || isPrefilling;
+  const isLoading = authLoading || isBoardLoading || isWaitingLoading || isPrefilling || isNewsletterLoading;
+  const showNewsletter = newsletterState ? shouldShowNewsletterCheckbox(newsletterState) : false;
   const hasCohort = Boolean(upcomingBoard?.cohort);
 
   const { onSubmit, submitError } = useOnboardingSubmit({
@@ -84,6 +88,7 @@ export default function OnboardingPage() {
                 register={register}
                 errors={formState.errors}
                 submitError={submitError}
+                showNewsletter={showNewsletter}
               />
             </form>
           </CardContent>

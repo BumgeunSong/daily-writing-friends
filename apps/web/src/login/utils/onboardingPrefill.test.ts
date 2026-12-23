@@ -27,6 +27,7 @@ describe('buildPrefillFormValues', () => {
       realName: '',
       nickname: '카카오닉',
       referrer: '',
+      newsletter: false,
     });
   });
 
@@ -35,6 +36,7 @@ describe('buildPrefillFormValues', () => {
       realName: '',
       nickname: '',
       referrer: '',
+      newsletter: false,
     });
   });
 
@@ -51,6 +53,7 @@ describe('buildPrefillFormValues', () => {
       realName: '홍길동',
       nickname: '글쓴이',
       referrer: '추천인',
+      newsletter: false,
     });
   });
 
