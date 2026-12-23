@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import { userProfilePath } from '@/shared/constants/routes';
 import type { ProseMirrorDoc } from '@/shared/model/ProseMirror';
+import { linkifyElement } from './linkifyElement';
 
 /**
  * HTML 태그가 포함되어 있는지 확인
@@ -227,13 +228,18 @@ const renderCommentBodyHtml = (content: string): string => {
   // 1. 인용문 변환 적용
   const contentWithQuotes = convertQuotesToBlockquotes(content);
 
-  // 2. URL을 링크로 변환하고 DOMPurify로 정제
-  const sanitized = DOMPurify.sanitize(convertUrlsToLinks(contentWithQuotes), {
+  // 2. DOMPurify로 정제
+  const sanitized = DOMPurify.sanitize(contentWithQuotes, {
     USE_PROFILES: { html: true }
   });
 
   // 3. 댓글에도 글머리 기호 목록 변환 적용
-  return normalizeSanitizedHtml(sanitized);
+  const normalized = createTempElement(normalizeSanitizedHtml(sanitized));
+
+  // 4. 정제된 DOM에서 URL을 링크로 변환
+  linkifyElement(normalized);
+
+  return normalized.innerHTML;
 };
 
 const MENTION_CHIP_CLASS =
@@ -261,9 +267,9 @@ const convertMentionsToLinks = (element: HTMLElement): void => {
 /**
  * content_json이 있는(멘션형) 댓글/답글 본문 렌더링.
  *
- * 평문 전제인 convertUrlsToLinks·convertQuotesToBlockquotes를 건너뛴다. TipTap이
- * 이미 완전한 HTML을 내보내므로 그 정규식들이 태그 속성 안까지 매칭해 마크업을
- * 깨뜨린다. 멘션 span만 프로필 앵커로 바꾸고 나머지는 정제만 한다.
+ * 평문 전제인 convertQuotesToBlockquotes를 건너뛴다. TipTap이 이미 완전한 HTML을
+ * 내보내므로 그 정규식이 마크업을 깨뜨린다. 정제 후 멘션 span을 프로필 앵커로 바꾸고,
+ * 남은 텍스트의 URL은 DOM에서 링크로 바꾼다.
  */
 const renderMentionBodyHtml = (html: string): string => {
   const sanitized = DOMPurify.sanitize(html, {
@@ -274,6 +280,7 @@ const renderMentionBodyHtml = (html: string): string => {
   const div = createTempElement(sanitized);
   preserveEmptyParagraphs(div);
   convertMentionsToLinks(div);
+  linkifyElement(div);
 
   return div.innerHTML;
 };
@@ -288,15 +295,6 @@ const renderCommentContentHtml = (content: string, contentJson?: ProseMirrorDoc)
     ? renderMentionBodyHtml(content)
     : renderCommentBodyHtml(content);
 };
-
-function convertUrlsToLinks(content: string): string {
-  const urlRegex =
-    /(\b(https?|ftp|file):\/\/[-A-Z0-9+&@#\\/%?=~_|!:,.;]*[-A-Z0-9+&@#\\/%=~_|]|\bwww\.[-A-Z0-9+&@#\\/%?=~_|!:,.;]*[-A-Z0-9+&@#\\/%=~_|]|\b[-A-Z0-9+&@#\\/%?=~_|!:,.;]+\.[A-Z]{2,4}\b)/gi;
-  return content.replace(urlRegex, (url) => {
-    const href = url.startsWith('http') ? url : `http://${url}`;
-    return `<a href="${href}" target="_blank" rel="noopener noreferrer">${url}</a>`;
-  });
-}
 
 // 이미지 태그 제거
 const removeImages = (element: HTMLElement): void => {
