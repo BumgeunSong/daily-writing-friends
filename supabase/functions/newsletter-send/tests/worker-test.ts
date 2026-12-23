@@ -81,6 +81,7 @@ Deno.test('runTick: 성공은 sent, 일시 실패는 retry, 영구 실패는 fai
   const deps: WorkerDeps = {
     config: messageConfigFromEnv(env(BASE_ENV)),
     nowSeconds: () => NOW,
+    sleep: () => Promise.resolve(),
     claim: (limit) => {
       claimedLimit = limit;
       return Promise.resolve(batch);
@@ -96,8 +97,61 @@ Deno.test('runTick: 성공은 sent, 일시 실패는 retry, 영구 실패는 fai
       return Promise.resolve();
     },
   };
-  assertEquals(await runTick(deps), { claimed: 3, sent: 1, retry: 1, failed: 1 });
+  assertEquals(await runTick(deps), { claimed: 3, sent: 1, retry: 1, failed: 1, unrecorded: 0 });
   assertEquals(claimedLimit, BATCH_SIZE);
   assertEquals(sentTo, ['ok@x.c']);
   assertEquals(outcomes, [['ok@x.c', 'ok'], ['slow@x.c', 'retry'], ['bad@x.c', 'permanent']]);
+});
+
+Deno.test('runTick: 메일은 나갔는데 기록이 일시적으로 실패하면 다시 기록하고, 같은 건을 다시 보내지 않는다', async () => {
+  const sent: string[] = [];
+  const recorded: string[] = [];
+  let completeCalls = 0;
+  const deps: WorkerDeps = {
+    config: messageConfigFromEnv(env(BASE_ENV)),
+    nowSeconds: () => NOW,
+    sleep: () => Promise.resolve(),
+    claim: () => Promise.resolve([delivery()]),
+    send: (mail) => {
+      sent.push(mail.to);
+      return Promise.resolve();
+    },
+    complete: (_d, result) => {
+      completeCalls += 1;
+      if (completeCalls === 1) return Promise.reject(new Error('db blip'));
+      recorded.push(result.ok ? 'ok' : 'fail');
+      return Promise.resolve();
+    },
+  };
+  assertEquals(await runTick(deps), { claimed: 1, sent: 1, retry: 0, failed: 0, unrecorded: 0 });
+  assertEquals(sent.length, 1);
+  assertEquals(recorded, ['ok']);
+});
+
+Deno.test('runTick: 기록이 끝내 실패해도 pending 으로 되돌리지 않고(실패 기록을 보내지 않고) unrecorded 로 센다', async () => {
+  const outcomes: string[] = [];
+  const deps: WorkerDeps = {
+    config: messageConfigFromEnv(env(BASE_ENV)),
+    nowSeconds: () => NOW,
+    sleep: () => Promise.resolve(),
+    claim: () => Promise.resolve([delivery(), delivery({ userId: 'u2', email: 'b@x.c' })]),
+    send: () => Promise.resolve(),
+    complete: (d, result) => {
+      outcomes.push(`${d.userId}:${result.ok ? 'ok' : 'fail'}`);
+      return Promise.reject(new Error('db down'));
+    },
+  };
+  const result = await runTick(deps);
+  assertEquals(result, { claimed: 2, sent: 0, retry: 0, failed: 0, unrecorded: 2 });
+  // 성공 기록만 재시도하고 실패(되돌리기) 기록은 한 번도 보내지 않는다. 한 건이 막혀도 다음 건은 계속 처리한다.
+  assertEquals(outcomes.every((o) => o.endsWith(':ok')), true);
+  assertEquals(outcomes.length, 6);
+});
+
+Deno.test('buildMail: 건별로 고정된 Message-ID 를 붙인다', async () => {
+  const config = messageConfigFromEnv(env(BASE_ENV));
+  const a = await buildMail(delivery(), config, NOW);
+  const b = await buildMail(delivery(), config, NOW + 5);
+  assertEquals(a.messageId, `<c1.${USER}@dailywritingfriends.com>`);
+  assertEquals(a.messageId, b.messageId);
 });

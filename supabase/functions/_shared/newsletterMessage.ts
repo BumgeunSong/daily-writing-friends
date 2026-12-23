@@ -17,6 +17,7 @@ export interface MessageConfig {
 }
 
 export interface QueuedMail {
+  campaignId: string;
   userId: string;
   email: string;
   subject: string;
@@ -44,6 +45,12 @@ export function messageConfigFromEnv(env: EnvReader): MessageConfig {
   };
 }
 
+/** 발신 주소의 도메인. `이름 <a@b.c>`와 `a@b.c` 형태를 모두 읽는다. */
+function senderDomain(from: string): string {
+  const match = from.match(/@([^>\s]+)>?\s*$/);
+  return match ? match[1] : 'localhost';
+}
+
 export async function buildMail(mail: QueuedMail, config: MessageConfig, nowSeconds: number): Promise<OutgoingMail> {
   const unsubscribeToken = await signUnsubscribeToken(mail.userId, config.tokenSecret);
   const consentToken = await signConsentToken(mail.userId, config.tokenSecret, nowSeconds);
@@ -58,6 +65,8 @@ export async function buildMail(mail: QueuedMail, config: MessageConfig, nowSeco
     from: config.from,
     ...(config.replyTo ? { replyTo: config.replyTo } : {}),
     to: mail.email,
+    // 건별로 고정한 Message-ID. 같은 건이 재가져가기로 한 번 더 나가도(at-least-once) 받는 쪽이 같은 메일로 알아보고 합칠 수 있다.
+    messageId: `<${mail.campaignId}.${mail.userId}@${senderDomain(config.from)}>`,
     subject: mail.subject,
     html: fill(mail.html),
     text: fill(mail.textBody),

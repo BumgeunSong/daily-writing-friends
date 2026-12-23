@@ -18,6 +18,8 @@ export interface OutgoingMail {
   from: string;
   replyTo?: string;
   to: string;
+  /** 건별 고정 Message-ID(`<...>`). */
+  messageId?: string;
   subject: string;
   html: string;
   text: string;
@@ -69,6 +71,7 @@ export function createMailer(config: SmtpConfig): Mailer {
         from: mail.from,
         replyTo: mail.replyTo,
         to: mail.to,
+        messageId: mail.messageId,
         subject: mail.subject,
         html: mail.html,
         text: mail.text,
