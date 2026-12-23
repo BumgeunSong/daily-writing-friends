@@ -16,7 +16,7 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
@@ -54,6 +54,12 @@ jobs:
         with:
           version: 2.75.0
 
+      # The signup OTP spec needs the confirmation email. The repo config turns it off so local
+      # smoke logins work; CI only flips it for this run. Seeded users are confirmed through the
+      # admin API, so no other spec depends on this setting.
+      - name: Require email confirmation for the OTP signup spec
+        run: sed -i '/^\[auth.email\]/,/^\[/ s/^enable_confirmations = false/enable_confirmations = true/' supabase/config.toml
+
       - name: Start Supabase (minimal)
         run: supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,realtime
 
@@ -72,7 +78,7 @@ jobs:
           sed -i 's/^          //' .env.local
 
       - name: Run Playwright tests
-        run: pnpm exec playwright test --project=chromium-data-flows --project=chromium-non-member
+        run: pnpm exec playwright test --project=chromium --project=chromium-no-auth --project=chromium-data-flows --project=chromium-non-member
         env:
           CI: true
           E2E_PORT: 5173
