@@ -59,7 +59,6 @@ export const PreviewPostCard: React.FC<PreviewPostCardProps> = ({ post }) => {
       <div className="block lg:hidden">
         <PostCardHeader
           title={post.title}
-          isPrivate={false}
           authorData={authorData}
           isAuthorLoading={false}
           isDonator={false}
@@ -82,7 +81,6 @@ export const PreviewPostCard: React.FC<PreviewPostCardProps> = ({ post }) => {
           <div className="flex flex-1 flex-col">
             <PostCardHeader
               title={post.title}
-              isPrivate={false}
               authorData={authorData}
               isAuthorLoading={false}
               isDonator={false}
