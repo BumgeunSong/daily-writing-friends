@@ -363,6 +363,44 @@ BEGIN
   SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(50, (SELECT id FROM public.newsletter_campaigns WHERE campaign_key = 'k-cancel'));
   IF claimed <> 0 THEN RAISE EXCEPTION 'canceled must not be claimed'; END IF;
   PERFORM pg_temp.expect_error($q$SELECT public.newsletter_cancel('nope', true)$q$, 'newsletter_campaign_not_found');
+
+  -- 9 취소한 캠페인의 멈춘 sending 건은 취소 뒤에 다시 가져가지 않는다.
+  PERFORM pg_temp.mkuser('33', 'c3@dup.test');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f033', 'subscribe', 'settings');
+  PERFORM public.newsletter_enqueue('k-cancel2', 'newsletter', 's5', '<p>h</p>', 't', 'a@x', 100);
+  UPDATE public.newsletter_deliveries SET status = 'sending', claimed_at = now() - interval '11 minutes', attempts = 1
+  WHERE user_id = '00000000-0000-0000-0000-00000000f033'
+    AND campaign_id = (SELECT id FROM public.newsletter_campaigns WHERE campaign_key = 'k-cancel2');
+  PERFORM public.newsletter_cancel('k-cancel2', true);
+  SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(50, (SELECT id FROM public.newsletter_campaigns WHERE campaign_key = 'k-cancel2'));
+  IF claimed <> 0 OR pg_temp.dstatus('k-cancel2', '33') <> 'sending' THEN
+    RAISE EXCEPTION 'stale sending of a canceled campaign must not be reclaimed (claimed %, status %)', claimed, pg_temp.dstatus('k-cancel2', '33');
+  END IF;
+
+  -- 10 취소 뒤 새 키로 같은 제목, 본문을 부르면 이미 sent 인 주소는 빠지고 취소됐던 사람은 다시 들어간다. 다른 본문이면 모두 대상이다.
+  PERFORM public.newsletter_enqueue('k-cancel-again', 'newsletter', 's4', '<p>h</p>', 't', 'a@x', 100);
+  IF pg_temp.dstatus('k-cancel-again', '31') IS NOT NULL THEN RAISE EXCEPTION 'already sent address must be excluded on a re-run'; END IF;
+  IF pg_temp.dstatus('k-cancel-again', '32') IS NULL THEN RAISE EXCEPTION 'canceled person must be included on a re-run'; END IF;
+  PERFORM public.newsletter_enqueue('k-cancel-other', 'newsletter', 's4', '<p>other</p>', 't', 'a@x', 100);
+  IF pg_temp.dstatus('k-cancel-other', '31') IS NULL THEN RAISE EXCEPTION 'different body must include everyone'; END IF;
+
+  -- 11 재동의 요청의 대기, 간격, 횟수는 주소 단위다. 같은 주소의 다른 계정과 영구 실패(failed)도 센다.
+  PERFORM pg_temp.mkuser('41', 'Addr2@dup.test');
+  PERFORM pg_temp.mkuser('42', 'addr2@dup.test');
+  IF NOT (pg_temp.aud('consent_request') && ARRAY['41', '42']) THEN
+    RAISE EXCEPTION 'address must be in the consent audience first';
+  END IF;
+  r := public.newsletter_enqueue('kc-a1', 'consent_request', 's', '<p>a1</p>', 't', 'a@x', 100);
+  IF pg_temp.aud('consent_request') && ARRAY['41', '42'] THEN RAISE EXCEPTION 'pending request on the address must exclude both accounts'; END IF;
+  UPDATE public.newsletter_deliveries SET status = 'sent', sent_at = now() - interval '1 day' WHERE campaign_id = (r->>'campaign_id')::uuid AND email ILIKE 'addr2@dup.test';
+  IF pg_temp.aud('consent_request') && ARRAY['41', '42'] THEN RAISE EXCEPTION 'reminder interval must apply per address'; END IF;
+  UPDATE public.newsletter_deliveries SET status = 'failed', sent_at = NULL, created_at = now() - interval '1 day' WHERE campaign_id = (r->>'campaign_id')::uuid AND email ILIKE 'addr2@dup.test';
+  IF pg_temp.aud('consent_request') && ARRAY['41', '42'] THEN RAISE EXCEPTION 'a failed request must count for the interval'; END IF;
+  UPDATE public.newsletter_deliveries SET created_at = now() - interval '8 days' WHERE campaign_id = (r->>'campaign_id')::uuid AND email ILIKE 'addr2@dup.test';
+  IF NOT (pg_temp.aud('consent_request') && ARRAY['41', '42']) THEN RAISE EXCEPTION 'a failed request older than the interval allows a reminder'; END IF;
+  r := public.newsletter_enqueue('kc-a2', 'consent_request', 's', '<p>a2</p>', 't', 'a@x', 100);
+  UPDATE public.newsletter_deliveries SET status = 'sent', sent_at = now() - interval '8 days' WHERE campaign_id = (r->>'campaign_id')::uuid AND email ILIKE 'addr2@dup.test';
+  IF pg_temp.aud('consent_request') && ARRAY['41', '42'] THEN RAISE EXCEPTION 'max two requests per address (failed counts)'; END IF;
 END $$;
 
 ROLLBACK;
