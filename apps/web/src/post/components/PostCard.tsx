@@ -70,8 +70,6 @@ const PostCard: React.FC<PostCardProps> = ({ post, onClick, onClickProfile, pref
       <div className='block lg:hidden'>
         <PostCardHeader
           title={post.title}
-          isPrivate={isPrivate}
-          visibility={post.visibility}
           authorData={authorData}
           isAuthorLoading={isAuthorLoading}
           isDonator={isDonator}
@@ -97,8 +95,6 @@ const PostCard: React.FC<PostCardProps> = ({ post, onClick, onClickProfile, pref
           <div className='flex flex-1 flex-col'>
             <PostCardHeader
               title={post.title}
-              isPrivate={isPrivate}
-              visibility={post.visibility}
               authorData={authorData}
               isAuthorLoading={isAuthorLoading}
               isDonator={isDonator}

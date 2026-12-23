@@ -9,7 +9,6 @@ function renderHeader(notice?: { badge: string | null; isPinned: boolean }) {
   return render(
     <PostCardHeader
       title='공지 제목'
-      isPrivate={false}
       authorData={AUTHOR}
       isAuthorLoading={false}
       isDonator={false}
