@@ -9,13 +9,13 @@ Add E2E thinly, **only after unit and integration are placed**, and only for beh
 - **One folder: the repo-root `tests/`**, one config: root `playwright.config.ts`. Add new specs only there. Do not add to `apps/web/tests/` or `apps/web/playwright.config.ts` (legacy, being removed).
 - Extension `*.spec.ts`. The Playwright API is `test.describe` / `test(...)` (no `it`).
 - Local Supabase is the backend. Run from the **repo root**, naming the project: `pnpm exec playwright test --project=chromium-data-flows <file>`. A bare `playwright test` runs every spec on every engine.
-- **What CI runs is defined by `.github/workflows/run-playwright.yml`**, not by the folder alone. Today CI runs only the `chromium-data-flows` and `chromium-non-member` projects. A spec outside `tests/data-flows/` shows up in plain `--list` but never runs in CI.
-- **A guard keeps specs collected.** `node scripts/e2e/check-collection.mjs` (run in CI before the tests) fails when a spec file is collected by no CI project, and when the executed count differs from the collected count. Specs CI cannot run yet are listed in `tests/ci-uncollected.baseline.json` with a reason; that list only shrinks. `chromium-non-member` overrides the top-level `testIgnore` itself, so a project-level `testIgnore` replaces the top-level one instead of adding to it.
+- **What CI runs is defined by `.github/workflows/run-playwright.yml`**, not by the folder alone. CI runs one engine: `chromium`, `chromium-no-auth`, `chromium-data-flows` and `chromium-non-member`. `firefox`, `webkit` and `Mobile Chrome` are local-only.
+- **A guard keeps specs collected.** `node scripts/e2e/check-collection.mjs` (run in CI before the tests) fails when a spec file is collected by no CI project, and when the executed count differs from the collected count. Specs CI cannot run are listed in `tests/ci-uncollected.baseline.json` with a reason; that list only shrinks and is empty now. `chromium-non-member` overrides the top-level `testIgnore` itself, so a project-level `testIgnore` replaces the top-level one instead of adding to it.
 - Routing by name and folder:
   - `tests/data-flows/*.spec.ts` → `chromium-data-flows` (authenticated member).
   - `tests/data-flows/*.non-member.spec.ts` → `chromium-non-member`.
-  - `*.logged-out.spec.ts` in root `tests/` → `chromium-no-auth` (not run in CI).
-  - Other root specs, including `tests/e2e/`, → the engine projects (`chromium`, `firefox`, `webkit`, `Mobile Chrome`), not run in CI.
+  - `*.logged-out.spec.ts` in root `tests/` → `chromium-no-auth` (runs in CI).
+  - Other root specs, including `tests/e2e/`, → `chromium` (runs in CI); `firefox`, `webkit` and `Mobile Chrome` also collect them but are local-only.
 - Confirm a new spec is collected **by the CI projects**:
   `pnpm exec playwright test --list --project=chromium-data-flows --project=chromium-non-member | grep <file>`
 
@@ -30,7 +30,7 @@ Yes → write it there. Only what a fake cannot reproduce goes up:
 - **Real browser engine behavior**: contenteditable + IME composition, selection, undo history, input rules firing on real key events, focus/scroll/`position: sticky`, layout and overflow measured by bounding boxes.
 - **Real Supabase boundary**: RLS and board-access gates, auth session/redirect, state that really lands in Postgres. (Image uploads go to Supabase Storage through `shared/external/imageStorage.ts`. Specs mock the request hermetically, as `avatar-resize.spec.ts` does. A mock aimed at a backend the app no longer calls fails silently as "nothing happened".)
 - **Cross-page journeys**: login → board → write → publish → appears in the feed.
-- **Browser/device differences that matter**: WebKit vs Blink input and scroll, mobile viewport (`Mobile Chrome`). CI installs chromium only, so such specs are not gated until a project and CI step for them exist.
+- **Browser/device differences that matter**: WebKit vs Blink input and scroll, mobile viewport (`Mobile Chrome`). CI installs chromium only, so such differences are not gated until a project and CI step for them exist.
 
 Form validation, conditional rendering, button states and error branches belong to integration or unit.
 
@@ -81,7 +81,7 @@ One flaky spec makes every pass suspect.
 
 ## 6. Browsers: only where it differs
 
-Do not run every spec on every browser. Default to one engine (chromium). Specs whose risk is an engine or viewport difference (IME, selection, sticky, touch) justify WebKit/Firefox/Mobile, but the current config runs every root spec on all four non-CI projects, and CI runs none of them. Narrow with `--project`.
+Do not run every spec on every browser. Default to one engine (chromium). Specs whose risk is an engine or viewport difference (IME, selection, sticky, touch) justify WebKit/Firefox/Mobile, but the config also defines firefox, webkit and Mobile Chrome projects that run every root spec locally and never in CI. Narrow with `--project`.
 
 ## 7. Prove it blocks a bug
 
