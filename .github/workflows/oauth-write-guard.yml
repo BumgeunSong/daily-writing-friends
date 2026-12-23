@@ -17,6 +17,7 @@ on:
       - 'supabase/rollbacks/**'
       - 'tests/e2e/sql/board-scoped-post-reads.test.sql'
       - 'tests/e2e/sql/newsletter-subscriptions.test.sql'
+      - 'tests/e2e/sql/newsletter-sending.test.sql'
       - '.github/workflows/oauth-write-guard.yml'
   workflow_dispatch:
 
@@ -61,3 +62,8 @@ jobs:
         run: |
           DB=$(docker ps --format '{{.Names}}' | grep '^supabase_db_')
           docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/e2e/sql/newsletter-subscriptions.test.sql
+
+      - name: Run newsletter sending test
+        run: |
+          DB=$(docker ps --format '{{.Names}}' | grep '^supabase_db_')
+          docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/e2e/sql/newsletter-sending.test.sql

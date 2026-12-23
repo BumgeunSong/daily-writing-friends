@@ -64,4 +64,4 @@ Edge Function은 25, 587 포트가 막혀 있어서 SMTP는 465(암묵적 TLS)�
 2. `supabase functions serve --no-verify-jwt --env-file supabase/functions/.env`
 3. 웹 앱은 `pnpm --filter web dev:local`(포트 5174). 받은 메일은 http://127.0.0.1:54324 에서 본다.
 4. 서명된 웹훅은 Svix 방식(`HMAC-SHA256(base64decode(secret), "<id>.<timestamp>.<body>")`)으로 직접 만들어 보낸다.
-5. DB 규칙 회귀 시험: `docker exec -i supabase_db_<project> psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/newsletter_sending.sql`
+5. DB 규칙 회귀 시험: `docker exec -i supabase_db_<project> psql -U postgres -v ON_ERROR_STOP=1 < tests/e2e/sql/newsletter-sending.test.sql`

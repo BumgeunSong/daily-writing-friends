@@ -2,7 +2,7 @@
 -- Runs inside a transaction and rolls back.
 --
 --   docker exec -i supabase_db_<project> psql -U postgres -v ON_ERROR_STOP=1 \
---     < supabase/tests/newsletter_sending.sql
+--     < tests/e2e/sql/newsletter-sending.test.sql
 --
 -- Any failed assertion raises and aborts the script with a non-zero exit code.
 
