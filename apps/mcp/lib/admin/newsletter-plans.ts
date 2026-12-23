@@ -17,12 +17,15 @@ const KIND_LABEL: Record<NewsletterKind, string> = {
 const QUIET_HOURS_MESSAGE = '지금은 야간(한국 시간 21시~8시)이라 발송할 수 없습니다. 오전 8시 이후에 다시 요청하세요. 미리보기와 테스트 발송은 언제든 됩니다.';
 const HTML_PREVIEW_MAX = 6000;
 
+/** limit 을 주지 않았을 때 대기열에 넣는 총 인원 상한. 처음엔 작게 보내고 같은 campaignKey 로 늘린다. */
+export const DEFAULT_SEND_LIMIT = 20;
+
 export interface NewsletterArgs {
   kind: NewsletterKind;
   subject: string;
   bodyHtml: string;
   /** 이 캠페인 대기열의 총 인원 상한. 최근 활동한 사람부터 채운다. 같은 키로 더 큰 값을 주면 모자란 만큼만 더한다. */
-  limit?: number;
+  limit: number;
   /** 같은 키로 다시 부르면 새로 들어갈 사람만 더한다. 없으면 종류, 제목, 본문으로 정한다. */
   campaignKey?: string;
 }
@@ -31,6 +34,12 @@ function dbFailure(what: string, error: { message: string; code?: string }): Use
   if (error.message.includes('newsletter_quiet_hours')) return new UserError(QUIET_HOURS_MESSAGE, error.code);
   if (error.message.includes('newsletter_campaign_key_conflict')) {
     return new UserError('같은 campaignKey로 이미 다른 제목이나 본문의 캠페인이 있습니다. 새 campaignKey를 쓰거나 같은 내용으로 호출하세요.', error.code);
+  }
+  if (error.message.includes('newsletter_campaign_canceled')) {
+    return new UserError('취소된 캠페인입니다. 새 campaignKey로 다시 요청하세요.', error.code);
+  }
+  if (error.message.includes('newsletter_campaign_not_found')) {
+    return new UserError('해당 campaignKey나 campaignId의 캠페인이 없습니다(테스트 캠페인은 취소 대상이 아닙니다).', error.code);
   }
   if (error.message.includes('newsletter_admin_user_not_found')) {
     return new UserError('내 이메일과 같은 매글프 회원을 찾지 못해 테스트 메일을 보낼 곳이 없습니다.', error.code);
@@ -82,7 +91,7 @@ async function existingCampaign(supabase: SupabaseClient, key: string) {
   return { id: data.id as string, inQueue: count ?? 0 };
 }
 
-export async function planSend(supabase: SupabaseClient, args: NewsletterArgs): Promise<Plan> {
+export async function planSend(supabase: SupabaseClient, args: NewsletterArgs, adminEmail: string): Promise<Plan> {
   const mail = render(args);
   const key = args.campaignKey ?? defaultCampaignKey(args.kind, mail);
   const [eligible, quiet, existing] = await Promise.all([
@@ -94,7 +103,7 @@ export async function planSend(supabase: SupabaseClient, args: NewsletterArgs): 
   const lines = [
     `뉴스레터 발송 요청: ${KIND_LABEL[args.kind]}`,
     `  campaignKey: ${key}`,
-    `  지금 대상 수: ${eligible}명${args.limit ? ` (대기열 총 ${args.limit}명까지, 최근 활동한 사람부터)` : ''}`,
+    `  지금 대상 수: ${eligible}명(대기열 총 ${args.limit}명까지, 최근 활동한 사람부터)`,
     ...(existing ? [`  같은 캠페인이 이미 있습니다: 대기열 ${alreadyQueued}명. 이미 들어간 사람은 다시 넣지 않습니다.`] : []),
     `  지금 시각: ${quiet ? '야간(KST 21~8시): apply 요청은 거부됩니다' : '발송 가능한 시간'}`,
     ...describeMail(mail),
@@ -109,8 +118,8 @@ export async function planSend(supabase: SupabaseClient, args: NewsletterArgs): 
         p_subject: mail.subject,
         p_html: mail.html,
         p_text: mail.text,
-        p_created_by: 'mcp-admin',
-        p_limit: args.limit ?? null,
+        p_created_by: adminEmail,
+        p_limit: args.limit,
       });
       if (error) throw dbFailure('대기열 추가 실패', error);
       const result = data as { campaign_id: string; created: boolean; queued: number; total_in_campaign: number };
@@ -142,4 +151,29 @@ export async function sendTestToAdmin(supabase: SupabaseClient, adminEmail: stri
   const outcome = result as { sent?: number; retry?: number; failed?: number } | null;
   if (outcome?.sent === 1) return `테스트 메일을 ${adminEmail} 로 보냈습니다. 받은편지함을 확인하세요.`;
   throw new UserError(`테스트 메일을 보내지 못했습니다(재시도 대기 ${outcome?.retry ?? 0}, 실패 ${outcome?.failed ?? 0}). SMTP 설정을 확인하세요.`);
+}
+
+/** 캠페인 취소. 아직 보내지 않은 건(pending)만 canceled 로 바꾸고 이미 보낸 건은 그대로 둔다. 야간에도 된다. */
+export async function planCancel(supabase: SupabaseClient, campaign: string): Promise<Plan> {
+  const preview = await callCancel(supabase, campaign, false);
+  return {
+    summary: [
+      '뉴스레터 캠페인 취소',
+      `  campaignKey: ${preview.campaign_key}`,
+      `  제목: ${preview.subject}`,
+      `  현재: 대기 ${preview.pending}명(취소됨으로 바뀝니다) / 전송 중 ${preview.sending}명 / 이미 보냄 ${preview.sent}명(그대로입니다)`,
+    ],
+    execute: async () => {
+      const result = await callCancel(supabase, campaign, true);
+      return `대기 중이던 ${result.pending}명을 취소했습니다. 전송 중인 ${result.sending}명은 곧 끝나고, 이미 보낸 ${result.sent}명은 되돌릴 수 없습니다.`;
+    },
+  };
+}
+
+type CancelResult = { campaign_key: string; subject: string; pending: number; sending: number; sent: number };
+
+async function callCancel(supabase: SupabaseClient, campaign: string, apply: boolean): Promise<CancelResult> {
+  const { data, error } = await supabase.rpc('newsletter_cancel', { p_campaign: campaign, p_apply: apply });
+  if (error) throw dbFailure('캠페인 취소 실패', error);
+  return data as CancelResult;
 }

@@ -88,6 +88,9 @@ vi.mock('@supabase/supabase-js', () => ({
           if (rpcState.quiet) return { data: null, error: { message: 'newsletter_quiet_hours', code: 'P0001' } };
           return { data: { campaign_id: 'camp-1', created: true, queued: 3, total_in_campaign: 3 }, error: null };
         }
+        if (name === 'newsletter_cancel') {
+          return { data: { campaign_key: 'k', subject: 's', pending: 5, sending: 1, sent: 2, applied: args.p_apply }, error: null };
+        }
         if (name === 'newsletter_enqueue_test') return { data: 'camp-test', error: null };
         return { data: null, error: { message: `unexpected rpc ${name}` } };
       },
@@ -117,7 +120,7 @@ const NOTICE = 'notice-1';
 const GENERAL = 'general-1';
 const BODY_MARKER = 'SECRET-BODY-MARKER';
 
-const NEWSLETTER_TOOLS = ['newsletter_preview', 'newsletter_test_send', 'newsletter_send'];
+const NEWSLETTER_TOOLS = ['newsletter_preview', 'newsletter_test_send', 'newsletter_send', 'newsletter_cancel'];
 const WRITE_TOOLS = ['notice_create', 'notice_update', 'notice_delete', 'notice_set_pin', 'poodle_comment', 'poodle_reply', ...NEWSLETTER_TOOLS];
 
 function seed() {
@@ -180,7 +183,7 @@ afterEach(() => {
 });
 
 describe('도구 목록', () => {
-  it('admin에게만 쓰기 도구 9개가 보인다', async () => {
+  it('admin에게만 쓰기 도구 10개가 보인다', async () => {
     expect(await toolNames(ADMIN)).toEqual(expect.arrayContaining(WRITE_TOOLS));
     const member = await toolNames(MEMBER);
     expect(member.length).toBeGreaterThan(0);
@@ -208,6 +211,7 @@ describe('admin이 아니면 거부', () => {
     newsletter_preview: { kind: 'newsletter', subject: 's', bodyHtml: '<p>x</p>' },
     newsletter_test_send: { kind: 'newsletter', subject: 's', bodyHtml: '<p>x</p>' },
     newsletter_send: { kind: 'newsletter', subject: 's', bodyHtml: '<p>x</p>', apply: true },
+    newsletter_cancel: { campaign: 'k', apply: true },
   };
 
   it.each(WRITE_TOOLS)('%s: apply:true로 직접 호출해도 DB가 그대로이고 service role 클라이언트도 만들지 않는다', async (tool) => {
@@ -403,6 +407,29 @@ describe('뉴스레터 발송 도구', () => {
     expect(result.isError).toBe(false);
     expect(rpcState.calls.find((c) => c.name === 'newsletter_enqueue_test')?.args.p_admin_email).toBe(ADMIN);
     expect(rpcState.invoked).toEqual([{ body: { action: 'tick', campaignId: 'camp-test' } }]);
+  });
+
+  it('limit 을 주지 않으면 작은 기본값(20)이 총 상한으로 들어가고, 누가 요청했는지 admin 이메일이 기록된다', async () => {
+    await call(ADMIN, 'newsletter_send', { ...mail, apply: true });
+    const [call0] = enqueueCalls();
+    expect(call0.args.p_limit).toBe(20);
+    expect(call0.args.p_created_by).toBe(ADMIN);
+    const preview = await call(ADMIN, 'newsletter_send', mail);
+    expect(preview.text).toContain('대기열 총 20명까지');
+  });
+
+  it('newsletter_cancel: 미리보기는 바꾸지 않고, apply:true면 취소한다. 야간에도 된다', async () => {
+    rpcState.quiet = true;
+    const preview = await call(ADMIN, 'newsletter_cancel', { campaign: 'k' });
+    expect(preview.isError).toBe(false);
+    expect(preview.text).toContain('PREVIEW');
+    expect(preview.text).toContain('대기 5명');
+    expect(rpcState.calls.filter((c) => c.name === 'newsletter_cancel').map((c) => c.args.p_apply)).toEqual([false]);
+    rpcState.calls = [];
+    const applied = await call(ADMIN, 'newsletter_cancel', { campaign: 'k', apply: true });
+    expect(applied.isError).toBe(false);
+    expect(applied.text).toContain('5명을 취소했습니다');
+    expect(rpcState.calls.filter((c) => c.name === 'newsletter_cancel').map((c) => c.args.p_apply)).toEqual([false, true]);
   });
 
   it('본문이 비면 거부한다', async () => {
