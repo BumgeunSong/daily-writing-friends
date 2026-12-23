@@ -26,11 +26,11 @@ function logFailure(tool: string, kind: string) {
 export async function runAdminTool(
   tool: string,
   extra: ToolExtra,
-  work: (supabase: SupabaseClient) => Promise<string>
+  work: (supabase: SupabaseClient, admin: { email: string }) => Promise<string>
 ) {
   try {
     const admin = requireAdmin(extra.authInfo);
-    return toResult(await work(createServiceClient(admin)));
+    return toResult(await work(createServiceClient(admin), { email: admin.email }));
   } catch (err) {
     if (err instanceof AdminOnlyError) {
       logFailure(tool, 'forbidden');

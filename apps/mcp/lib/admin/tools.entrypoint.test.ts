@@ -72,10 +72,32 @@ class FakeQuery implements PromiseLike<unknown> {
   }
 }
 
+// 뉴스레터 도구가 부르는 RPC 와 워커 호출을 흉내 낸다.
+const rpcState = { quiet: false, audience: 7, calls: [] as { name: string; args: Record<string, unknown> }[], invoked: [] as unknown[] };
+
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => {
     clientsCreated();
-    return { from: (table: string) => new FakeQuery(table) };
+    return {
+      from: (table: string) => new FakeQuery(table),
+      rpc: async (name: string, args: Record<string, unknown> = {}) => {
+        rpcState.calls.push({ name, args });
+        if (name === 'newsletter_is_quiet_hours') return { data: rpcState.quiet, error: null };
+        if (name === 'newsletter_audience') return { data: null, count: rpcState.audience, error: null };
+        if (name === 'newsletter_enqueue') {
+          if (rpcState.quiet) return { data: null, error: { message: 'newsletter_quiet_hours', code: 'P0001' } };
+          return { data: { campaign_id: 'camp-1', created: true, queued: 3, total_in_campaign: 3 }, error: null };
+        }
+        if (name === 'newsletter_enqueue_test') return { data: 'camp-test', error: null };
+        return { data: null, error: { message: `unexpected rpc ${name}` } };
+      },
+      functions: {
+        invoke: async (_name: string, opts: unknown) => {
+          rpcState.invoked.push(opts);
+          return { data: { claimed: 1, sent: 1, retry: 0, failed: 0 }, error: null };
+        },
+      },
+    };
   },
 }));
 
@@ -95,7 +117,8 @@ const NOTICE = 'notice-1';
 const GENERAL = 'general-1';
 const BODY_MARKER = 'SECRET-BODY-MARKER';
 
-const WRITE_TOOLS = ['notice_create', 'notice_update', 'notice_delete', 'notice_set_pin', 'poodle_comment', 'poodle_reply'];
+const NEWSLETTER_TOOLS = ['newsletter_preview', 'newsletter_test_send', 'newsletter_send'];
+const WRITE_TOOLS = ['notice_create', 'notice_update', 'notice_delete', 'notice_set_pin', 'poodle_comment', 'poodle_reply', ...NEWSLETTER_TOOLS];
 
 function seed() {
   for (const key of Object.keys(db)) delete db[key];
@@ -109,6 +132,12 @@ function seed() {
   ];
   db.comments = [{ id: 'comment-1', post_id: GENERAL, user_id: 'someone' }];
   db.replies = [];
+  db.newsletter_campaigns = [];
+  db.newsletter_deliveries = [];
+  rpcState.quiet = false;
+  rpcState.audience = 7;
+  rpcState.calls = [];
+  rpcState.invoked = [];
 }
 
 async function rpc(token: string, method: string, params?: unknown) {
@@ -151,7 +180,7 @@ afterEach(() => {
 });
 
 describe('도구 목록', () => {
-  it('admin에게만 쓰기 도구 6개가 보인다', async () => {
+  it('admin에게만 쓰기 도구 9개가 보인다', async () => {
     expect(await toolNames(ADMIN)).toEqual(expect.arrayContaining(WRITE_TOOLS));
     const member = await toolNames(MEMBER);
     expect(member.length).toBeGreaterThan(0);
@@ -176,6 +205,9 @@ describe('admin이 아니면 거부', () => {
     notice_set_pin: { postId: NOTICE, pinned: true, apply: true },
     poodle_comment: { postId: GENERAL, text: 'x', apply: true },
     poodle_reply: { commentId: 'comment-1', text: 'x', apply: true },
+    newsletter_preview: { kind: 'newsletter', subject: 's', bodyHtml: '<p>x</p>' },
+    newsletter_test_send: { kind: 'newsletter', subject: 's', bodyHtml: '<p>x</p>' },
+    newsletter_send: { kind: 'newsletter', subject: 's', bodyHtml: '<p>x</p>', apply: true },
   };
 
   it.each(WRITE_TOOLS)('%s: apply:true로 직접 호출해도 DB가 그대로이고 service role 클라이언트도 만들지 않는다', async (tool) => {
@@ -289,7 +321,10 @@ describe('호출 층 재확인', () => {
     const { registerNoticeTools } = await import('./register-notice-tools');
     type Handler = (args: Record<string, unknown>, extra: { authInfo?: AuthInfo }) => Promise<{ isError?: boolean; content: { text: string }[] }>;
     const handlers = new Map<string, Handler>();
-    registerNoticeTools({ tool: (name: string, _d: string, _s: unknown, h: Handler) => void handlers.set(name, h) } as never);
+    const { registerNewsletterTools } = await import('./register-newsletter-tools');
+    const fakeServer = { tool: (name: string, _d: string, _s: unknown, h: Handler) => void handlers.set(name, h) } as never;
+    registerNoticeTools(fakeServer);
+    registerNewsletterTools(fakeServer);
     expect([...handlers.keys()].sort()).toEqual([...WRITE_TOOLS].sort());
 
     const nonAdmins: (AuthInfo | undefined)[] = [
@@ -301,7 +336,7 @@ describe('호출 층 재확인', () => {
     const before = snapshot();
     for (const [name, handler] of handlers) {
       for (const authInfo of nonAdmins) {
-        const result = await handler({ postId: NOTICE, commentId: 'comment-1', boardId: BOARD, title: 't', bodyHtml: '<p>x</p>', text: 'x', pinned: true, apply: true }, { authInfo });
+        const result = await handler({ postId: NOTICE, commentId: 'comment-1', boardId: BOARD, title: 't', bodyHtml: '<p>x</p>', text: 'x', pinned: true, kind: 'newsletter', subject: 's', apply: true }, { authInfo });
         expect(result.isError, name).toBe(true);
         expect(result.content[0].text).toContain('Forbidden');
       }
@@ -309,5 +344,70 @@ describe('호출 층 재확인', () => {
     expect(snapshot()).toBe(before);
     expect(clientsCreated).not.toHaveBeenCalled();
     expect(errorLog.mock.calls.map((c) => c.join(' '))).toContain('[mcp-admin-tool] notice_create failed: forbidden');
+  });
+});
+
+describe('뉴스레터 발송 도구', () => {
+  const mail = { kind: 'newsletter', subject: '12월 소식', bodyHtml: '<p>본문</p><script>x()</script>' };
+  const enqueueCalls = () => rpcState.calls.filter((c) => c.name === 'newsletter_enqueue');
+
+  it('apply를 안 주면 미리보기다. 대상 수와 렌더된 메일을 보여 주고 대기열에 넣지 않는다', async () => {
+    const result = await call(ADMIN, 'newsletter_send', mail);
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain('PREVIEW');
+    expect(result.text).toContain('지금 대상 수: 7명');
+    expect(result.text).toContain('{{unsubscribe_url}}');
+    expect(result.text).not.toContain('<script>');
+    expect(enqueueCalls()).toHaveLength(0);
+  });
+
+  it('newsletter_preview는 apply 인자가 없고 언제나 미리보기다', async () => {
+    const result = await call(ADMIN, 'newsletter_preview', { ...mail, apply: true });
+    expect(result.text).toContain('PREVIEW');
+    expect(enqueueCalls()).toHaveLength(0);
+  });
+
+  it('apply:true면 공통 틀을 입힌 메일을 대기열에 넣는다', async () => {
+    const result = await call(ADMIN, 'newsletter_send', { ...mail, apply: true, limit: 50 });
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain('대기열에 넣었습니다');
+    const [call0] = enqueueCalls();
+    expect(call0.args.p_kind).toBe('newsletter');
+    expect(call0.args.p_limit).toBe(50);
+    expect(call0.args.p_html).toContain('{{unsubscribe_url}}');
+    expect(call0.args.p_html).not.toContain('<script>');
+    expect(String(call0.args.p_campaign_key)).toMatch(/^auto-newsletter-[0-9a-f]{32}$/);
+  });
+
+  it('같은 내용이면 같은 캠페인 키라서 두 번 호출해도 한 캠페인이다', async () => {
+    await call(ADMIN, 'newsletter_send', { ...mail, apply: true });
+    await call(ADMIN, 'newsletter_send', { ...mail, apply: true });
+    const [first, second] = enqueueCalls();
+    expect(first.args.p_campaign_key).toBe(second.args.p_campaign_key);
+  });
+
+  it('야간이면 apply:true를 거부하고 대기열에 넣지 않는다. 미리보기는 된다', async () => {
+    rpcState.quiet = true;
+    const refused = await call(ADMIN, 'newsletter_send', { ...mail, apply: true });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain('야간');
+    expect(enqueueCalls()).toHaveLength(0);
+    const preview = await call(ADMIN, 'newsletter_send', mail);
+    expect(preview.isError).toBe(false);
+    expect(preview.text).toContain('야간');
+  });
+
+  it('테스트 발송은 야간에도 되고 워커를 한 번 부른다', async () => {
+    rpcState.quiet = true;
+    const result = await call(ADMIN, 'newsletter_test_send', mail);
+    expect(result.isError).toBe(false);
+    expect(rpcState.calls.find((c) => c.name === 'newsletter_enqueue_test')?.args.p_admin_email).toBe(ADMIN);
+    expect(rpcState.invoked).toEqual([{ body: { action: 'tick', campaignId: 'camp-test' } }]);
+  });
+
+  it('본문이 비면 거부한다', async () => {
+    const result = await call(ADMIN, 'newsletter_send', { ...mail, bodyHtml: '<script>x()</script>', apply: true });
+    expect(result.isError).toBe(true);
+    expect(enqueueCalls()).toHaveLength(0);
   });
 });
