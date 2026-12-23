@@ -98,6 +98,7 @@ export const initSentry = (): void => {
     // 개발 환경(로컬, dev 서버로 띄우는 e2e)의 결함은 로컬에서 바로 드러나므로 Sentry로 보내지 않는다.
     enabled: !import.meta.env.DEV,
     environment: 'production',
+    release: import.meta.env.VITE_SENTRY_RELEASE || undefined,
     sendDefaultPii: true,
     integrations: [
       Sentry.reactRouterV6BrowserTracingIntegration({
