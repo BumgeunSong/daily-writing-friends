@@ -8,7 +8,7 @@ E2E는 저장소 루트의 `tests/` 한 곳과 루트 `playwright.config.ts` 하
 
 ```
 tests/
-├── data-flows/      # 로컬 DB에 실제로 쓰고 읽는 흐름 (CI에서 돈다)
+├── data-flows/      # 로컬 DB에 실제로 쓰고 읽는 흐름
 ├── e2e/             # 가입 OTP 같은 메일 여정과 그 헬퍼
 ├── fixtures/        # auth 픽스처, 시드된 도메인 ID(e2e-domain.json)
 ├── helpers/         # 에디터 조작, IME 시뮬레이션, 시드 정리
@@ -35,7 +35,7 @@ tests/
 루트에서 실행한다.
 
 ```bash
-pnpm e2e --project=chromium-data-flows        # CI와 같은 프로젝트
+pnpm e2e --project=chromium --project=chromium-no-auth --project=chromium-data-flows --project=chromium-non-member   # CI와 같은 프로젝트
 pnpm e2e tests/editor-korean-ime.spec.ts --project=chromium
 pnpm e2e --ui                                  # UI 모드
 pnpm e2e --headed                              # 브라우저 표시
@@ -66,22 +66,25 @@ pnpm e2e --project=chromium --repeat-each=10 --retries=0   # flaky 점검
 | 프로젝트 | 대상 | 세션 |
 |---|---|---|
 | `setup`, `cleanup` | `auth.setup.ts`, `auth.teardown.ts` | - |
-| `chromium`, `firefox`, `webkit`, `Mobile Chrome` | 루트 `tests/`의 spec | 멤버 |
+| `chromium` | 루트 `tests/`의 spec (CI) | 멤버 |
+| `firefox`, `webkit`, `Mobile Chrome` | 루트 `tests/`의 spec (로컬 전용) | 멤버 |
 | `chromium-no-auth` | `*.logged-out.spec.ts` | 없음 |
 | `chromium-data-flows` | `tests/data-flows/` (non-member 제외) | 멤버 |
 | `chromium-non-member` | `tests/data-flows/*.non-member.spec.ts` | 비멤버 |
 
 ## CI
 
-`.github/workflows/run-playwright.yml`이 PR마다 `chromium-data-flows`와 `chromium-non-member`만 실행한다. 그 밖의 spec은 CI에서 돌지 않는다.
+`.github/workflows/run-playwright.yml`이 PR마다 `chromium`, `chromium-no-auth`, `chromium-data-flows`, `chromium-non-member`를 실행한다. 엔진은 chromium 하나다. `firefox`, `webkit`, `Mobile Chrome` 프로젝트는 CI에서 돌지 않는다.
 
-`node scripts/e2e/check-collection.mjs`가 CI 프로젝트가 수집하지 않는 spec 파일을 찾아 실패시키고, 실제 실행 수가 수집 수와 다르면 실패시킨다. CI가 아직 돌릴 수 없는 spec은 이유와 함께 `tests/ci-uncollected.baseline.json`에 있고, 이 목록은 줄이기만 한다. 프로젝트에 `testIgnore`를 따로 주면 최상위 `testIgnore`를 대체한다(추가가 아니다).
+가입 OTP spec은 메일 확인이 켜져 있어야 한다. 저장소의 `supabase/config.toml`은 로컬 스모크 로그인을 위해 `enable_confirmations = false`이고, CI 워크플로가 실행 직전에 `[auth.email]` 구간만 `true`로 바꾼다. 시드 사용자는 admin API로 이미 확인된 상태라 이 설정에 기대지 않는다.
+
+`node scripts/e2e/check-collection.mjs`가 CI 프로젝트가 수집하지 않는 spec 파일을 찾아 실패시키고, 실제 실행 수가 수집 수와 다르면 실패시킨다. CI가 아직 돌릴 수 없는 spec은 이유와 함께 `tests/ci-uncollected.baseline.json`에 있고, 이 목록은 줄이기만 한다. 지금은 비어 있다. 프로젝트에 `testIgnore`를 따로 주면 최상위 `testIgnore`를 대체한다(추가가 아니다).
 
 ## 자주 만나는 문제
 
 - **다른 worktree의 dev 서버가 응답한다.** `webServer`는 로컬에서 `reuseExistingServer`라서 같은 포트에 떠 있는 서버를 그대로 쓴다. 변경이 안 보이면 `lsof -i :5174`로 확인하고 `E2E_PORT`를 바꾼다.
 - **실행 뒤 `tests/fixtures/e2e-domain.json`이 바뀐다.** 시드가 매번 새 ID를 쓴다. 커밋하지 않고 `git checkout`으로 되돌린다.
-- **가입 OTP spec이 "No OTP found"로 실패한다.** spec은 `supabase/config.toml`의 `[auth.email] enable_confirmations = true`를 전제하는데 설정이 `false`면 메일이 가지 않는다. 메일함은 Mailpit(`http://127.0.0.1:54324`)이다.
+- **가입 OTP spec이 "No OTP found"로 실패한다.** spec은 `[auth.email] enable_confirmations = true`를 전제하는데 로컬 `supabase/config.toml`은 `false`라서 로컬에서는 메일이 가지 않는다(CI는 실행 직전에 `true`로 바꾼다). 로컬에서 돌리려면 그 값을 임시로 `true`로 바꾸고 Supabase를 다시 시작한 뒤 되돌린다. 메일함은 Mailpit(`http://127.0.0.1:54324`)이다.
 - **이미지는 Supabase Storage로 올라간다.** spec은 요청을 가로채서(`page.route`) 실제 버킷 없이 돈다. `tests/avatar-resize.spec.ts`가 예시다.
 - **macOS에서 단축키가 먹지 않는다.** 에디터 단축키는 `Control`을 쓴다(`modPress`, `modShiftPress`). `Meta+Shift+Z`는 redo로 전달되지 않는다.
 

@@ -62,8 +62,9 @@ async function adminFetch(pathStr: string, options: RequestInit = {}) {
   return res;
 }
 
-async function upsert(table: string, rows: Record<string, unknown>[]) {
-  const res = await adminFetch(`/rest/v1/${table}`, {
+async function upsert(table: string, rows: Record<string, unknown>[], onConflict?: string) {
+  const query = onConflict ? `?on_conflict=${onConflict}` : '';
+  const res = await adminFetch(`/rest/v1/${table}${query}`, {
     method: 'POST',
     body: JSON.stringify(rows),
   });
@@ -155,7 +156,7 @@ async function seedActiveBoard(memberId: string) {
       board_id: DEFAULT_ACTIVE_BOARD_ID,
       permission: 'write',
     },
-  ]);
+  ], 'user_id,board_id');
   console.log(`  Board "${DEFAULT_ACTIVE_BOARD_ID}" and e2e@ write permission upserted`);
 }
 

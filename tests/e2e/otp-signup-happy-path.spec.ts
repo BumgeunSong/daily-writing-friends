@@ -10,7 +10,8 @@ import { clearMailpitInbox, readLatestOtpForEmail } from './utils/inbucket';
  * Prereqs:
  *   - Local Supabase running (`npm run supabase:start`).
  *   - Dev server running on port 5173 (`npm run dev:e2e`).
- *   - `enable_confirmations = true` in supabase/config.toml.
+ *   - `enable_confirmations = true` under [auth.email] in supabase/config.toml. The repo value is
+ *     false for local smoke logins; the CI workflow flips it before `supabase start`.
  */
 test.describe('OTP signup happy path', () => {
   test('new email signup arrives at /join/onboarding after OTP verify', async ({ page }) => {
