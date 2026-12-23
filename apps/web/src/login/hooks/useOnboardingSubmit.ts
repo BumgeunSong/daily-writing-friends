@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { addUserToBoardWaitingList } from '@/board/utils/boardUtils';
@@ -14,6 +14,7 @@ import {
 import type { AuthUser } from '@/shared/hooks/useAuth';
 import { useNavigate } from '@/shared/navigation';
 import { setMyNewsletterSubscription } from '@/user/external/newsletter.api';
+import { invalidateNewsletterState } from '@/user/hooks/useNewsletterSubscription';
 import { createUserIfNotExists, updateUser } from '@/user/external/user.api';
 
 interface SubmitDeps {
@@ -56,9 +57,11 @@ async function runSubmitStep(
 }
 
 /** 신청 자체와 따로 처리한다. 구독이 실패해도 신청은 끝난 상태이므로 막지 않고 알리기만 한다. */
-async function subscribeToNewsletter(): Promise<void> {
+async function subscribeToNewsletter(queryClient: QueryClient, userId: string): Promise<void> {
   try {
     await setMyNewsletterSubscription(true, 'signup_form');
+    // 설정 토글이 같은 상태를 읽으므로 캐시를 낡게 두지 않는다.
+    await invalidateNewsletterState(queryClient, userId);
   } catch (err) {
     console.error('newsletter subscribe failed', err);
     toast.error(NEWSLETTER_FAILED_MESSAGE);
@@ -106,7 +109,7 @@ export function useOnboardingSubmit({
 
       try {
         await runWrites(action, currentUser);
-        if (values.newsletter) await subscribeToNewsletter();
+        if (values.newsletter) await subscribeToNewsletter(queryClient, currentUser.uid);
         if (action.kind === 'updateThenWaitlist') {
           navigate(action.navigateTo.path, { state: action.navigateTo.state });
           // 이동한 뒤에 무효화한다. 온보딩 화면이 남은 채로 명단이 갱신되면 대기자 가드가 끼어든다.

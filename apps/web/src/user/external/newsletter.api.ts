@@ -4,8 +4,10 @@ import {
   type NewsletterLinkAction,
   type NewsletterLinkPurpose,
   type NewsletterStatus,
+  type NewsletterToggleResult,
   type NewsletterToggleSource,
   parseNewsletterStatus,
+  parseNewsletterToggleResult,
 } from '@/user/utils/newsletter';
 
 export interface NewsletterState {
@@ -32,13 +34,13 @@ export async function fetchNewsletterState(userId: string): Promise<NewsletterSt
 export async function setMyNewsletterSubscription(
   subscribed: boolean,
   source: NewsletterToggleSource,
-): Promise<NewsletterStatus> {
+): Promise<NewsletterToggleResult> {
   const { data, error } = await getSupabaseClient().rpc('set_my_newsletter_subscription', {
     p_subscribed: subscribed,
     p_source: source,
   });
   if (error) throw error;
-  return parseNewsletterStatus(data);
+  return parseNewsletterToggleResult(data);
 }
 
 const FUNCTION_NAME = 'newsletter-subscription';
@@ -46,6 +48,7 @@ const FUNCTION_NAME = 'newsletter-subscription';
 export type NewsletterLinkResult =
   | { kind: 'ok'; purpose: NewsletterLinkPurpose; status: NewsletterStatus }
   | { kind: 'invalid' }
+  | { kind: 'no_email' }
   | { kind: 'failed' };
 
 async function readErrorStatus(error: unknown): Promise<number | null> {
@@ -54,7 +57,8 @@ async function readErrorStatus(error: unknown): Promise<number | null> {
 
 function toResult(data: unknown, errorStatus: number | null, hasError: boolean): NewsletterLinkResult {
   if (hasError) {
-    // 4xx는 링크 문제(위조, 만료, 용도 불일치, 이메일 없음). 그 밖은 일시 장애다.
+    // 422는 링크는 맞지만 받을 이메일이 없는 계정. 그 밖의 4xx는 링크 문제(위조, 만료, 용도 불일치). 나머지는 일시 장애다.
+    if (errorStatus === 422) return { kind: 'no_email' };
     return errorStatus !== null && errorStatus >= 400 && errorStatus < 500 ? { kind: 'invalid' } : { kind: 'failed' };
   }
   const body = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;

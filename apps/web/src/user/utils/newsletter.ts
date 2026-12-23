@@ -7,6 +7,13 @@ export function parseNewsletterStatus(value: unknown): NewsletterStatus {
   return value === 'subscribed' || value === 'unsubscribed' || value === 'blocked' ? value : 'none';
 }
 
+/** 본인 토글의 결과. 이메일이 없으면 상태가 바뀌지 않으므로 'no_email'이다. */
+export type NewsletterToggleResult = NewsletterStatus | 'no_email';
+
+export function parseNewsletterToggleResult(value: unknown): NewsletterToggleResult {
+  return value === 'no_email' ? 'no_email' : parseNewsletterStatus(value);
+}
+
 export type NewsletterRowState =
   | 'loading'
   | 'error'
@@ -51,6 +58,8 @@ export type NewsletterLinkView =
   | 'already'
   | 'resubscribed'
   | 'blocked'
+  | 'no_email'
+  | 'retry'
   | 'invalid';
 
 /** 링크를 연 직후(GET) 상태로 첫 화면을 정한다. */

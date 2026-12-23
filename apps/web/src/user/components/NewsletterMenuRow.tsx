@@ -43,8 +43,12 @@ export function NewsletterMenuRow() {
     mutate(
       { subscribed, source: 'settings' },
       {
-        onSuccess: (status) => {
-          if (status === 'blocked') return;
+        onSuccess: (result) => {
+          if (result === 'no_email') {
+            toast.error('받을 이메일이 없어요. 이메일을 먼저 등록해 주세요', { position: 'bottom-center' });
+            return;
+          }
+          if (result === 'blocked') return;
           toast.success(subscribed ? '이제 뉴스레터를 보내 드릴게요' : '수신을 거부했어요', { position: 'bottom-center' });
         },
         onError: () => toast.error('저장하지 못했어요. 다시 시도해 주세요', { position: 'bottom-center' }),

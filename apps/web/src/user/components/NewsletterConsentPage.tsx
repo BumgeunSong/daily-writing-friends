@@ -12,7 +12,7 @@ export default function NewsletterConsentPage() {
   useNoIndexMeta();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { view, isSubmitting, hasActionError, submit } = useNewsletterLink(searchParams.get('token'), 'consent');
+  const { view, isSubmitting, hasActionError, submit, reload } = useNewsletterLink(searchParams.get('token'), 'consent');
 
   const goApp = { label: '매글프 앱으로 가기', variant: 'outline' as const, onClick: () => navigate('/') };
 
@@ -61,6 +61,26 @@ export default function NewsletterConsentPage() {
           title="이 주소로는 메일을 보낼 수 없어요"
           description="메일이 닿지 않아 보내기를 멈춘 주소예요. 도움이 필요하면 앱의 피드백으로 알려 주세요."
           actions={[goApp]}
+        />
+      );
+    case 'no_email':
+      return (
+        <NewsletterLinkCard
+          badge="mail"
+          title="받을 이메일이 등록되어 있지 않아요"
+          description="계정에 이메일이 없어서 처리할 수 없어요. 매글프 앱 설정에서 이메일을 등록해 주세요."
+          actions={[
+            { label: '설정으로 가기', variant: 'outline', onClick: () => navigate(ROUTES.USER_SETTINGS) },
+          ]}
+        />
+      );
+    case 'retry':
+      return (
+        <NewsletterLinkCard
+          badge="mail"
+          title="잠시 문제가 생겼어요"
+          description="링크를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."
+          actions={[{ label: '다시 시도', variant: 'outline', onClick: reload }]}
         />
       );
     default:

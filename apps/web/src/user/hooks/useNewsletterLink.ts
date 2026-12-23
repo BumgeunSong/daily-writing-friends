@@ -14,6 +14,8 @@ export interface NewsletterLinkState {
   /** 버튼을 눌렀지만 서버가 처리하지 못한 경우. 같은 화면에서 다시 누를 수 있다. */
   hasActionError: boolean;
   submit: (action: NewsletterLinkAction) => Promise<void>;
+  /** 일시 장애 화면의 "다시 시도". 상태 확인부터 다시 한다. */
+  reload: () => void;
 }
 
 /**
@@ -24,6 +26,7 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
   const [view, setView] = useState<NewsletterLinkView>(token ? 'loading' : 'invalid');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasActionError, setHasActionError] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     if (!token) {
@@ -37,14 +40,13 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
       if (result.kind === 'ok' && result.purpose === expectedPurpose) {
         setView(resolveInitialLinkView(expectedPurpose, result.status));
       } else {
-        // 일시 장애도 링크를 열 수 없는 화면으로 보낸다. 새로고침하면 다시 시도된다.
-        setView('invalid');
+        setView(result.kind === 'failed' ? 'retry' : 'invalid');
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [token, expectedPurpose]);
+  }, [token, expectedPurpose, reloadCount]);
 
   const submit = useCallback(
     async (action: NewsletterLinkAction) => {
@@ -55,10 +57,13 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
       setIsSubmitting(false);
       if (result.kind === 'ok') setView(resolveViewAfterAction(action, result.status));
       else if (result.kind === 'invalid') setView('invalid');
+      else if (result.kind === 'no_email') setView('no_email');
       else setHasActionError(true);
     },
     [token, isSubmitting],
   );
 
-  return { view, isSubmitting, hasActionError, submit };
+  const reload = useCallback(() => setReloadCount((n) => n + 1), []);
+
+  return { view, isSubmitting, hasActionError, submit, reload };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type NewsletterStatus,
   parseNewsletterStatus,
+  parseNewsletterToggleResult,
   resolveInitialLinkView,
   resolveNewsletterRow,
   resolveViewAfterAction,
@@ -18,6 +19,14 @@ describe('parseNewsletterStatus', () => {
     expect(parseNewsletterStatus('blocked')).toBe('blocked');
     expect(parseNewsletterStatus(null)).toBe('none');
     expect(parseNewsletterStatus('weird')).toBe('none');
+  });
+});
+
+describe('parseNewsletterToggleResult', () => {
+  it('이메일 없음은 미응답으로 뭉개지 않고 구분한다', () => {
+    expect(parseNewsletterToggleResult('no_email')).toBe('no_email');
+    expect(parseNewsletterToggleResult('subscribed')).toBe('subscribed');
+    expect(parseNewsletterToggleResult(null)).toBe('none');
   });
 });
 
