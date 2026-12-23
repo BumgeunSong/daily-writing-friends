@@ -11,6 +11,9 @@ name: Deploy Edge Functions to Production
 #   - delete-comment-image: called by DB triggers with a service_role JWT, same as above.
 #   - fairy-webhook: called by an external provider with no Supabase JWT, and
 #     authenticates by HMAC signature instead, so the gateway check is disabled.
+#   - newsletter-subscription: called by anonymous visitors (mail links) and mail apps
+#     (RFC 8058 one-click), so there is no Supabase JWT. It authenticates by a signed
+#     token (NEWSLETTER_TOKEN_SECRET), so the gateway check is disabled.
 # Deploying without the flag would reset a function to the default and break it.
 #
 # The CLI version is PINNED and kept in lockstep with supabase-migrate-prod.yml.
@@ -59,3 +62,6 @@ jobs:
 
       - name: Deploy delete-comment-image
         run: supabase functions deploy delete-comment-image --project-ref "$SUPABASE_PROJECT_ID"
+
+      - name: Deploy newsletter-subscription
+        run: supabase functions deploy newsletter-subscription --no-verify-jwt --project-ref "$SUPABASE_PROJECT_ID"
