@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { EDITOR_URL, EDITOR_AREA, EDITOR_OUTPUT } from './helpers/editor-helpers';
+import { toolbarButton, EDITOR_URL, EDITOR_AREA } from './helpers/editor-helpers';
 
 // 1x1 PNG. It must decode: the upload pipeline re-encodes the image before uploading and
 // refuses to upload bytes it cannot decode, so a truncated fixture never reaches the bucket.
@@ -56,7 +56,7 @@ async function setupMockUpload(page: import('@playwright/test').Page) {
   );
 }
 
-test.describe('Editor Image Upload (Mocked)', () => {
+test.describe('에디터 이미지 업로드(스토리지 모킹)', () => {
   test.beforeEach(async ({ page }) => {
     await setupMockUpload(page);
     await page.goto(EDITOR_URL);
@@ -67,9 +67,8 @@ test.describe('Editor Image Upload (Mocked)', () => {
     await page.click(EDITOR_AREA);
     const uploadRequest = waitForUploadRequest(page);
 
-    // Tiptap renders desktop + mobile toolbars — use .first() to avoid strict mode error
     const fileChooserPromise = page.waitForEvent('filechooser', { timeout: 5000 });
-    await page.locator('[data-testid="toolbar-image"]').first().click();
+    await toolbarButton(page, 'Insert Image').click();
     const fileChooser = await fileChooserPromise;
     await fileChooser.setFiles({ name: 'picked-image.png', mimeType: 'image/png', buffer: TEST_IMAGE_BUFFER });
 
@@ -77,7 +76,7 @@ test.describe('Editor Image Upload (Mocked)', () => {
     await expectUploadedImageInserted(page);
   });
 
-  test('clipboard paste inserts image', async ({ page }) => {
+  test('클립보드로 이미지를 붙여넣으면 이미지가 올라가 글에 들어간다', async ({ page }) => {
     await page.click(EDITOR_AREA);
 
     const fileBuffer = TEST_IMAGE_BUFFER;
@@ -114,7 +113,7 @@ test.describe('Editor Image Upload (Mocked)', () => {
     await expectUploadedImageInserted(page);
   });
 
-  test('drag and drop inserts image', async ({ page }) => {
+  test('이미지를 끌어다 놓으면 이미지가 올라가 글에 들어간다', async ({ page }) => {
     await page.click(EDITOR_AREA);
     const fileBuffer = TEST_IMAGE_BUFFER;
 
