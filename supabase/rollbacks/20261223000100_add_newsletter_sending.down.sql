@@ -8,11 +8,14 @@ DROP FUNCTION IF EXISTS public.newsletter_claim_batch(integer, uuid);
 DROP FUNCTION IF EXISTS public.newsletter_enqueue_test(text, text, text, text);
 DROP FUNCTION IF EXISTS public.newsletter_enqueue(text, text, text, text, text, text, integer);
 DROP FUNCTION IF EXISTS public.newsletter_audience(text);
-DROP FUNCTION IF EXISTS public.newsletter_email_is_blocked(text);
+DROP FUNCTION IF EXISTS public.newsletter_cancel(text, boolean);
+DROP FUNCTION IF EXISTS public.newsletter_consent_reminder_interval();
+DROP FUNCTION IF EXISTS public.newsletter_address_suppressed(text);
 DROP FUNCTION IF EXISTS public.newsletter_is_quiet_hours(timestamptz);
 DROP TABLE IF EXISTS public.newsletter_webhook_events;
 DROP TABLE IF EXISTS public.newsletter_deliveries;
 DROP TABLE IF EXISTS public.newsletter_campaigns;
+DROP INDEX IF EXISTS public.newsletter_subscriptions_address_idx;
 
 UPDATE public.newsletter_subscriptions
 SET status = 'unsubscribed', unsubscribed_at = coalesce(blocked_at, now()), unsubscribe_source = 'mail_link'

@@ -36,7 +36,10 @@ CREATE TABLE public.newsletter_campaigns (
   -- 공통 틀까지 입힌 HTML. 사용자별 링크 자리는 {{unsubscribe_url}}, {{consent_url}}.
   html TEXT NOT NULL,
   text_body TEXT NOT NULL,
+  -- 호출한 admin 의 이메일. 누가 보냈는지 추적한다.
   created_by TEXT NOT NULL,
+  -- 취소하면 시각이 찍힌다. 취소된 캠페인에는 사람을 더하지 않는다.
+  canceled_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -46,7 +49,7 @@ CREATE TABLE public.newsletter_deliveries (
   email TEXT NOT NULL,
   -- 최근 활동한 사람부터 보내려고 대기열에 넣을 때의 마지막 활동 시각을 적어 둔다.
   priority TIMESTAMPTZ,
-  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sending', 'sent', 'failed', 'skipped')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sending', 'sent', 'failed', 'skipped', 'canceled')),
   attempts INTEGER NOT NULL DEFAULT 0,
   next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   claimed_at TIMESTAMPTZ,
@@ -60,6 +63,9 @@ CREATE INDEX newsletter_deliveries_queue_idx
   ON public.newsletter_deliveries (next_attempt_at, priority DESC NULLS LAST)
   WHERE status IN ('pending', 'sending');
 CREATE INDEX newsletter_deliveries_user_idx ON public.newsletter_deliveries (user_id);
+-- 주소 단위 검사(수신 거부, 차단)가 구독 행을 순차 검색하지 않게 한다.
+CREATE INDEX newsletter_subscriptions_address_idx
+  ON public.newsletter_subscriptions (lower(btrim(email)));
 
 -- Resend 웹훅은 같은 이벤트를 다시 보낼 수 있다. svix-id 로 한 번만 처리한다.
 CREATE TABLE public.newsletter_webhook_events (
@@ -97,8 +103,9 @@ AS $$
       OR extract(hour FROM p_at AT TIME ZONE 'Asia/Seoul') < 8;
 $$;
 
--- 같은 주소가 반송이나 스팸 신고로 차단됐는가. 다른 회원 계정이 같은 주소를 써도 막는다.
-CREATE OR REPLACE FUNCTION public.newsletter_email_is_blocked(p_email text)
+-- 같은 주소로 수신 거부하거나 차단(반송, 스팸 신고)된 회원 계정이 하나라도 있는가.
+-- users.email 에는 UNIQUE 가 없어서 한 주소를 여러 계정이 쓸 수 있다. 거부와 차단은 계정이 아니라 주소(편지함)를 따른다.
+CREATE OR REPLACE FUNCTION public.newsletter_address_suppressed(p_email text)
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -106,16 +113,25 @@ SET search_path = ''
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.newsletter_subscriptions b
-    WHERE b.status = 'blocked' AND lower(btrim(b.email)) = lower(btrim(p_email))
+    WHERE b.status IN ('unsubscribed', 'blocked') AND lower(btrim(b.email)) = lower(btrim(p_email))
   );
 $$;
 
+-- 재동의 요청 상기 메일은 앞 요청이 나간 뒤 최소 이 간격을 둔다.
+CREATE OR REPLACE FUNCTION public.newsletter_consent_reminder_interval()
+RETURNS interval
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $$ SELECT interval '7 days' $$;
+
 -- ---------------------------------------------------------------------------
 -- 대상 계산.
---   newsletter      동의 완료(subscribed)한 회원 전체
---   consent_request 미응답(구독 행 없음) 회원. 한 사람에게 최대 두 번(첫 요청 + 상기 한 번)
--- 공통 조건: 한 번이라도 게시판 권한이 있었고, 이메일이 있고, 같은 주소가 차단되지 않았다.
--- 수신 거부와 차단 회원은 어느 종류에서도 빠진다.
+--   newsletter      동의 완료(subscribed)한 회원. 동의한 그 주소(구독 행 email)와 지금 users.email 이 같아야 한다.
+--   consent_request 미응답(구독 행 없음) 회원. 한 사람에게 최대 두 번(첫 요청 + 상기 한 번).
+--                   같은 종류의 대기 중 건이 있으면 빠지고, 상기는 앞 요청이 나간 뒤 7일 뒤부터다.
+-- 공통 조건: 한 번이라도 게시판 권한이 있었고, 이메일이 있다.
+-- 주소 단위: 같은 주소의 다른 계정이 수신 거부하거나 차단됐으면 빠진다. 같은 주소는 한 건으로 합친다(최근 활동한 계정).
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.newsletter_audience(p_kind text)
 RETURNS TABLE (user_id uuid, email text, last_active_at timestamptz)
@@ -124,36 +140,56 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT u.id,
-         btrim(u.email),
-         greatest(
-           (SELECT max(p.created_at) FROM public.posts p WHERE p.author_id = u.id),
-           (SELECT max(c.created_at) FROM public.comments c WHERE c.user_id = u.id)
-         )
-  FROM public.users u
-  LEFT JOIN public.newsletter_subscriptions s ON s.user_id = u.id
-  WHERE btrim(coalesce(u.email, '')) <> ''
-    AND EXISTS (SELECT 1 FROM public.user_board_permissions ubp WHERE ubp.user_id = u.id)
-    AND NOT public.newsletter_email_is_blocked(u.email)
-    AND CASE p_kind
-      WHEN 'newsletter' THEN s.status = 'subscribed'
-      WHEN 'consent_request' THEN
-        s.user_id IS NULL
-        AND (
-          SELECT count(*)
-          FROM public.newsletter_deliveries d
-          JOIN public.newsletter_campaigns c ON c.id = d.campaign_id
-          WHERE d.user_id = u.id AND c.kind = 'consent_request' AND d.status IN ('pending', 'sending', 'sent')
-        ) < 2
-      ELSE false
-    END;
+  SELECT DISTINCT ON (lower(btrim(c.email))) c.user_id, c.email, c.last_active_at
+  FROM (
+    SELECT u.id AS user_id,
+           btrim(u.email) AS email,
+           greatest(
+             (SELECT max(p.created_at) FROM public.posts p WHERE p.author_id = u.id),
+             (SELECT max(cm.created_at) FROM public.comments cm WHERE cm.user_id = u.id)
+           ) AS last_active_at
+    FROM public.users u
+    LEFT JOIN public.newsletter_subscriptions s ON s.user_id = u.id
+    WHERE btrim(coalesce(u.email, '')) <> ''
+      AND EXISTS (SELECT 1 FROM public.user_board_permissions ubp WHERE ubp.user_id = u.id)
+      AND NOT public.newsletter_address_suppressed(u.email)
+      AND CASE p_kind
+        WHEN 'newsletter' THEN
+          s.status = 'subscribed' AND lower(btrim(s.email)) = lower(btrim(u.email))
+        WHEN 'consent_request' THEN
+          s.user_id IS NULL
+          -- 같은 주소의 다른 계정이 이미 동의했으면 같은 편지함에 다시 묻지 않는다.
+          AND NOT EXISTS (
+            SELECT 1 FROM public.newsletter_subscriptions o
+            WHERE lower(btrim(o.email)) = lower(btrim(u.email))
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM public.newsletter_deliveries d
+            JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
+            WHERE d.user_id = u.id AND k.kind = 'consent_request' AND d.status IN ('pending', 'sending')
+          )
+          AND (
+            SELECT count(*) FROM public.newsletter_deliveries d
+            JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
+            WHERE d.user_id = u.id AND k.kind = 'consent_request' AND d.status IN ('pending', 'sending', 'sent')
+          ) < 2
+          AND NOT EXISTS (
+            SELECT 1 FROM public.newsletter_deliveries d
+            JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
+            WHERE d.user_id = u.id AND k.kind = 'consent_request' AND d.status = 'sent'
+              AND d.sent_at > now() - public.newsletter_consent_reminder_interval()
+          )
+        ELSE false
+      END
+  ) c
+  ORDER BY lower(btrim(c.email)), c.last_active_at DESC NULLS LAST, c.user_id;
 $$;
 
 -- ---------------------------------------------------------------------------
 -- 대기열에 넣기. 같은 campaign_key 로 다시 부르면 새로 들어갈 사람만 더한다(멱등).
--- p_limit 은 이 캠페인 대기열의 총 인원 상한이다(이번에 더할 인원이 아니다). 같은 호출을 다시 해도 늘지 않는다.
+-- p_limit 은 필수이고, 이 캠페인 대기열의 총 인원 상한이다(이번에 더할 인원이 아니다). 같은 호출을 다시 해도 늘지 않는다.
 -- 최근 활동한 사람부터 채우고, 나중에 같은 키로 더 큰 p_limit 을 주면 모자란 만큼만 더한다.
--- 같은 키인데 종류, 제목, 본문이 다르면 거부한다.
+-- 같은 키인데 종류, 제목, 본문이 다르면 거부한다. 취소된 캠페인에는 더하지 않는다.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.newsletter_enqueue(
   p_campaign_key text,
@@ -162,7 +198,7 @@ CREATE OR REPLACE FUNCTION public.newsletter_enqueue(
   p_html text,
   p_text text,
   p_created_by text,
-  p_limit integer DEFAULT NULL
+  p_limit integer
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -180,7 +216,7 @@ BEGIN
   IF p_kind NOT IN ('newsletter', 'consent_request') THEN
     RAISE EXCEPTION 'invalid kind: %', p_kind USING ERRCODE = '22023';
   END IF;
-  IF p_limit IS NOT NULL AND p_limit < 1 THEN
+  IF p_limit IS NULL OR p_limit < 1 THEN
     RAISE EXCEPTION 'invalid limit: %', p_limit USING ERRCODE = '22023';
   END IF;
   IF public.newsletter_is_quiet_hours() THEN
@@ -195,6 +231,9 @@ BEGIN
     IF v_campaign.kind <> p_kind OR v_campaign.subject <> p_subject OR v_campaign.html <> p_html THEN
       RAISE EXCEPTION 'newsletter_campaign_key_conflict' USING ERRCODE = 'P0001';
     END IF;
+    IF v_campaign.canceled_at IS NOT NULL THEN
+      RAISE EXCEPTION 'newsletter_campaign_canceled' USING ERRCODE = 'P0001';
+    END IF;
   ELSE
     INSERT INTO public.newsletter_campaigns (campaign_key, kind, subject, html, text_body, created_by)
     VALUES (p_campaign_key, p_kind, p_subject, p_html, p_text, p_created_by)
@@ -203,14 +242,15 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO v_existing FROM public.newsletter_deliveries WHERE campaign_id = v_campaign.id;
-  v_room := CASE WHEN p_limit IS NULL THEN NULL ELSE greatest(p_limit - v_existing, 0) END;
+  v_room := greatest(p_limit - v_existing, 0);
 
   WITH picked AS (
     SELECT a.user_id, a.email, a.last_active_at
     FROM public.newsletter_audience(p_kind) a
     WHERE NOT EXISTS (
       SELECT 1 FROM public.newsletter_deliveries d
-      WHERE d.campaign_id = v_campaign.id AND d.user_id = a.user_id
+      WHERE d.campaign_id = v_campaign.id
+        AND (d.user_id = a.user_id OR lower(btrim(d.email)) = lower(btrim(a.email)))
     )
     ORDER BY a.last_active_at DESC NULLS LAST, a.user_id
     LIMIT v_room
@@ -229,6 +269,49 @@ BEGIN
     'created', v_created,
     'queued', v_queued,
     'total_in_campaign', v_total
+  );
+END;
+$$;
+
+-- 캠페인 취소(킬 스위치). 아직 보내지 않은 건(pending)만 canceled 로 바꾼다. 이미 보낸 건과 전송 중인 건은 그대로다.
+-- 야간에도 된다. campaign_key 나 campaign id 문자열 중 하나로 찾는다.
+CREATE OR REPLACE FUNCTION public.newsletter_cancel(p_campaign text, p_apply boolean DEFAULT false)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_campaign public.newsletter_campaigns%ROWTYPE;
+  v_pending integer;
+BEGIN
+  SELECT * INTO v_campaign FROM public.newsletter_campaigns
+  WHERE campaign_key = p_campaign OR id::text = p_campaign
+  ORDER BY (campaign_key = p_campaign) DESC
+  LIMIT 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'newsletter_campaign_not_found' USING ERRCODE = 'P0001';
+  END IF;
+  IF v_campaign.kind = 'test' THEN
+    RAISE EXCEPTION 'newsletter_campaign_not_found' USING ERRCODE = 'P0001';
+  END IF;
+
+  SELECT count(*) INTO v_pending FROM public.newsletter_deliveries WHERE campaign_id = v_campaign.id AND status = 'pending';
+  IF p_apply THEN
+    UPDATE public.newsletter_campaigns SET canceled_at = coalesce(canceled_at, now()) WHERE id = v_campaign.id;
+    UPDATE public.newsletter_deliveries
+    SET status = 'canceled', error = 'canceled by admin'
+    WHERE campaign_id = v_campaign.id AND status = 'pending';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'campaign_id', v_campaign.id,
+    'campaign_key', v_campaign.campaign_key,
+    'subject', v_campaign.subject,
+    'pending', v_pending,
+    'sending', (SELECT count(*) FROM public.newsletter_deliveries WHERE campaign_id = v_campaign.id AND status = 'sending'),
+    'sent', (SELECT count(*) FROM public.newsletter_deliveries WHERE campaign_id = v_campaign.id AND status = 'sent'),
+    'applied', p_apply
   );
 END;
 $$;
@@ -270,10 +353,13 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- 워커가 묶음을 가져간다. 한 번에 p_limit 건.
---   1. 이미 대상이 아니게 된 건은 보내지 않고 skipped 로 닫는다(대기 중에 수신 거부했거나 차단된 경우).
---   2. 야간에는 테스트만 가져간다. 나머지는 대기열에 그대로 두고 8시 이후에 이어서 보낸다.
---   3. 중간에 끊겨 sending 으로 남은 건은 10분 뒤 다시 가져간다. 시도가 한도(3)를 넘었으면 failed 로 닫는다.
--- FOR UPDATE SKIP LOCKED 라서 워커가 겹쳐 돌아도 같은 건을 두 번 가져가지 않는다.
+--   1. 야간에는 테스트만 가져간다. 나머지는 대기열에 그대로 두고 8시 이후에 이어서 보낸다.
+--   2. 후보(pending, 또는 10분 넘게 멈춘 sending)를 FOR UPDATE SKIP LOCKED 로 p_limit 건만 잡는다.
+--      워커가 겹쳐 돌아도 같은 건을 두 번 가져가지 않는다.
+--   3. 잡은 후보에만 보내기 직전 재검사를 한다(pending 이든 멈춘 sending 이든 같다). 더 이상 대상이 아니면
+--      보내지 않고 skipped 로 닫는다: 수신 거부, 차단(주소 단위), 구독 행의 주소와 다른 주소, 재동의 요청 후 이미 응답.
+--   4. 멈춘 sending 중 시도가 한도(3)를 넘은 건은 failed 로 닫는다.
+-- 재검사가 후보 행에만 걸려서 대기열이 길어져도 한 번의 비용은 p_limit 에 비례한다.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.newsletter_claim_batch(p_limit integer, p_campaign_id uuid DEFAULT NULL)
 RETURNS TABLE (
@@ -297,31 +383,13 @@ BEGIN
     RAISE EXCEPTION 'invalid limit: %', p_limit USING ERRCODE = '22023';
   END IF;
 
-  -- 끊겨서 한도를 넘긴 건
   UPDATE public.newsletter_deliveries d
   SET status = 'failed', error = coalesce(d.error, 'stale claim after max attempts')
   WHERE d.status = 'sending' AND d.claimed_at < now() - interval '10 minutes' AND d.attempts >= 3;
 
-  -- 더 이상 대상이 아닌 건. 뉴스레터는 구독 중이 아니거나, 재동의 요청은 이미 응답했거나, 주소가 차단됐을 때다.
-  UPDATE public.newsletter_deliveries d
-  SET status = 'skipped', error = 'no longer eligible'
-  FROM public.newsletter_campaigns c
-  WHERE c.id = d.campaign_id
-    AND d.status = 'pending'
-    AND c.kind IN ('newsletter', 'consent_request')
-    AND (
-      public.newsletter_email_is_blocked(d.email)
-      OR (c.kind = 'newsletter' AND NOT EXISTS (
-        SELECT 1 FROM public.newsletter_subscriptions s WHERE s.user_id = d.user_id AND s.status = 'subscribed'
-      ))
-      OR (c.kind = 'consent_request' AND EXISTS (
-        SELECT 1 FROM public.newsletter_subscriptions s WHERE s.user_id = d.user_id
-      ))
-    );
-
   RETURN QUERY
   WITH picked AS (
-    SELECT d.campaign_id, d.user_id
+    SELECT d.campaign_id, d.user_id, d.email, c.kind
     FROM public.newsletter_deliveries d
     JOIN public.newsletter_campaigns c ON c.id = d.campaign_id
     WHERE (
@@ -333,11 +401,37 @@ BEGIN
     ORDER BY (c.kind = 'test') DESC, d.priority DESC NULLS LAST, d.created_at, d.user_id
     LIMIT p_limit
     FOR UPDATE OF d SKIP LOCKED
+  ), checked AS (
+    SELECT pk.campaign_id, pk.user_id,
+      (
+        pk.kind = 'test'
+        OR (
+          NOT public.newsletter_address_suppressed(pk.email)
+          AND CASE pk.kind
+            WHEN 'newsletter' THEN EXISTS (
+              SELECT 1 FROM public.newsletter_subscriptions s
+              WHERE s.user_id = pk.user_id AND s.status = 'subscribed' AND lower(btrim(s.email)) = lower(btrim(pk.email))
+            )
+            WHEN 'consent_request' THEN NOT EXISTS (
+              SELECT 1 FROM public.newsletter_subscriptions s
+              WHERE s.user_id = pk.user_id OR lower(btrim(s.email)) = lower(btrim(pk.email))
+            )
+            ELSE false
+          END
+        )
+      ) AS eligible
+    FROM picked pk
+  ), skipped AS (
+    UPDATE public.newsletter_deliveries d
+    SET status = 'skipped', error = 'no longer eligible'
+    FROM checked ck
+    WHERE d.campaign_id = ck.campaign_id AND d.user_id = ck.user_id AND NOT ck.eligible
+    RETURNING 1
   ), claimed AS (
     UPDATE public.newsletter_deliveries d
     SET status = 'sending', attempts = d.attempts + 1, claimed_at = now()
-    FROM picked
-    WHERE d.campaign_id = picked.campaign_id AND d.user_id = picked.user_id
+    FROM checked ck
+    WHERE d.campaign_id = ck.campaign_id AND d.user_id = ck.user_id AND ck.eligible
     RETURNING d.campaign_id, d.user_id, d.email, d.attempts
   )
   SELECT cl.campaign_id, cl.user_id, cl.email, c.kind, c.subject, c.html, c.text_body, cl.attempts
@@ -433,7 +527,9 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.newsletter_is_quiet_hours(timestamptz) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.newsletter_email_is_blocked(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.newsletter_address_suppressed(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.newsletter_consent_reminder_interval() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.newsletter_cancel(text, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.newsletter_audience(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.newsletter_enqueue(text, text, text, text, text, text, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.newsletter_enqueue_test(text, text, text, text) FROM PUBLIC, anon, authenticated;
@@ -441,7 +537,9 @@ REVOKE ALL ON FUNCTION public.newsletter_claim_batch(integer, uuid) FROM PUBLIC,
 REVOKE ALL ON FUNCTION public.newsletter_complete_delivery(uuid, uuid, boolean, text, boolean) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.newsletter_block_addresses(text, text, text[], text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.newsletter_is_quiet_hours(timestamptz) TO service_role;
-GRANT EXECUTE ON FUNCTION public.newsletter_email_is_blocked(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.newsletter_address_suppressed(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.newsletter_consent_reminder_interval() TO service_role;
+GRANT EXECUTE ON FUNCTION public.newsletter_cancel(text, boolean) TO service_role;
 GRANT EXECUTE ON FUNCTION public.newsletter_audience(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.newsletter_enqueue(text, text, text, text, text, text, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.newsletter_enqueue_test(text, text, text, text) TO service_role;

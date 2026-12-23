@@ -14,6 +14,18 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- 야간이거나 보낼 건이 없으면 Edge Function 을 깨우지 않는다(월 4만 번의 빈 호출을 줄인다).
+  IF public.newsletter_is_quiet_hours() THEN
+    RETURN;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.newsletter_deliveries d
+    WHERE (d.status = 'pending' AND d.next_attempt_at <= now())
+       OR (d.status = 'sending' AND d.claimed_at < now() - interval '10 minutes' AND d.attempts < 3)
+  ) THEN
+    RETURN;
+  END IF;
+
   PERFORM net.http_post(
     url := get_app_config('edge_function_url') || '/newsletter-send',
     headers := jsonb_build_object(

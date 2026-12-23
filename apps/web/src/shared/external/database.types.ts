@@ -465,6 +465,7 @@ export type Database = {
       newsletter_campaigns: {
         Row: {
           campaign_key: string
+          canceled_at: string | null
           created_at: string
           created_by: string
           html: string
@@ -475,6 +476,7 @@ export type Database = {
         }
         Insert: {
           campaign_key: string
+          canceled_at?: string | null
           created_at?: string
           created_by: string
           html: string
@@ -485,6 +487,7 @@ export type Database = {
         }
         Update: {
           campaign_key?: string
+          canceled_at?: string | null
           created_at?: string
           created_by?: string
           html?: string
@@ -1370,6 +1373,10 @@ export type Database = {
       get_app_config: { Args: { config_key: string }; Returns: string }
       has_board_access: { Args: { p_board_id: string }; Returns: boolean }
       is_maegeul_poodle: { Args: { p_user_id: string }; Returns: boolean }
+      newsletter_address_suppressed: {
+        Args: { p_email: string }
+        Returns: boolean
+      }
       newsletter_apply: {
         Args: { p_action: string; p_source: string; p_user_id: string }
         Returns: string
@@ -1390,6 +1397,10 @@ export type Database = {
           p_svix_id: string
         }
         Returns: number
+      }
+      newsletter_cancel: {
+        Args: { p_apply?: boolean; p_campaign: string }
+        Returns: Json
       }
       newsletter_claim_batch: {
         Args: { p_campaign_id?: string; p_limit: number }
@@ -1414,17 +1425,14 @@ export type Database = {
         }
         Returns: string
       }
-      newsletter_email_is_blocked: {
-        Args: { p_email: string }
-        Returns: boolean
-      }
+      newsletter_consent_reminder_interval: { Args: never; Returns: string }
       newsletter_enqueue: {
         Args: {
           p_campaign_key: string
           p_created_by: string
           p_html: string
           p_kind: string
-          p_limit?: number
+          p_limit: number
           p_subject: string
           p_text: string
         }
