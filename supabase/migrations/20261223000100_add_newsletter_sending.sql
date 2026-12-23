@@ -163,21 +163,22 @@ AS $$
             SELECT 1 FROM public.newsletter_subscriptions o
             WHERE lower(btrim(o.email)) = lower(btrim(u.email))
           )
+          -- 대기, 횟수, 간격은 계정이 아니라 주소(deliveries.email) 기준이다. 영구 실패(failed)도 한 번 보낸 것으로 센다.
           AND NOT EXISTS (
             SELECT 1 FROM public.newsletter_deliveries d
             JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
-            WHERE d.user_id = u.id AND k.kind = 'consent_request' AND d.status IN ('pending', 'sending')
+            WHERE lower(btrim(d.email)) = lower(btrim(u.email)) AND k.kind = 'consent_request' AND d.status IN ('pending', 'sending')
           )
           AND (
             SELECT count(*) FROM public.newsletter_deliveries d
             JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
-            WHERE d.user_id = u.id AND k.kind = 'consent_request' AND d.status IN ('pending', 'sending', 'sent')
+            WHERE lower(btrim(d.email)) = lower(btrim(u.email)) AND k.kind = 'consent_request' AND d.status IN ('pending', 'sending', 'sent', 'failed')
           ) < 2
           AND NOT EXISTS (
             SELECT 1 FROM public.newsletter_deliveries d
             JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
-            WHERE d.user_id = u.id AND k.kind = 'consent_request' AND d.status = 'sent'
-              AND d.sent_at > now() - public.newsletter_consent_reminder_interval()
+            WHERE lower(btrim(d.email)) = lower(btrim(u.email)) AND k.kind = 'consent_request' AND d.status IN ('sent', 'failed')
+              AND coalesce(d.sent_at, d.claimed_at, d.created_at) > now() - public.newsletter_consent_reminder_interval()
           )
         ELSE false
       END
@@ -190,6 +191,7 @@ $$;
 -- p_limit 은 필수이고, 이 캠페인 대기열의 총 인원 상한이다(이번에 더할 인원이 아니다). 같은 호출을 다시 해도 늘지 않는다.
 -- 최근 활동한 사람부터 채우고, 나중에 같은 키로 더 큰 p_limit 을 주면 모자란 만큼만 더한다.
 -- 같은 키인데 종류, 제목, 본문이 다르면 거부한다. 취소된 캠페인에는 더하지 않는다.
+-- 뉴스레터는 같은 제목, 본문의 다른 캠페인에서 이미 sent 인 주소를 뺀다(취소 뒤 새 키로 이어 보내기).
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.newsletter_enqueue(
   p_campaign_key text,
@@ -252,6 +254,16 @@ BEGIN
       WHERE d.campaign_id = v_campaign.id
         AND (d.user_id = a.user_id OR lower(btrim(d.email)) = lower(btrim(a.email)))
     )
+      -- 취소 뒤 새 키로 같은 제목, 본문을 다시 부르면 이미 받은 주소는 뺀다(뉴스레터만. 재동의 상기는 같은 본문이어도 된다).
+      AND (
+        p_kind <> 'newsletter'
+        OR NOT EXISTS (
+          SELECT 1 FROM public.newsletter_deliveries d
+          JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
+          WHERE d.status = 'sent' AND k.kind = p_kind AND k.subject = p_subject AND k.html = p_html
+            AND lower(btrim(d.email)) = lower(btrim(a.email))
+        )
+      )
     ORDER BY a.last_active_at DESC NULLS LAST, a.user_id
     LIMIT v_room
   ), ins AS (
@@ -396,6 +408,7 @@ BEGIN
         (d.status = 'pending' AND d.next_attempt_at <= now())
         OR (d.status = 'sending' AND d.claimed_at < now() - interval '10 minutes' AND d.attempts < 3)
       )
+      AND c.canceled_at IS NULL
       AND (p_campaign_id IS NULL OR d.campaign_id = p_campaign_id)
       AND (NOT v_quiet OR c.kind = 'test')
     ORDER BY (c.kind = 'test') DESC, d.priority DESC NULLS LAST, d.created_at, d.user_id
