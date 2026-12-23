@@ -251,7 +251,7 @@ describe('contentUtils', () => {
       const content = 'Check out https://example.com';
       const result = renderCommentBodyHtml(content);
 
-      expect(result).toContain('<a href="https://example.com"');
+      expect(result).toContain('<a href="https://example.com/"');
       expect(result).toContain('rel="noopener noreferrer"');
     });
 
@@ -309,13 +309,11 @@ describe('contentUtils', () => {
       expect(result).toContain('@alice');
     });
 
-    it('preserves the mention markup instead of mangling it through URL/quote regexes', () => {
-      // A raw URL next to a mention would be rewritten by the legacy plaintext
-      // path; the mention path must leave both the URL text and the chip intact.
+    it('links a raw URL and keeps the mention chip intact next to it', () => {
       const content = `<p>see https://example.com ${mentionSpan('u2', 'bob')}</p>`;
       const result = renderMentionBodyHtml(content);
 
-      expect(result).not.toContain('<a href="https://example.com"');
+      expect(result).toContain('<a href="https://example.com/"');
       expect(result).toContain('href="/user/u2"');
       expect(result).toContain('@bob');
     });
@@ -374,11 +372,11 @@ describe('contentUtils', () => {
       expect(result).toContain('@dave');
     });
 
-    it('does not linkify raw URLs on the mention path', () => {
+    it('linkifies raw URLs on the mention path', () => {
       const content = `<p>visit https://example.com ${mentionSpan('u10', 'erin')}</p>`;
       const result = renderCommentContentHtml(content, emptyDoc);
 
-      expect(result).not.toContain('<a href="https://example.com"');
+      expect(result).toContain('<a href="https://example.com/"');
       expect(result).toContain('href="/user/u10"');
     });
 
@@ -387,7 +385,7 @@ describe('contentUtils', () => {
       // body must not lose URL/quote handling just because contentJson lingers.
       const result = renderCommentContentHtml('see https://example.com', emptyDoc);
 
-      expect(result).toContain('<a href="https://example.com"');
+      expect(result).toContain('<a href="https://example.com/"');
     });
   });
 
