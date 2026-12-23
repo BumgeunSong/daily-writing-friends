@@ -301,7 +301,7 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     expect(onInsert).toHaveBeenCalledTimes(1);
     const insertedBody = onInsert.mock.calls[0][0];
     expect(insertedBody.title).toBe('앨리스님의 3줄 쓰기');
-    expect(insertedBody.visibility).toBe('public');
+    expect(insertedBody.visibility).toBe('board');
     expect(insertedBody.content).toBe(
       '<blockquote><p>질문1</p></blockquote><p>답변1</p>' +
         '<blockquote><p>질문2</p></blockquote><p>답변2</p>' +
@@ -393,7 +393,7 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
 
     const { searchParams } = onRequest.mock.calls[0][0] as URL;
     expect(searchParams.get('author_id')).toBe('eq.alice');
-    expect(searchParams.get('visibility')).toBe('eq.public');
+    expect(searchParams.get('visibility')).toBe('neq.private');
     expect(searchParams.get('limit')).toBe('10');
     expect(searchParams.get('created_at')).toBe('gte.2026-10-08T00:00:00.000Z');
   });

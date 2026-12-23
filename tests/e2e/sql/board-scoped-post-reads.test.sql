@@ -39,8 +39,8 @@ VALUES ('b0000000-0000-0000-0000-000000000001'::uuid, 'board-current', 'write');
 
 INSERT INTO public.posts (id, board_id, author_id, author_name, title, content, visibility)
 VALUES
-  ('post-current-public',  'board-current', 'b0000000-0000-0000-0000-000000000001'::uuid, 'Member', 'Current public',  'body', 'public'),
-  ('post-past-public',     'board-past',    'b0000000-0000-0000-0000-000000000003'::uuid, 'Alum',   'Past public',     'body', 'public'),
+  ('post-current-public',  'board-current', 'b0000000-0000-0000-0000-000000000001'::uuid, 'Member', 'Current public',  'body', 'board'),
+  ('post-past-public',     'board-past',    'b0000000-0000-0000-0000-000000000003'::uuid, 'Alum',   'Past public',     'body', 'board'),
   ('post-past-private',    'board-past',    'b0000000-0000-0000-0000-000000000003'::uuid, 'Alum',   'Past private',    'body', 'private');
 
 INSERT INTO public.comments (id, post_id, user_id, user_name, content)
@@ -135,7 +135,7 @@ SET LOCAL request.jwt.claims = '{"sub":"b0000000-0000-0000-0000-000000000002","r
 DO $$
 BEGIN
   INSERT INTO public.posts (id, board_id, author_id, author_name, title, content, visibility)
-  VALUES ('post-intruder', 'board-current', 'b0000000-0000-0000-0000-000000000002'::uuid, 'Outsider', 'Nope', 'body', 'public');
+  VALUES ('post-intruder', 'board-current', 'b0000000-0000-0000-0000-000000000002'::uuid, 'Outsider', 'Nope', 'body', 'board');
   RAISE EXCEPTION 'expected RLS to reject a non-member INSERT into posts';
 EXCEPTION WHEN insufficient_privilege THEN
   NULL;

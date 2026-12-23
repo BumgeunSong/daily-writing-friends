@@ -13,7 +13,7 @@ export interface PostRow {
   title: string;
   content_preview: string | null;
   thumbnail_image_url: string | null;
-  visibility: 'public' | 'private';
+  visibility: 'members' | 'board' | 'private';
   count_of_comments: number;
   count_of_replies: number;
   count_of_likes: number;
@@ -34,7 +34,7 @@ export function makePostRow(overrides: Partial<PostRow> = {}): PostRow {
     title: 'Test post',
     content_preview: 'body',
     thumbnail_image_url: null,
-    visibility: 'public',
+    visibility: 'board',
     count_of_comments: 0,
     count_of_replies: 0,
     count_of_likes: 0,

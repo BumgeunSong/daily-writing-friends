@@ -13,7 +13,7 @@ const makePost = (overrides: Partial<Post> = {}): Post => ({
   title: 'Test',
   content: '',
   thumbnailImageURL: null,
-  visibility: PostVisibility.PUBLIC,
+  visibility: PostVisibility.BOARD,
   createdAt: { toDate: () => new Date('2026-04-20') } as Post['createdAt'],
   countOfComments: 0,
   countOfReplies: 0,

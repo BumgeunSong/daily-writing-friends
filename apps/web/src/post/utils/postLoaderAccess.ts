@@ -1,3 +1,5 @@
+import type { Post } from '@/post/model/Post';
+import { isReadableWithoutBoardAccess } from '@/post/utils/postVisibility';
 import { SupabaseNetworkError } from '@/shared/external/supabaseClient';
 import type { User } from '@/user/model/User';
 
@@ -28,6 +30,21 @@ export function checkBoardAccess(
   const permission = userData.boardPermissions?.[boardId];
   if (permission !== 'read' && permission !== 'write') return 'no-permission';
   return null;
+}
+
+/**
+ * 게시판 권한이 없는 회원이 글 주소로 들어왔을 때의 판정.
+ * 글이 '모든 회원' 범위로 읽혔을 때만 막지 않는다. 글이 안 읽히거나(null) 그 외 범위면 권한 오류를 유지한다.
+ * 같은 기수만/나만 글은 DB 뷰가 이 회원에게 행을 주지 않으므로 post는 null로 온다.
+ * 이 함수는 UI 쪽 이중 확인이고, 실제 접근 통제는 DB(RLS와 posts_detail)가 한다.
+ */
+export function resolveAccessDenial(
+  denial: BoardAccessDenial | null,
+  post: Pick<Post, 'visibility'> | null,
+): BoardAccessDenial | null {
+  if (denial === null) return null;
+  if (denial === 'no-permission' && post && isReadableWithoutBoardAccess(post.visibility)) return null;
+  return denial;
 }
 
 export function buildAccessDenialResponse(denial: BoardAccessDenial): Response {

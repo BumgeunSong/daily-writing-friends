@@ -73,7 +73,7 @@ function registerReadTools(server: McpServer) {
 
   server.tool(
     'list_board_posts',
-    'List posts written in the boards (cohorts) I have joined, including past ones. Filter by board title or author name. Private posts of other people are never included.',
+    'List posts written in the boards (cohorts) I have joined, including past ones. Filter by board title or author name. Only posts from boards I have joined are listed, and private posts of other people are never included.',
     {
       board: z.string().optional().describe('Filter by board title (partial match)'),
       author: z.string().optional().describe('Filter by author display name (partial match)'),
@@ -90,7 +90,7 @@ function registerReadTools(server: McpServer) {
 
   server.tool(
     'get_post_content',
-    'Read the full content of a specific post. Use postId from get_my_posts, list_board_posts or search_posts results. Only posts I am allowed to read are returned.',
+    'Read the full content of a specific post. Use postId from get_my_posts, list_board_posts or search_posts results. Only posts I am allowed to read are returned: posts in my boards, plus posts any member may read (shared with all members) even from boards I have not joined.',
     {
       postId: z.string().describe('The post ID to read'),
     },

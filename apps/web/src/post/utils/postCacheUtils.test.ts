@@ -42,7 +42,7 @@ const makePost = (over: Partial<Post> = {}): Post => ({
   countOfReplies: 0,
   countOfLikes: 0,
   createdAt: createTimestamp(new Date('2026-01-01T00:00:00Z')),
-  visibility: PostVisibility.PUBLIC,
+  visibility: PostVisibility.BOARD,
   ...over,
 });
 

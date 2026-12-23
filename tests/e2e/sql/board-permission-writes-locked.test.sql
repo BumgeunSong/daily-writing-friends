@@ -28,7 +28,7 @@ INSERT INTO public.user_board_permissions (user_id, board_id, permission)
 VALUES ('d0000000-0000-0000-0000-000000000002'::uuid, 'locked-board', 'write');
 
 INSERT INTO public.posts (id, board_id, author_id, author_name, title, content, visibility)
-VALUES ('post-locked', 'locked-board', 'd0000000-0000-0000-0000-000000000002'::uuid, 'Member', 'Members only', 'body', 'public');
+VALUES ('post-locked', 'locked-board', 'd0000000-0000-0000-0000-000000000002'::uuid, 'Member', 'Members only', 'body', 'board');
 
 SET LOCAL role authenticated;
 SET LOCAL request.jwt.claims = '{"sub":"d0000000-0000-0000-0000-000000000001","role":"authenticated"}';

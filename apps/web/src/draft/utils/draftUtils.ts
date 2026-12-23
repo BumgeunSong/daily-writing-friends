@@ -1,7 +1,13 @@
 import type { Draft } from '@/draft/model/Draft';
+import type { PostVisibility } from '@/post/model/Post';
+import { isPostVisibility } from '@/post/utils/postVisibility';
 // eslint-disable-next-line no-restricted-imports -- 기존 위반: external/ 레이어로 이관 예정인 raw 접근
 import { getSupabaseClient, throwOnError } from '@/shared/external/supabaseClient';
 import { createTimestamp, type FirebaseTimestamp } from '@/shared/model/Timestamp';
+
+function parseDraftVisibility(raw: unknown): PostVisibility | null {
+  return isPostVisibility(raw) ? raw : null;
+}
 
 export async function saveDraft(draft: Omit<Draft, 'id' | 'savedAt'> & { id?: string }, userId: string): Promise<Draft> {
   if (!userId?.trim()) {
@@ -28,6 +34,7 @@ export async function saveDraft(draft: Omit<Draft, 'id' | 'savedAt'> & { id?: st
     title: draft.title,
     content: draft.content,
     saved_at: savedAtDate.toISOString(),
+    visibility: draft.visibility ?? null,
   }));
 
   return {
@@ -36,6 +43,7 @@ export async function saveDraft(draft: Omit<Draft, 'id' | 'savedAt'> & { id?: st
     title: draft.title,
     content: draft.content,
     savedAt: createTimestamp(savedAtDate),
+    visibility: draft.visibility ?? null,
   };
 }
 
@@ -64,6 +72,7 @@ export async function getDrafts(userId: string, boardId?: string): Promise<Draft
     title: row.title,
     content: row.content,
     savedAt: createTimestamp(new Date(row.saved_at)),
+    visibility: parseDraftVisibility(row.visibility),
   }));
 }
 
@@ -85,6 +94,7 @@ export async function getDraftById(userId: string, draftId: string): Promise<Dra
     title: data.title,
     content: data.content,
     savedAt: createTimestamp(new Date(data.saved_at)),
+    visibility: parseDraftVisibility(data.visibility),
   };
 }
 

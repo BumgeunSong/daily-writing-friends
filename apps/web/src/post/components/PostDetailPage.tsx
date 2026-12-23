@@ -7,6 +7,8 @@ const Comments = lazy(() => import('@/comment/components/Comments'));
 import { usePostDelete } from '@/post/hooks/usePostDelete';
 import { useScrollToDeepLinkTarget } from '@/post/hooks/useScrollToDeepLinkTarget';
 import { MAEGEUL_POODLE_AVATAR_URL, MAEGEUL_POODLE_NAME } from '@/post/utils/noticeRules';
+import { checkBoardAccess } from '@/post/utils/postLoaderAccess';
+import { canParticipateInPost } from '@/post/utils/postVisibility';
 import { postQueryKey } from '@/post/utils/postQueryKeys';
 import { fetchPost } from '@/post/utils/postUtils';
 import { useAuth } from '@/shared/hooks/useAuth';
@@ -46,6 +48,7 @@ export default function PostDetailPage() {
   const isNotice = !!post?.notice;
   const statsAuthorId = isNotice ? '' : post?.authorId ?? '';
   const { userData: authorUserData, isLoading: isAuthorLoading } = useUser(isNotice ? null : post?.authorId ?? null);
+  const { userData: viewerData } = useUser(currentUser?.uid ?? null);
   const { data: badges } = usePostProfileBadges(statsAuthorId);
   const { data: streakData, isLoading: isStreakLoading } = usePostingStreak(statsAuthorId);
 
@@ -65,6 +68,9 @@ export default function PostDetailPage() {
   if (error || !post) return <PostDetailError boardId={boardId} />;
 
   const isAuthor = currentUser?.uid === post.authorId;
+  // viewerData가 아직 없으면 권한이 없는 것으로 보지 않고 기존처럼 연다. 막는 일은 DB가 한다.
+  const hasBoardAccess = !viewerData || (!!boardId && checkBoardAccess(viewerData, boardId) === null);
+  const canParticipate = canParticipateInPost({ isAuthor, hasBoardAccess });
   // post에 이미 작성 시점의 닉네임·프로필 이미지가 내장되어 있으므로,
   // useUser가 아직 로딩 중이더라도 기본 데이터가 있으면 스켈레톤을 보이지 않는다.
   const hasEmbeddedAuthorData = !!(post.authorName || post.authorProfileImageURL) || !!post.notice;
@@ -102,8 +108,8 @@ export default function PostDetailPage() {
       </PostDetailLayout.Article>
       {boardId && postId && (
         <PostDetailLayout.Actions>
-          <PostLikeButton boardId={boardId} postId={postId} authorId={post.authorId} />
-          <PostAdjacentButtons boardId={boardId} postId={postId} />
+          <PostLikeButton boardId={boardId} postId={postId} authorId={post.authorId} canLike={canParticipate} />
+          {hasBoardAccess && <PostAdjacentButtons boardId={boardId} postId={postId} />}
         </PostDetailLayout.Actions>
       )}
       {postId && !post.notice && (
@@ -120,6 +126,7 @@ export default function PostDetailPage() {
               postAuthorId={post.authorId}
               postAuthorNickname={authorData.displayName ?? null}
               postVisibility={post.visibility}
+              canInteract={canParticipate}
             />
           </Suspense>
         </PostDetailLayout.Comments>

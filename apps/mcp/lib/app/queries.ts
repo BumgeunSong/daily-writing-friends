@@ -21,7 +21,7 @@ export interface PostContent {
   engagementScore: number;
 }
 
-/** mine은 내 글만, boards는 참여한 기수 전체. 실제 범위는 RLS가 정한다. */
+/** mine은 내 글만, boards는 참여한 기수 전체. */
 export type PostScope = 'mine' | 'boards';
 
 interface PostRow {
@@ -85,6 +85,17 @@ async function findBoardIds(supabase: SupabaseClient, boardTitle: string): Promi
   return (data ?? []).map((b) => b.id);
 }
 
+/** 내가 읽기 권한을 가진 기수. RLS가 아니라 이 목록이 "참여한 기수" 범위를 정한다. */
+async function findJoinedBoardIds(supabase: SupabaseClient, userId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('user_board_permissions')
+    .select('board_id')
+    .eq('user_id', userId)
+    .in('permission', ['read', 'write']);
+  if (error) throw new Error(`Failed to look up joined boards: ${error.message}`);
+  return (data ?? []).map((row) => row.board_id as string);
+}
+
 interface ListOptions {
   scope?: PostScope;
   board?: string;
@@ -118,11 +129,20 @@ async function listPosts(
   }
   if (onlyEngaged) query = query.gt('engagement_score', 0);
 
+  // '모든 회원' 글은 RLS가 다른 기수 글도 읽게 해 준다. 그래서 목록과 검색은 RLS에 기대지 않고
+  // 참여한 기수로 직접 좁힌다. 다른 기수의 글은 get_post_content로 id를 알 때만 읽힌다.
+  let allowedBoardIds: string[] | null = null;
+  if (scope === 'boards') allowedBoardIds = await findJoinedBoardIds(supabase, userId);
+
   if (board) {
-    const boardIds = await findBoardIds(supabase, board);
+    const matched = await findBoardIds(supabase, board);
+    allowedBoardIds = allowedBoardIds ? matched.filter((id) => allowedBoardIds!.includes(id)) : matched;
+  }
+
+  if (allowedBoardIds) {
     // 일치하는 기수가 없으면 필터를 무시하지 않고 빈 결과를 돌려준다.
-    if (boardIds.length === 0) return [];
-    query = query.in('board_id', boardIds);
+    if (allowedBoardIds.length === 0) return [];
+    query = query.in('board_id', allowedBoardIds);
   }
 
   query =
@@ -170,7 +190,8 @@ export function searchPosts(
 }
 
 /**
- * 글 한 편. RLS가 읽기를 허용하지 않는 글(참여하지 않은 기수, 남의 비공개 글)은 없는 글과 똑같이 null이다.
+ * 글 한 편. RLS를 그대로 따른다. 다른 기수의 '모든 회원' 글도 읽힌다.
+ * 읽기를 허용하지 않는 글(다른 기수의 '같은 기수만' 글, 남의 '나만' 글)은 없는 글과 똑같이 null이다.
  */
 export async function getPostContent(
   supabase: SupabaseClient,

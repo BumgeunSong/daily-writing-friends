@@ -9,9 +9,9 @@ const MORE_FROM_AUTHOR_SELECT = 'id, board_id, title, content_preview';
 const NON_WHITESPACE_PATTERN = '\\S';
 
 /**
- * 작성자의 공개 글을 발행 시각 최신순으로 가져온다. 보드는 가리지 않는다.
+ * 작성자의 나만 글이 아닌 글을 발행 시각 최신순으로 가져온다. 보드는 가리지 않는다.
  * `posts_feed`는 RLS를 우회하므로 보드 접근 권한은 뷰의 WHERE가 걸러 주고,
- * 공개 여부는 여기서 직접 건다.
+ * '나만' 글을 거르는 조건은 여기서 직접 건다.
  * Uses index: idx_posts_author_created
  */
 export async function fetchMoreFromAuthorRows(authorId: string): Promise<MoreFromAuthorRow[]> {
@@ -20,7 +20,7 @@ export async function fetchMoreFromAuthorRows(authorId: string): Promise<MoreFro
     .from('posts_feed')
     .select(MORE_FROM_AUTHOR_SELECT)
     .eq('author_id', authorId)
-    .eq('visibility', PostVisibility.PUBLIC)
+    .neq('visibility', PostVisibility.PRIVATE)
     .filter('title', 'match', NON_WHITESPACE_PATTERN)
     .order('created_at', { ascending: false })
     .limit(MORE_FROM_AUTHOR_FETCH_LIMIT);

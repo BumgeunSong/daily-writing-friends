@@ -30,7 +30,22 @@ describe('validateCreatePostFormData', () => {
           authorId: 'user-1',
           authorName: 'Daisy',
           boardId: 'board-1',
+          visibility: 'board',
         },
+      });
+    });
+
+    it('accepts an explicit visibility', () => {
+      const fd = makeFormData({ ...VALID_ENTRIES, visibility: 'members' });
+      const result = validateCreatePostFormData(fd, 'board-1');
+      expect(result).toMatchObject({ valid: true, input: { visibility: 'members' } });
+    });
+
+    it.each(['public', '', 'everyone'])('rejects an unknown visibility %j instead of widening it', (visibility) => {
+      const fd = makeFormData({ ...VALID_ENTRIES, visibility });
+      expect(validateCreatePostFormData(fd, 'board-1')).toEqual({
+        valid: false,
+        error: '공개 범위가 올바르지 않습니다.',
       });
     });
   });

@@ -87,7 +87,7 @@ async function findPostIdsMissingQuestion(baseUrl: string, serviceRoleKey: strin
   const posts = await restGetAll<{ id: string }>(
     baseUrl,
     serviceRoleKey,
-    `posts?select=id&visibility=eq.public&created_at=gte.${encodeURIComponent(windowStart)}&order=created_at.asc,id.asc`,
+    `posts?select=id&visibility=neq.private&created_at=gte.${encodeURIComponent(windowStart)}&order=created_at.asc,id.asc`,
   );
   const questions = await restGetAll<{ source_post_id: string }>(
     baseUrl,
