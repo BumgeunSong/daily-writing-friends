@@ -13,7 +13,7 @@ Resend ──웹훅(Svix 서명)──> Edge Function newsletter-webhook ──>
 
 | 조각 | 위치 |
 |------|------|
-| 도구 3개(`newsletter_preview`, `newsletter_test_send`, `newsletter_send`) | `apps/mcp/lib/admin/register-newsletter-tools.ts` |
+| 도구 4개(`newsletter_preview`, `newsletter_test_send`, `newsletter_send`, `newsletter_cancel`) | `apps/mcp/lib/admin/register-newsletter-tools.ts` |
 | 공통 메일 틀(아바타 머리, 수신 거부 푸터) | `apps/mcp/lib/newsletter/template.ts` |
 | 대상 계산, 대기열, 야간 규칙, 차단 | `supabase/migrations/20261223000100_add_newsletter_sending.sql` |
 | 1분 스케줄 | `supabase/migrations/20261223000200_schedule_newsletter_sender.sql` |
@@ -27,10 +27,15 @@ Resend ──웹훅(Svix 서명)──> Edge Function newsletter-webhook ──>
 
 - 야간(한국 시간 21시~8시)에는 `newsletter_send`의 `apply: true`를 거부한다. 대기열 워커도 이 시간에는 테스트 메일 외에는 가져가지 않고 8시 이후에 이어서 보낸다. 야간 여부는 DB 함수 `newsletter_is_quiet_hours` 한 곳이 정한다.
 - 묶음 크기는 `supabase/functions/newsletter-send/_worker.ts`의 `BATCH_SIZE`(1분에 20통). 반송과 스팸 신고율을 보면서 올린다.
-- `limit`은 한 캠페인의 대기열 총 인원 상한이다. 같은 `campaignKey`로 더 큰 `limit`을 주면 모자란 만큼만 더한다. 같은 호출을 반복해도 사람이 늘지 않는다.
-- 재동의 요청은 한 사람에게 최대 두 번(첫 요청, 상기 한 번)이다. 두 번째 요청은 내용이 같아도 새 `campaignKey`를 준다.
-- 대기 중에 수신 거부, 동의, 차단이 일어난 건은 보내기 직전에 `skipped`로 닫는다.
+- `limit`은 한 캠페인의 대기열 총 인원 상한이다. 기본값은 20이고 DB 함수는 `limit` 없이는 거부한다. 같은 `campaignKey`로 더 큰 `limit`을 주면 모자란 만큼만 더한다. 같은 호출을 반복해도 사람이 늘지 않는다.
+- 대상은 주소(`lower(btrim(email))`) 단위로 한 번만 센다. 같은 주소의 다른 계정이 수신 거부했거나 차단됐으면 그 주소로는 보내지 않는다. 뉴스레터는 동의한 주소와 지금 `users.email`이 같을 때만 보낸다.
+- 재동의 요청은 한 사람에게 최대 두 번(첫 요청, 상기 한 번)이다. 상기는 마지막 발송 뒤 7일(`newsletter_consent_reminder_interval()`)이 지나야 하고, 대기 중이거나 보내는 중인 요청이 있으면 제외한다. 두 번째 요청은 내용이 같아도 새 `campaignKey`를 준다.
+- `newsletter_cancel`은 대기 중(`pending`) 건만 `canceled`로 닫는다. 보낸 건은 그대로다. 야간에도 된다. 취소한 캠페인에는 더 넣지 못한다.
+- 대기 중에 수신 거부, 동의, 차단이 일어난 건은 보내기 직전에 `skipped`로 닫는다. 멈춘 `sending` 건을 다시 가져갈 때도 똑같이 확인한다.
 - 실패는 5분, 10분 간격으로 최대 3번 시도하고, SMTP 5xx 응답은 바로 `failed`로 닫는다.
+- 보낸 뒤 기록(`newsletter_complete_delivery`)이 실패하면 보내기를 다시 하지 않고 기록만 3번 다시 시도한다. 그래도 안 되면 `sending`으로 두고 오류를 로그에 남긴다. 절대 `pending`으로 되돌리지 않는다.
+- 발송은 최소 한 번(at-least-once)이다. 워커가 보낸 직후 죽으면 10분 뒤 멈춘 `sending` 건을 다시 가져가 같은 사람에게 한 번 더 갈 수 있다. 건마다 고정 `Message-ID`(`<캠페인id.사용자id@발신 도메인>`)를 붙여 받는 쪽이 겹침을 알아보게 한다.
+- `newsletter_tick()`은 야간이거나 가져갈 건이 없으면 Edge Function을 부르지 않는다.
 
 ## 환경변수
 
@@ -65,3 +70,6 @@ Edge Function은 25, 587 포트가 막혀 있어서 SMTP는 465(암묵적 TLS)�
 3. 웹 앱은 `pnpm --filter web dev:local`(포트 5174). 받은 메일은 http://127.0.0.1:54324 에서 본다.
 4. 서명된 웹훅은 Svix 방식(`HMAC-SHA256(base64decode(secret), "<id>.<timestamp>.<body>")`)으로 직접 만들어 보낸다.
 5. DB 규칙 회귀 시험: `docker exec -i supabase_db_<project> psql -U postgres -v ON_ERROR_STOP=1 < tests/e2e/sql/newsletter-sending.test.sql`
+6. 두 세션 동시 가져가기 시험(`FOR UPDATE SKIP LOCKED`): `bash tests/e2e/sql/newsletter-claim-concurrency.test.sh`
+
+`.env.example`의 `NEWSLETTER_WEBHOOK_SECRET`, `NEWSLETTER_TOKEN_SECRET`은 로컬 전용 값이다. 웹훅 함수는 이 값을 운영 `SUPABASE_URL`과 함께 쓰면 500으로 거부한다.

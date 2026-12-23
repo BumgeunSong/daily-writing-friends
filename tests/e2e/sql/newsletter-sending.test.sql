@@ -10,7 +10,16 @@ BEGIN;
 
 SET LOCAL session_replication_role = replica;
 
--- 야간 여부는 실제 시각에 따라 달라지므로 이 트랜잭션 안에서만 고정한다(롤백된다).
+-- 야간 경계는 실제 마이그레이션의 함수로 먼저 확인한다: 20:59 KST 는 낮, 21:00 은 밤, 07:59 는 밤, 08:00 은 낮.
+DO $$
+BEGIN
+  IF public.newsletter_is_quiet_hours('2026-12-23 11:59:59Z') OR NOT public.newsletter_is_quiet_hours('2026-12-23 12:00:00Z')
+     OR NOT public.newsletter_is_quiet_hours('2026-12-23 22:59:59Z') OR public.newsletter_is_quiet_hours('2026-12-23 23:00:00Z') THEN
+    RAISE EXCEPTION 'quiet hours boundary wrong';
+  END IF;
+END $$;
+
+-- 이후 시험은 실제 시각과 무관하도록 이 트랜잭션 안에서만 야간 여부를 고정한다(롤백된다).
 CREATE OR REPLACE FUNCTION public.newsletter_is_quiet_hours(p_at timestamptz DEFAULT now())
 RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $$ SELECT false $$;
 
@@ -89,19 +98,15 @@ BEGIN
   -- 같은 키에 다른 본문은 거부
   PERFORM pg_temp.expect_error($q$SELECT public.newsletter_enqueue('k1', 'consent_request', 's', '<p>other</p>', 't', 'a@x', 5)$q$, 'newsletter_campaign_key_conflict');
   -- 잘못된 종류, 제목 줄바꿈
-  PERFORM pg_temp.expect_error($q$SELECT public.newsletter_enqueue('k2', 'test', 's', 'h', 't', 'a@x')$q$, 'invalid kind');
-  PERFORM pg_temp.expect_error(format($q$SELECT public.newsletter_enqueue('k3', 'newsletter', %L, 'h', 't', 'a@x')$q$, E'a\nb'), 'subject');
-
-  -- 재동의 요청은 한 사람에게 최대 두 번: 두 번째 캠페인까지는 들어가고 세 번째는 빠진다.
-  PERFORM public.newsletter_enqueue('k-second', 'consent_request', 's2', '<p>h</p>', 't', 'a@x');
-  IF pg_temp.audience_ids('consent_request') <> '{}' THEN
-    RAISE EXCEPTION 'after two requests nobody must remain: %', pg_temp.audience_ids('consent_request');
-  END IF;
+  PERFORM pg_temp.expect_error($q$SELECT public.newsletter_enqueue('k2', 'test', 's', 'h', 't', 'a@x', 5)$q$, 'invalid kind');
+  PERFORM pg_temp.expect_error(format($q$SELECT public.newsletter_enqueue('k3', 'newsletter', %L, 'h', 't', 'a@x', 5)$q$, E'a\nb'), 'subject');
+  PERFORM pg_temp.expect_error($q$SELECT public.newsletter_enqueue('k4', 'newsletter', 's', 'h', 't', 'a@x', NULL)$q$, 'invalid limit');
+  IF (SELECT created_by FROM public.newsletter_campaigns WHERE campaign_key = 'k1') <> 'a@x' THEN RAISE EXCEPTION 'created_by must record the caller'; END IF;
 
   -- 야간: 요청은 거부, 가져가기는 테스트 외에는 비어 있다.
   CREATE OR REPLACE FUNCTION public.newsletter_is_quiet_hours(p_at timestamptz DEFAULT now())
   RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $f$ SELECT true $f$;
-  PERFORM pg_temp.expect_error($q$SELECT public.newsletter_enqueue('k-night', 'newsletter', 's', 'h', 't', 'a@x')$q$, 'newsletter_quiet_hours');
+  PERFORM pg_temp.expect_error($q$SELECT public.newsletter_enqueue('k-night', 'newsletter', 's', 'h', 't', 'a@x', 5)$q$, 'newsletter_quiet_hours');
   SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(10);
   IF claimed <> 0 THEN RAISE EXCEPTION 'quiet hours must not claim real campaigns, got %', claimed; END IF;
   c := public.newsletter_enqueue_test('U01@nl.test', 's', 'h', 't');
@@ -109,12 +114,19 @@ BEGIN
   IF claimed <> 1 THEN RAISE EXCEPTION 'test campaign must be claimable at night, got %', claimed; END IF;
   PERFORM pg_temp.expect_error($q$SELECT public.newsletter_enqueue_test('nobody@nl.test', 's', 'h', 't')$q$, 'newsletter_admin_user_not_found');
 
-  -- 낮: 묶음 크기만큼만 가져가고, 대기 중에 응답한 사람은 보내지 않는다.
+  -- 낮: 묶음 크기만큼만 가져간다. 재검사는 가져가려고 잡은 후보에만 한다.
   CREATE OR REPLACE FUNCTION public.newsletter_is_quiet_hours(p_at timestamptz DEFAULT now())
   RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $f$ SELECT false $f$;
   PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f003', 'subscribe', 'mail_link');
   SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(1);
   IF claimed <> 1 THEN RAISE EXCEPTION 'batch limit must be respected, got %', claimed; END IF;
+  IF (SELECT status FROM public.newsletter_deliveries d JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
+      WHERE k.campaign_key = 'k1' AND d.user_id = '00000000-0000-0000-0000-00000000f003') <> 'pending' THEN
+    RAISE EXCEPTION 'non-candidate rows must not be touched by a claim';
+  END IF;
+  -- 대기 중에 응답한 사람은 후보가 되는 순간 보내지 않고 닫는다.
+  SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(1);
+  IF claimed <> 0 THEN RAISE EXCEPTION 'user who consented while queued must not be claimed'; END IF;
   IF (SELECT status FROM public.newsletter_deliveries d JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
       WHERE k.campaign_key = 'k1' AND d.user_id = '00000000-0000-0000-0000-00000000f003') <> 'skipped' THEN
     RAISE EXCEPTION 'user who consented while queued must be skipped';
@@ -165,7 +177,10 @@ BEGIN
     'public.newsletter_complete_delivery(uuid,uuid,boolean,text,boolean)',
     'public.newsletter_block_addresses(text,text,text[],text)',
     'public.newsletter_audience(text)',
-    'public.newsletter_is_quiet_hours(timestamptz)'
+    'public.newsletter_is_quiet_hours(timestamptz)',
+    'public.newsletter_address_suppressed(text)',
+    'public.newsletter_consent_reminder_interval()',
+    'public.newsletter_cancel(text,boolean)'
   ] LOOP
     IF has_function_privilege('anon', fn, 'EXECUTE') OR has_function_privilege('authenticated', fn, 'EXECUTE') THEN
       RAISE EXCEPTION 'function must not be executable by anon/authenticated: %', fn;
@@ -182,17 +197,172 @@ BEGIN
   END LOOP;
 END $$;
 
--- 야간 경계(실제 함수): 20:59 KST 는 낮, 21:00 은 밤, 07:59 는 밤, 08:00 은 낮.
-DO $$
+
+-- ---------------------------------------------------------------------------
+-- 주소 단위 거부, 차단, 같은 주소 합치기, 재검사, 재동의 간격, 취소
+-- ---------------------------------------------------------------------------
+CREATE FUNCTION pg_temp.mkuser(p_id text, p_email text) RETURNS uuid LANGUAGE plpgsql AS $$
+DECLARE v uuid := ('00000000-0000-0000-0000-00000000f0' || p_id)::uuid;
 BEGIN
-  CREATE OR REPLACE FUNCTION public.newsletter_is_quiet_hours(p_at timestamptz DEFAULT now())
-  RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $f$
-    SELECT extract(hour FROM p_at AT TIME ZONE 'Asia/Seoul') >= 21 OR extract(hour FROM p_at AT TIME ZONE 'Asia/Seoul') < 8
-  $f$;
-  IF public.newsletter_is_quiet_hours('2026-12-23 11:59:59Z') OR NOT public.newsletter_is_quiet_hours('2026-12-23 12:00:00Z')
-     OR NOT public.newsletter_is_quiet_hours('2026-12-23 22:59:59Z') OR public.newsletter_is_quiet_hours('2026-12-23 23:00:00Z') THEN
-    RAISE EXCEPTION 'quiet hours boundary wrong';
+  INSERT INTO auth.users (id, instance_id, aud, role, email)
+  VALUES (v, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'auth-' || p_id || '@dup.test');
+  INSERT INTO public.users (id, email) VALUES (v, p_email);
+  INSERT INTO public.user_board_permissions (user_id, board_id, permission) VALUES (v, 'nl-board', 'read');
+  RETURN v;
+END $$;
+
+CREATE FUNCTION pg_temp.aud(p_kind text) RETURNS text[] LANGUAGE sql AS $$
+  SELECT coalesce(array_agg(right(a.user_id::text, 2) ORDER BY a.user_id), '{}') FROM public.newsletter_audience(p_kind) a
+  WHERE a.email LIKE '%@dup.test'
+$$;
+
+CREATE FUNCTION pg_temp.dstatus(p_key text, p_id text) RETURNS text LANGUAGE sql AS $$
+  SELECT d.status FROM public.newsletter_deliveries d JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
+  WHERE k.campaign_key = p_key AND d.user_id = ('00000000-0000-0000-0000-00000000f0' || p_id)::uuid
+$$;
+
+DO $$
+DECLARE
+  claimed int;
+  r jsonb;
+  c uuid;
+BEGIN
+  -- 1 같은 주소(대소문자, 공백만 다름)의 다른 계정이 수신 거부했다면 행이 없는 계정도 재동의 요청 대상이 아니다.
+  PERFORM pg_temp.mkuser('a1', 'Foo@dup.test');
+  PERFORM pg_temp.mkuser('a2', ' foo@DUP.test ');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0a1', 'subscribe', 'settings');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0a1', 'unsubscribe', 'settings');
+  IF pg_temp.aud('consent_request') <> '{}' THEN
+    RAISE EXCEPTION 'address unsubscribed by another account must be excluded: %', pg_temp.aud('consent_request');
   END IF;
+  PERFORM public.newsletter_enqueue('k-dup', 'consent_request', 's', '<p>h</p>', 't', 'a@x', 100);
+  IF (SELECT count(*) FROM public.newsletter_deliveries WHERE email ILIKE '%foo@dup.test%') <> 0 THEN
+    RAISE EXCEPTION 'unsubscribed address must not be queued';
+  END IF;
+
+  -- 2 같은 주소의 두 계정이 모두 구독 중이어도 한 건으로 합친다.
+  PERFORM pg_temp.mkuser('b1', 'twin@dup.test');
+  PERFORM pg_temp.mkuser('b2', 'Twin@dup.test');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0b1', 'subscribe', 'settings');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0b2', 'subscribe', 'settings');
+  IF array_length(pg_temp.aud('newsletter'), 1) <> 1 THEN
+    RAISE EXCEPTION 'same address must be one audience row: %', pg_temp.aud('newsletter');
+  END IF;
+
+  -- 3 대기 중에 같은 주소의 다른 계정이 수신 거부하면 가져가기 직전에 걸러진다.
+  PERFORM public.newsletter_enqueue('k-nl', 'newsletter', 's', '<p>h</p>', 't', 'a@x', 100);
+  IF (SELECT count(*) FROM public.newsletter_deliveries d JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
+      WHERE k.campaign_key = 'k-nl' AND d.email ILIKE 'twin@dup.test') <> 1 THEN
+    RAISE EXCEPTION 'one delivery per address expected';
+  END IF;
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0b2', 'unsubscribe', 'settings');
+  SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(50);
+  IF (SELECT count(*) FROM public.newsletter_deliveries d JOIN public.newsletter_campaigns k ON k.id = d.campaign_id
+                      WHERE k.campaign_key = 'k-nl' AND d.email ILIKE 'twin@dup.test' AND d.status = 'skipped') <> 1 THEN
+    RAISE EXCEPTION 'address unsubscribed while queued must be skipped at claim';
+  END IF;
+
+  -- 4 대기 중에 주소가 차단되면 걸러진다. 대기 중에 본인이 수신 거부해도 걸러진다.
+  PERFORM pg_temp.mkuser('d1', 'blk@dup.test');
+  PERFORM pg_temp.mkuser('e1', 'self@dup.test');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0d1', 'subscribe', 'settings');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0e1', 'subscribe', 'settings');
+  PERFORM public.newsletter_enqueue('k-nl2', 'newsletter', 's2', '<p>h</p>', 't', 'a@x', 100);
+  PERFORM public.newsletter_block_addresses('t-blk', 'email.bounced', ARRAY['BLK@dup.test'], 'bounce');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0e1', 'unsubscribe', 'settings');
+  SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(50);
+  IF pg_temp.dstatus('k-nl2', 'd1') <> 'skipped' OR pg_temp.dstatus('k-nl2', 'e1') <> 'skipped' THEN
+    RAISE EXCEPTION 'blocked / unsubscribed while queued must be skipped: %, %', pg_temp.dstatus('k-nl2', 'd1'), pg_temp.dstatus('k-nl2', 'e1');
+  END IF;
+
+  -- 5 멈춘 sending 을 다시 가져갈 때도 재검사한다.
+  PERFORM pg_temp.mkuser('f1', 'stale@dup.test');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0f1', 'subscribe', 'settings');
+  PERFORM public.newsletter_enqueue('k-nl3', 'newsletter', 's3', '<p>h</p>', 't', 'a@x', 100);
+  SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(50);
+  IF pg_temp.dstatus('k-nl3', 'f1') <> 'sending' THEN RAISE EXCEPTION 'f1 must be claimed first'; END IF;
+  UPDATE public.newsletter_deliveries SET claimed_at = now() - interval '11 minutes'
+  WHERE user_id = '00000000-0000-0000-0000-00000000f0f1';
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0f1', 'unsubscribe', 'settings');
+  SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(50);
+  IF pg_temp.dstatus('k-nl3', 'f1') <> 'skipped' THEN
+    RAISE EXCEPTION 'stale sending must be rechecked, status %', pg_temp.dstatus('k-nl3', 'f1');
+  END IF;
+
+  -- 6 동의한 뒤 users.email 이 바뀌면 동의하지 않은 새 주소로는 보내지 않는다.
+  PERFORM pg_temp.mkuser('11', 'old@dup.test');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f011'::text::uuid, 'subscribe', 'settings');
+END $$;
+
+DO $$
+DECLARE
+  claimed int;
+  r jsonb;
+  c uuid;
+BEGIN
+  UPDATE public.users SET email = 'new@dup.test' WHERE id = '00000000-0000-0000-0000-00000000f011';
+  IF '11' = ANY (pg_temp.aud('newsletter')) THEN RAISE EXCEPTION 'changed address must leave the newsletter audience'; END IF;
+
+  -- 2b 구독 중인 계정이 있어도 같은 주소의 다른 계정이 수신 거부했거나 차단됐으면 뉴스레터 대상이 아니다.
+  PERFORM pg_temp.mkuser('c1', 'shared@dup.test');
+  PERFORM pg_temp.mkuser('c2', 'Shared@dup.test');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0c1', 'subscribe', 'settings');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0c2', 'subscribe', 'settings');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0c2', 'unsubscribe', 'settings');
+  IF pg_temp.aud('newsletter') && ARRAY['c1', 'c2'] THEN
+    RAISE EXCEPTION 'address unsubscribed by another account must leave the newsletter audience: %', pg_temp.aud('newsletter');
+  END IF;
+
+  -- 6b 대기 중에 구독 행이 사라지면(동의 기록 없음) 가져가기 직전에 걸러진다.
+  PERFORM pg_temp.mkuser('a9', 'gone@dup.test');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f0a9', 'subscribe', 'settings');
+  PERFORM public.newsletter_enqueue('k-nl4', 'newsletter', 's4', '<p>h</p>', 't', 'a@x', 100);
+  DELETE FROM public.newsletter_subscriptions WHERE user_id = '00000000-0000-0000-0000-00000000f0a9';
+  SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(50);
+  IF pg_temp.dstatus('k-nl4', 'a9') <> 'skipped' THEN
+    RAISE EXCEPTION 'queued user without a subscribed row must be skipped at claim, status %', pg_temp.dstatus('k-nl4', 'a9');
+  END IF;
+  DELETE FROM public.user_board_permissions WHERE user_id = '00000000-0000-0000-0000-00000000f0a9';
+
+  -- 7 재동의 요청: 같은 주소의 두 계정은 한 건, 대기 중 건이 있으면 제외, 상기는 7일 뒤, 최대 두 번.
+  PERFORM pg_temp.mkuser('21', 'ask@dup.test');
+  PERFORM pg_temp.mkuser('22', 'ask@DUP.test');
+  IF array_length(pg_temp.aud('consent_request'), 1) <> 1 THEN RAISE EXCEPTION 'same address once: %', pg_temp.aud('consent_request'); END IF;
+  r := public.newsletter_enqueue('kc1', 'consent_request', 's', '<p>c1</p>', 't', 'a@x', 100);
+  IF (r->>'queued')::int <> 1 THEN RAISE EXCEPTION 'one delivery per address: %', r; END IF;
+  IF pg_temp.aud('consent_request') <> '{}' THEN RAISE EXCEPTION 'pending request must exclude: %', pg_temp.aud('consent_request'); END IF;
+  UPDATE public.newsletter_deliveries SET status = 'sent', sent_at = now()
+  WHERE campaign_id = (r->>'campaign_id')::uuid;
+  IF pg_temp.aud('consent_request') <> '{}' THEN RAISE EXCEPTION 'reminder must wait the interval'; END IF;
+  UPDATE public.newsletter_deliveries SET sent_at = now() - interval '8 days' WHERE campaign_id = (r->>'campaign_id')::uuid;
+  IF array_length(pg_temp.aud('consent_request'), 1) <> 1 THEN RAISE EXCEPTION 'reminder allowed after the interval'; END IF;
+  r := public.newsletter_enqueue('kc2', 'consent_request', 's', '<p>c2</p>', 't', 'a@x', 100);
+  UPDATE public.newsletter_deliveries SET status = 'sent', sent_at = now() - interval '8 days'
+  WHERE campaign_id = (r->>'campaign_id')::uuid;
+  IF pg_temp.aud('consent_request') <> '{}' THEN RAISE EXCEPTION 'max two requests'; END IF;
+
+  -- 8 취소: 미리보기는 바꾸지 않고, 적용하면 pending 만 canceled. 보낸 건은 그대로. 야간에도 된다. 취소된 캠페인에는 더하지 않는다.
+  PERFORM pg_temp.mkuser('31', 'c1@dup.test');
+  PERFORM pg_temp.mkuser('32', 'c2@dup.test');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f031', 'subscribe', 'settings');
+  PERFORM public.newsletter_apply('00000000-0000-0000-0000-00000000f032', 'subscribe', 'settings');
+  r := public.newsletter_enqueue('k-cancel', 'newsletter', 's4', '<p>h</p>', 't', 'a@x', 100);
+  UPDATE public.newsletter_deliveries SET status = 'sent', sent_at = now()
+  WHERE campaign_id = (r->>'campaign_id')::uuid AND user_id = '00000000-0000-0000-0000-00000000f031';
+  CREATE OR REPLACE FUNCTION public.newsletter_is_quiet_hours(p_at timestamptz DEFAULT now())
+  RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $f$ SELECT true $f$;
+  r := public.newsletter_cancel('k-cancel', false);
+  IF (r->>'pending')::int < 1 OR pg_temp.dstatus('k-cancel', '32') <> 'pending' THEN RAISE EXCEPTION 'cancel preview must not change: %', r; END IF;
+  r := public.newsletter_cancel('k-cancel', true);
+  IF pg_temp.dstatus('k-cancel', '32') <> 'canceled' OR pg_temp.dstatus('k-cancel', '31') <> 'sent' THEN
+    RAISE EXCEPTION 'cancel must only touch pending';
+  END IF;
+  CREATE OR REPLACE FUNCTION public.newsletter_is_quiet_hours(p_at timestamptz DEFAULT now())
+  RETURNS boolean LANGUAGE sql STABLE SET search_path = '' AS $f$ SELECT false $f$;
+  PERFORM pg_temp.expect_error($q$SELECT public.newsletter_enqueue('k-cancel', 'newsletter', 's4', '<p>h</p>', 't', 'a@x', 100)$q$, 'newsletter_campaign_canceled');
+  SELECT count(*) INTO claimed FROM public.newsletter_claim_batch(50, (SELECT id FROM public.newsletter_campaigns WHERE campaign_key = 'k-cancel'));
+  IF claimed <> 0 THEN RAISE EXCEPTION 'canceled must not be claimed'; END IF;
+  PERFORM pg_temp.expect_error($q$SELECT public.newsletter_cancel('nope', true)$q$, 'newsletter_campaign_not_found');
 END $$;
 
 ROLLBACK;
