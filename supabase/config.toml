@@ -95,7 +95,7 @@ enabled = true
 # Port to use for the email testing server web interface.
 port = 54324
 # Uncomment to expose additional ports for testing user applications that send emails.
-# smtp_port = 54325
+smtp_port = 54325
 # pop3_port = 54326
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
@@ -392,3 +392,9 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 [functions.newsletter-subscription]
 verify_jwt = false
+
+[functions.newsletter-webhook]
+verify_jwt = false
+
+[functions.newsletter-send]
+verify_jwt = true

@@ -1,0 +1,103 @@
+import { assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
+import { classifySendError, smtpConfigFromEnv } from '../../_shared/mailer.ts';
+import { buildMail, DEFAULT_NEWSLETTER_FROM, messageConfigFromEnv } from '../../_shared/newsletterMessage.ts';
+import { verifyToken } from '../../newsletter-subscription/_token.ts';
+import { BATCH_SIZE, type ClaimedDelivery, runTick, type WorkerDeps } from '../_worker.ts';
+
+const USER = 'f0000000-0000-0000-0000-00000000000a';
+const NOW = 1_800_000_000;
+const env = (values: Record<string, string>) => (name: string) => values[name];
+const BASE_ENV = { NEWSLETTER_TOKEN_SECRET: 'secret', SUPABASE_URL: 'https://x.supabase.co' };
+
+const delivery = (overrides: Partial<ClaimedDelivery> = {}): ClaimedDelivery => ({
+  campaignId: 'c1',
+  userId: USER,
+  email: 'a@example.com',
+  kind: 'newsletter',
+  subject: '제목',
+  html: '<a href="{{unsubscribe_url}}">수신 거부</a><a href="{{consent_url}}">동의</a>',
+  textBody: '수신 거부: {{unsubscribe_url}}',
+  attempts: 1,
+  ...overrides,
+});
+
+Deno.test('config: 발신 주소 기본값, 환경변수 우선, Reply-To 는 있을 때만', () => {
+  assertEquals(messageConfigFromEnv(env(BASE_ENV)).from, DEFAULT_NEWSLETTER_FROM);
+  assertEquals(messageConfigFromEnv(env(BASE_ENV)).replyTo, undefined);
+  const cfg = messageConfigFromEnv(env({ ...BASE_ENV, NEWSLETTER_FROM: 'A <a@b.c>', NEWSLETTER_REPLY_TO: 'r@b.c' }));
+  assertEquals([cfg.from, cfg.replyTo], ['A <a@b.c>', 'r@b.c']);
+  assertEquals(cfg.functionsBaseUrl, 'https://x.supabase.co/functions/v1');
+});
+
+Deno.test('config: 토큰 비밀이 없으면 던진다', () => {
+  let thrown = false;
+  try {
+    messageConfigFromEnv(env({ SUPABASE_URL: 'https://x.supabase.co' }));
+  } catch {
+    thrown = true;
+  }
+  assertEquals(thrown, true);
+});
+
+Deno.test('smtp: 운영 기본값은 Resend 465 + 키 인증, 로컬은 인증 없음', () => {
+  assertEquals(smtpConfigFromEnv(env({ RESEND_API_KEY: 'k' })), {
+    host: 'smtp.resend.com',
+    port: 465,
+    secure: true,
+    auth: { user: 'resend', pass: 'k' },
+  });
+  assertEquals(smtpConfigFromEnv(env({ NEWSLETTER_SMTP_HOST: 'mailpit', NEWSLETTER_SMTP_PORT: '1025' })), {
+    host: 'mailpit',
+    port: 1025,
+    secure: false,
+  });
+});
+
+Deno.test('buildMail: List-Unsubscribe 헤더와 사용자별 링크가 들어간다', async () => {
+  const config = messageConfigFromEnv(env(BASE_ENV));
+  const mail = await buildMail(delivery(), config, NOW);
+  assertEquals(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+  const match = mail.headers['List-Unsubscribe'].match(/^<https:\/\/x\.supabase\.co\/functions\/v1\/newsletter-subscription\?token=([^>]+)>$/);
+  assertEquals(match !== null, true);
+  assertEquals(await verifyToken(match![1], 'secret', NOW, 'unsubscribe'), { ok: true, userId: USER, purpose: 'unsubscribe' });
+  assertStringIncludes(mail.html, 'https://dailywritingfriends.com/newsletter/unsubscribe?token=');
+  assertStringIncludes(mail.html, 'https://dailywritingfriends.com/newsletter/consent?token=');
+  assertEquals(mail.html.includes('{{'), false);
+  assertEquals(mail.text.includes('{{'), false);
+  assertEquals('replyTo' in mail, false);
+});
+
+Deno.test('classifySendError: 5xx 는 영구, 접속 오류와 4xx 는 재시도', () => {
+  assertEquals(classifySendError({ responseCode: 550, message: 'no mailbox' }).permanent, true);
+  assertEquals(classifySendError({ responseCode: 451, message: 'try later' }).permanent, false);
+  assertEquals(classifySendError({ code: 'ETIMEDOUT', message: 'timeout' }).permanent, false);
+});
+
+Deno.test('runTick: 성공은 sent, 일시 실패는 retry, 영구 실패는 failed 로 기록한다', async () => {
+  const outcomes: Array<[string, unknown]> = [];
+  const sentTo: string[] = [];
+  const batch = [delivery({ email: 'ok@x.c' }), delivery({ userId: 'u2', email: 'slow@x.c' }), delivery({ userId: 'u3', email: 'bad@x.c' })];
+  let claimedLimit = 0;
+  const deps: WorkerDeps = {
+    config: messageConfigFromEnv(env(BASE_ENV)),
+    nowSeconds: () => NOW,
+    claim: (limit) => {
+      claimedLimit = limit;
+      return Promise.resolve(batch);
+    },
+    send: (mail) => {
+      if (mail.to === 'slow@x.c') return Promise.reject({ code: 'ETIMEDOUT', message: 'timeout' });
+      if (mail.to === 'bad@x.c') return Promise.reject({ responseCode: 550, message: 'no such user' });
+      sentTo.push(mail.to);
+      return Promise.resolve();
+    },
+    complete: (d, result) => {
+      outcomes.push([d.email, result.ok ? 'ok' : result.permanent ? 'permanent' : 'retry']);
+      return Promise.resolve();
+    },
+  };
+  assertEquals(await runTick(deps), { claimed: 3, sent: 1, retry: 1, failed: 1 });
+  assertEquals(claimedLimit, BATCH_SIZE);
+  assertEquals(sentTo, ['ok@x.c']);
+  assertEquals(outcomes, [['ok@x.c', 'ok'], ['slow@x.c', 'retry'], ['bad@x.c', 'permanent']]);
+});
