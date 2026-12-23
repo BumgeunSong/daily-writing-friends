@@ -462,6 +462,85 @@ export type Database = {
         }
         Relationships: []
       }
+      newsletter_subscription_events: {
+        Row: {
+          action: string
+          created_at: string
+          email: string
+          id: number
+          source: string
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          email: string
+          id?: never
+          source: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          email?: string
+          id?: never
+          source?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_subscription_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      newsletter_subscriptions: {
+        Row: {
+          consent_source: string | null
+          consented_at: string | null
+          created_at: string
+          email: string
+          status: string
+          unsubscribe_source: string | null
+          unsubscribed_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          consent_source?: string | null
+          consented_at?: string | null
+          created_at?: string
+          email: string
+          status: string
+          unsubscribe_source?: string | null
+          unsubscribed_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          consent_source?: string | null
+          consented_at?: string | null
+          created_at?: string
+          email?: string
+          status?: string
+          unsubscribe_source?: string | null
+          unsubscribed_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           actor_id: string
@@ -1174,8 +1253,16 @@ export type Database = {
       get_app_config: { Args: { config_key: string }; Returns: string }
       has_board_access: { Args: { p_board_id: string }; Returns: boolean }
       is_maegeul_poodle: { Args: { p_user_id: string }; Returns: boolean }
+      newsletter_apply: {
+        Args: { p_action: string; p_source: string; p_user_id: string }
+        Returns: string
+      }
       normalize_name_for_comparison: {
         Args: { p_name: string }
+        Returns: string
+      }
+      set_my_newsletter_subscription: {
+        Args: { p_source: string; p_subscribed: boolean }
         Returns: string
       }
       tables_missing_oauth_write_guard: {
