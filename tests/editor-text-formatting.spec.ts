@@ -1,15 +1,15 @@
 import { test, expect } from '@playwright/test';
-import { modPress, modShiftPress, EDITOR_URL, EDITOR_AREA, EDITOR_OUTPUT } from './helpers/editor-helpers';
+import { modPress, modShiftPress, toolbarButton, EDITOR_URL, EDITOR_AREA, EDITOR_OUTPUT } from './helpers/editor-helpers';
 
-test.describe('Editor Text Formatting', () => {
+test.describe('에디터 서식', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(EDITOR_URL);
     await page.waitForSelector(EDITOR_AREA, { timeout: 10000 });
   });
 
-  test('underline formatting wraps text in <u>', async ({ page }) => {
+  test('밑줄 버튼을 누르고 쓴 글자는 <u>로 감싸진다', async ({ page }) => {
     await page.click(EDITOR_AREA);
-    await page.click('[data-testid="toolbar-underline"]');
+    await toolbarButton(page, 'Underline').click();
     await page.click(EDITOR_AREA);
     await page.keyboard.type('underlined text');
     await expect(async () => {
@@ -18,7 +18,7 @@ test.describe('Editor Text Formatting', () => {
     }).toPass({ timeout: 5000 });
   });
 
-  test('undo reverses formatting change', async ({ page }) => {
+  test('제목 서식을 Undo하면 제목이 풀린다', async ({ page }) => {
     // Apply heading via toolbar, then undo it
     await page.click(EDITOR_AREA);
     await page.keyboard.type('hello');
@@ -27,7 +27,7 @@ test.describe('Editor Text Formatting', () => {
       expect(html).toContain('hello');
     }).toPass({ timeout: 5000 });
 
-    await page.click('[data-testid="toolbar-h1"]');
+    await toolbarButton(page, 'Heading 1').click();
     await page.keyboard.type(' ');
     await expect(async () => {
       const html = await page.locator(EDITOR_OUTPUT).innerHTML();
@@ -43,7 +43,7 @@ test.describe('Editor Text Formatting', () => {
     }).toPass({ timeout: 5000 });
   });
 
-  test('redo restores undone action', async ({ page }) => {
+  test('Undo한 제목 서식을 Redo하면 제목이 돌아온다', async ({ page }) => {
     await page.click(EDITOR_AREA);
     await page.keyboard.type('hello');
     await expect(async () => {
@@ -52,7 +52,7 @@ test.describe('Editor Text Formatting', () => {
     }).toPass({ timeout: 5000 });
 
     // Apply heading
-    await page.click('[data-testid="toolbar-h1"]');
+    await toolbarButton(page, 'Heading 1').click();
     await page.keyboard.type(' ');
     await expect(async () => {
       const html = await page.locator(EDITOR_OUTPUT).innerHTML();

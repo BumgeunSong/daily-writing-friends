@@ -1,18 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from '@/shared/navigation';
 import { PostEditor } from '@/post/components/PostEditor';
 
 export default function EditorTestPage() {
-  const [searchParams] = useSearchParams();
-  const fixtureName = searchParams.get('fixture');
-
-  const [initialContent] = useState<string>(() => {
-    if (!fixtureName) return '';
-    const win = window as unknown as { __TEST_FIXTURES__?: Record<string, string> };
-    return win.__TEST_FIXTURES__?.[fixtureName] ?? '';
-  });
-
-  const [content, setContent] = useState<string>(initialContent);
+  const [content, setContent] = useState<string>('');
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

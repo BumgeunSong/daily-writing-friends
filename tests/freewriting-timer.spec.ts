@@ -53,8 +53,7 @@ test.describe('Freewriting timer chip', () => {
     await imeType(page, '가');
     await expect(writingChip(page)).toBeVisible();
 
-    // Idle long enough for the 2s pause timeout to expire.
-    await page.waitForTimeout(2500);
-    await expect(pausedChip(page)).toBeVisible();
+    // The 2s pause timer flips the chip; the assertion waits for it instead of sleeping a fixed time.
+    await expect(pausedChip(page)).toBeVisible({ timeout: 5000 });
   });
 });

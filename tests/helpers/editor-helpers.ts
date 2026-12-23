@@ -6,6 +6,14 @@ export const EDITOR_AREA = '[data-testid="editor-area"]';
 export const EDITOR_OUTPUT = '[data-testid="editor-output"]';
 
 /**
+ * The editor renders a desktop and a mobile toolbar. Role queries skip the one that is hidden at the
+ * current viewport, so this finds the toolbar button the user can actually press.
+ */
+export function toolbarButton(page: Page, name: string): Locator {
+  return page.getByRole('button', { name, exact: true }).first();
+}
+
+/**
  * Control on every host. Desktop Chrome device emulation reports a non-Mac `navigator.platform`,
  * so the editor's Mod key is Ctrl even on a macOS host. On a macOS host Playwright also maps
  * Meta+Shift+Z to the native redo command instead of a keydown the page sees.

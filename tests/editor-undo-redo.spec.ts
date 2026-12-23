@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { modPress, modShiftPress, getTextContent, EDITOR_URL, EDITOR_AREA, EDITOR_OUTPUT } from './helpers/editor-helpers';
 
-test.describe('Editor Undo/Redo', () => {
+test.describe('에디터 Undo/Redo', () => {
   test.beforeEach(async ({ page }) => {
+    await page.clock.install();
     await page.goto(EDITOR_URL);
     await page.waitForSelector(EDITOR_AREA, { timeout: 10000 });
   });
 
-  test('typed text appears in output', async ({ page }) => {
+  test('입력한 글이 출력에 나온다', async ({ page }) => {
     await page.click(EDITOR_AREA);
     await page.keyboard.type('Hello from paste test');
     await expect(async () => {
@@ -16,14 +17,13 @@ test.describe('Editor Undo/Redo', () => {
     }).toPass({ timeout: 5000 });
   });
 
-  test('undo removes last typed batch', async ({ page }) => {
+  test('Undo는 마지막 입력 묶음만 지운다', async ({ page }) => {
     await page.click(EDITOR_AREA);
     await page.keyboard.type('first');
 
-    // Create a new undo batch by blurring and refocusing
-    await page.click('[data-testid="editor-test-page"]');
-    await page.click(EDITOR_AREA);
-    await page.keyboard.press('End');
+    // The editor history groups edits typed within 500ms into one undo step, so move the clock
+    // past that window to make the next input its own batch.
+    await page.clock.fastForward(1000);
     await page.keyboard.type(' second');
 
     await expect(async () => {
@@ -31,22 +31,22 @@ test.describe('Editor Undo/Redo', () => {
       expect(html).toContain('second');
     }).toPass({ timeout: 5000 });
 
-    // Undo last batch
+    // Undo last batch: only the second input goes, the first stays
     await modPress(page, 'Z');
     await expect(async () => {
       const html = await page.locator(EDITOR_OUTPUT).innerHTML();
       expect(html).not.toContain('second');
+      expect(html).toContain('first');
     }).toPass({ timeout: 5000 });
   });
 
-  test('redo restores undone text', async ({ page }) => {
+  test('Redo는 지운 입력 묶음을 되살린다', async ({ page }) => {
     await page.click(EDITOR_AREA);
     await page.keyboard.type('first');
 
-    // Create a new undo batch by blurring and refocusing
-    await page.click('[data-testid="editor-test-page"]');
-    await page.click(EDITOR_AREA);
-    await page.keyboard.press('End');
+    // The editor history groups edits typed within 500ms into one undo step, so move the clock
+    // past that window to make the next input its own batch.
+    await page.clock.fastForward(1000);
     await page.keyboard.type(' second');
 
     await expect(async () => {
@@ -58,12 +58,13 @@ test.describe('Editor Undo/Redo', () => {
     await expect(async () => {
       const html = await page.locator(EDITOR_OUTPUT).innerHTML();
       expect(html).not.toContain('second');
+      expect(html).toContain('first');
     }).toPass({ timeout: 5000 });
 
     await modShiftPress(page, 'Z');
     await expect(async () => {
       const html = await page.locator(EDITOR_OUTPUT).innerHTML();
-      expect(html).toContain('second');
+      expect(html).toContain('first second');
     }).toPass({ timeout: 5000 });
   });
 });

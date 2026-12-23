@@ -3,8 +3,8 @@ import { test, expect } from '@playwright/test';
 const BOARD_ID = 'e2e-test-board';
 const POST_CARD = '[role="button"][aria-label="게시글 상세로 이동"]';
 
-test.describe('Post List Infinite Scroll', () => {
-  test('initial page load shows posts', async ({ page }) => {
+test.describe('글 목록 무한 스크롤', () => {
+  test('게시판에 들어가면 글 카드가 보인다', async ({ page }) => {
     await page.goto(`/board/${BOARD_ID}`);
     await page.waitForLoadState('networkidle');
 
@@ -16,7 +16,7 @@ test.describe('Post List Infinite Scroll', () => {
     expect(initialCount).toBeGreaterThan(0);
   });
 
-  test('scrolling loads additional posts', async ({ page }) => {
+  test('아래로 스크롤하면 글 카드가 더 불러와진다', async ({ page }) => {
     await page.goto(`/board/${BOARD_ID}`);
     await page.waitForLoadState('networkidle');
 
@@ -41,11 +41,7 @@ test.describe('Post List Infinite Scroll', () => {
 
     await responsePromise;
 
-    // Wait for new posts to render
-    await page.waitForTimeout(1000);
-
-    // Verify more posts appeared
-    const newCount = await postCards.count();
-    expect(newCount).toBeGreaterThan(initialCount);
+    // New posts render after the response; wait for the cards instead of a fixed delay
+    await expect.poll(() => postCards.count()).toBeGreaterThan(initialCount);
   });
 });
