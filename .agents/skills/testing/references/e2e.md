@@ -17,7 +17,7 @@ Add E2E thinly, **only after unit and integration are placed**, and only for beh
   - `*.logged-out.spec.ts` in root `tests/` → `chromium-no-auth` (runs in CI).
   - Other root specs, including `tests/e2e/`, → `chromium` (runs in CI); `firefox`, `webkit` and `Mobile Chrome` also collect them but are local-only.
 - Confirm a new spec is collected **by the CI projects**:
-  `pnpm exec playwright test --list --project=chromium-data-flows --project=chromium-non-member | grep <file>`
+  `pnpm exec playwright test --list --project=chromium --project=chromium-no-auth --project=chromium-data-flows --project=chromium-non-member | grep <file>`, or run `pnpm e2e:guard`, which reads the project list from the workflow.
 
 ## 1. Push down first
 
