@@ -1,33 +1,35 @@
-/** ASCII URL 문자만 허용해 한글 조사("https://a.com/b를")에서 URL이 끊기게 한다. */
-const URL_CANDIDATE = /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+/gi;
+const URL_CHARS = "A-Za-z0-9\\-._~:/?#[\\]@!$&'()*+,;=%";
 
-const TRAILING_PUNCTUATION = /[.,;:!?'*]$/;
-const CLOSING_TO_OPENING: Record<string, string> = { ')': '(', ']': '[' };
+/** ASCII URL 문자만 허용해 한글 조사("https://a.com/b를")에서 URL이 끊기게 한다. www.로 시작하는 맨 도메인은 https로 링크한다. */
+const URL_CANDIDATE = new RegExp(`(?:https?://|(?<![A-Za-z0-9.-])www\\.)[${URL_CHARS}]+`, 'gi');
+
+const TRAILING_PUNCTUATION = /[.,;:!?'*]/;
+const OPENING_OF: Record<string, string> = { ')': '(', ']': '[' };
 const LINK_CLASS = 'text-primary underline underline-offset-2 [overflow-wrap:anywhere]';
 const SKIPPED_ANCESTORS = 'a, code, pre';
 
-function countChar(text: string, char: string): number {
-  return text.split(char).length - 1;
-}
-
-/** 문장 끝 구두점과, 짝이 맞지 않는 닫는 괄호를 URL에서 떼어낸다. */
+/** 문장 끝 구두점과, 짝이 맞지 않는 닫는 괄호를 URL에서 떼어낸다. 괄호 수를 한 번만 세어 O(n)이다. */
 function trimTrailingNoise(candidate: string): string {
-  let url = candidate;
-  for (;;) {
-    const last = url.slice(-1);
-    const opening = CLOSING_TO_OPENING[last];
-    const isUnbalancedClosing = opening !== undefined && countChar(url, last) > countChar(url, opening);
-    if (TRAILING_PUNCTUATION.test(url) || isUnbalancedClosing) {
-      url = url.slice(0, -1);
-      continue;
+  const balance: Record<string, number> = { '(': 0, ')': 0, '[': 0, ']': 0 };
+  for (const char of candidate) if (char in balance) balance[char] += 1;
+
+  let end = candidate.length;
+  while (end > 0) {
+    const last = candidate[end - 1];
+    const opening = OPENING_OF[last];
+    if (opening !== undefined && balance[last] > balance[opening]) {
+      balance[last] -= 1;
+    } else if (!TRAILING_PUNCTUATION.test(last)) {
+      break;
     }
-    return url;
+    end -= 1;
   }
+  return candidate.slice(0, end);
 }
 
-function toSafeHref(url: string): string | null {
+export function toSafeHref(url: string): string | null {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(/^www\./i.test(url) ? `https://${url}` : url);
     return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
   } catch {
     return null;

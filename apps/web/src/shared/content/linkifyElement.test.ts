@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderCommentContentHtml } from './contentUtils';
-import { linkifyElement } from './linkifyElement';
+import { linkifyElement, toSafeHref } from './linkifyElement';
 import type { ProseMirrorDoc } from '@/shared/model/ProseMirror';
 
 const doc: ProseMirrorDoc = { type: 'doc', content: [] };
@@ -106,4 +106,48 @@ describe('댓글 렌더 진입점의 URL 링크', () => {
 
     expect(html).not.toContain('javascript:');
   });
+});
+
+describe('linkifyElement 추가 케이스', () => {
+  it('닫는 괄호가 5만 개 이어져도 빠르게 끝난다', () => {
+    const root = document.createElement('div');
+    root.textContent = `https://example.com/a${')'.repeat(50_000)}`;
+
+    const startedAt = performance.now();
+    linkifyElement(root);
+
+    expect(performance.now() - startedAt).toBeLessThan(1000);
+    expect(root.querySelector('a')?.getAttribute('href')).toBe('https://example.com/a');
+  });
+
+  it('www.로 시작하는 맨 도메인은 https로 링크하되 표시 텍스트는 그대로 둔다', () => {
+    const root = linkify('<p>www.example.com/path 참고</p>');
+    const anchor = root.querySelector('a');
+
+    expect(anchor?.getAttribute('href')).toBe('https://www.example.com/path');
+    expect(anchor?.textContent).toBe('www.example.com/path');
+  });
+
+  it('www. 없는 맨 도메인과 다른 도메인 안의 www.는 링크하지 않는다', () => {
+    const root = linkify('<p>example.com foo.www.example.com</p>');
+
+    expect(root.querySelectorAll('a')).toHaveLength(0);
+  });
+});
+
+describe('toSafeHref', () => {
+  it.each([
+    ['https://example.com', 'https://example.com/'],
+    ['http://example.com', 'http://example.com/'],
+    ['www.example.com', 'https://www.example.com/'],
+  ])('%s는 허용한다', (input, expected) => {
+    expect(toSafeHref(input)).toBe(expected);
+  });
+
+  it.each(['javascript:alert(1)', 'ftp://example.com', 'file:///etc/passwd', 'data:text/html,x', 'not a url'])(
+    '%s는 거부한다',
+    (input) => {
+      expect(toSafeHref(input)).toBeNull();
+    },
+  );
 });
