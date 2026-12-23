@@ -59,6 +59,9 @@ BEGIN
 
   -- 수신 거부 뒤 다시 동의
   IF public.newsletter_apply(a, 'subscribe', 'mail_link') <> 'subscribed' THEN RAISE EXCEPTION 're-subscribe failed'; END IF;
+  IF EXISTS (SELECT 1 FROM public.newsletter_subscriptions WHERE user_id = a AND (unsubscribed_at IS NOT NULL OR unsubscribe_source IS NOT NULL)) THEN
+    RAISE EXCEPTION 're-subscribe must clear the previous unsubscribe record';
+  END IF;
   IF (SELECT count(*) FROM public.newsletter_subscription_events WHERE user_id = a) <> 3 THEN
     RAISE EXCEPTION 'expected 3 events (subscribe, unsubscribe, subscribe)';
   END IF;

@@ -89,6 +89,8 @@ BEGIN
           status = 'subscribed',
           consented_at = now(),
           consent_source = EXCLUDED.consent_source,
+          unsubscribed_at = NULL,
+          unsubscribe_source = NULL,
           updated_at = now()
       WHERE s.status = 'unsubscribed'
     RETURNING true INTO v_changed;

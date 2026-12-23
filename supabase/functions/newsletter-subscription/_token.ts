@@ -14,6 +14,9 @@ export type VerifyResult =
   | { ok: true; userId: string; purpose: TokenPurpose }
   | { ok: false; reason: 'malformed' | 'bad_signature' | 'expired' | 'wrong_purpose' };
 
+/** 사용자 id는 uuid다. 서명된 값이라도 형식이 다르면 DB에 넘기지 않는다. */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -87,7 +90,7 @@ export async function verifyToken(
   }
   if (typeof payload !== 'object' || payload === null) return { ok: false, reason: 'malformed' };
   const { u, p, e } = payload as Record<string, unknown>;
-  if (typeof u !== 'string' || u === '') return { ok: false, reason: 'malformed' };
+  if (typeof u !== 'string' || !UUID_PATTERN.test(u)) return { ok: false, reason: 'malformed' };
   if (p !== 'consent' && p !== 'unsubscribe') return { ok: false, reason: 'malformed' };
 
   if (expectedPurpose !== undefined && p !== expectedPurpose) return { ok: false, reason: 'wrong_purpose' };

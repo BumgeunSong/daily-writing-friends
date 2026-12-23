@@ -167,3 +167,12 @@ Deno.test('oversized body and unsupported methods', async () => {
   assertEquals((await handleRequest(new Request(URL_BASE, { method: 'DELETE' }), deps)).status, 405);
   assertEquals((await handleRequest(new Request(URL_BASE, { method: 'OPTIONS' }), deps)).status, 204);
 });
+
+Deno.test('signed token whose user id is not a uuid is a 400, not a DB error', async () => {
+  const { deps, calls } = makeDeps();
+  const token = await signToken({ userId: 'not-a-uuid', purpose: 'unsubscribe' }, SECRET);
+  assertEquals(await verifyToken(token, SECRET, NOW), { ok: false, reason: 'malformed' });
+  assertEquals((await handleRequest(oneClick(token), deps)).status, 400);
+  assertEquals((await handleRequest(new Request(`${URL_BASE}?token=${token}`), deps)).status, 400);
+  assertEquals(calls.length, 0);
+});
