@@ -110,4 +110,19 @@ describe('PostVisibilityControl', () => {
     expect(tabStops).toHaveLength(1);
     expect(tabStops[0]).toHaveAccessibleName(/같은 기수만/);
   });
+
+  it('keeps cancel before publish on mobile instead of the reversed default footer', async () => {
+    const user = setup();
+    render(<Harness initial={PostVisibility.PRIVATE} />);
+
+    await user.click(screen.getByRole('button', { name: /공개 범위/ }));
+    await user.click(screen.getByRole('radio', { name: /같은 기수만/ }));
+
+    const cancel = screen.getByRole('button', { name: '취소' });
+    const publish = screen.getByRole('button', { name: '공개하기' });
+    expect(cancel.compareDocumentPosition(publish) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const footer = cancel.parentElement as HTMLElement;
+    expect(footer.className).toContain('flex-col');
+    expect(footer.className).not.toContain('flex-col-reverse');
+  });
 });

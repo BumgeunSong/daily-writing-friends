@@ -86,7 +86,7 @@ export function PostVisibilityControl({ value, onChange, defaultValue, disabled 
             <ChevronDown aria-hidden='true' className='!size-3.5' />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align='end' className='w-72 p-1.5'>
+        <PopoverContent align='end' collisionPadding={12} className='w-72 max-w-[calc(100vw-1.5rem)] p-1.5'>
           <div role='radiogroup' aria-label='공개 범위' className='flex flex-col gap-0.5'>
             {POST_VISIBILITY_ORDER.map((visibility, index) => {
               const copy = POST_VISIBILITY_COPY[visibility];
@@ -132,8 +132,9 @@ export function PostVisibilityControl({ value, onChange, defaultValue, disabled 
             <AlertDialogTitle>정말로 공개하시겠어요?</AlertDialogTitle>
             <AlertDialogDescription>다른 사람이 글 내용을 볼 수 있게 돼요.</AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>취소</AlertDialogCancel>
+          {/* 모바일에서도 취소가 위, 공개하기가 아래다. 기본 푸터는 모바일에서 순서를 뒤집어 공개하기가 위로 간다. */}
+          <AlertDialogFooter className='flex-col gap-2 sm:gap-0'>
+            <AlertDialogCancel className='mt-0'>취소</AlertDialogCancel>
             <AlertDialogAction onClick={confirmWiden}>공개하기</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
