@@ -36,7 +36,7 @@ function dbFailure(what: string, error: { message: string; code?: string }): Use
     return new UserError('같은 campaignKey로 이미 다른 제목이나 본문의 캠페인이 있습니다. 새 campaignKey를 쓰거나 같은 내용으로 호출하세요.', error.code);
   }
   if (error.message.includes('newsletter_campaign_canceled')) {
-    return new UserError('취소된 캠페인입니다. 새 campaignKey로 다시 요청하세요.', error.code);
+    return new UserError('취소된 캠페인입니다. 새 campaignKey로 같은 제목, 본문을 다시 요청하면 이미 받은 사람은 제외하고 이어 보냅니다(뉴스레터만). 재동의 요청은 받은 사람 간격과 횟수 규칙이 따로 적용됩니다.', error.code);
   }
   if (error.message.includes('newsletter_campaign_not_found')) {
     return new UserError('해당 campaignKey나 campaignId의 캠페인이 없습니다(테스트 캠페인은 취소 대상이 아닙니다).', error.code);
@@ -162,6 +162,7 @@ export async function planCancel(supabase: SupabaseClient, campaign: string): Pr
       `  campaignKey: ${preview.campaign_key}`,
       `  제목: ${preview.subject}`,
       `  현재: 대기 ${preview.pending}명(취소됨으로 바뀝니다) / 전송 중 ${preview.sending}명 / 이미 보냄 ${preview.sent}명(그대로입니다)`,
+      '  이어 보내려면 새 campaignKey로 같은 제목, 본문을 다시 보내세요. 뉴스레터는 이미 받은 주소를 제외합니다. 제목이나 본문을 바꾸면 모두 다시 받습니다.',
     ],
     execute: async () => {
       const result = await callCancel(supabase, campaign, true);
