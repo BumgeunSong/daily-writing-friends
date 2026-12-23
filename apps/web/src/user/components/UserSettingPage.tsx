@@ -20,6 +20,7 @@ import {
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
+import { NewsletterMenuRow } from '@/user/components/NewsletterMenuRow';
 import { OpenchatMenuRow } from '@/user/components/OpenchatMenuRow';
 import { Switch } from '@/shared/ui/switch';
 
@@ -95,6 +96,7 @@ export default function UserSettingPage({ nextCohortMenuItem }: UserSettingPageP
               aria-label="다크 모드 토글"
             />
           </div>
+          <NewsletterMenuRow />
           {hasPassword === null ? (
             <div className="flex h-14 w-full items-center gap-3 border-b border-border/30 px-4">
               <div className="size-5 rounded-full bg-muted/60" />

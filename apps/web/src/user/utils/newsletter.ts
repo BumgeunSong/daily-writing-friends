@@ -1,0 +1,71 @@
+/** 뉴스레터 구독 상태. 행이 없는 미응답은 'none'이다. */
+export type NewsletterStatus = 'none' | 'subscribed' | 'unsubscribed' | 'blocked';
+
+export type NewsletterToggleSource = 'settings' | 'signup_form';
+
+export function parseNewsletterStatus(value: unknown): NewsletterStatus {
+  return value === 'subscribed' || value === 'unsubscribed' || value === 'blocked' ? value : 'none';
+}
+
+export type NewsletterRowState =
+  | 'loading'
+  | 'error'
+  | 'register-email'
+  | 'check-email'
+  | 'switch-on'
+  | 'switch-off';
+
+/**
+ * 설정 행이 무엇을 보일지. 수신 거부는 설정에서 끈 것과 같은 '꺼짐'이다.
+ * 이메일이 없으면 켤 수 없으므로 등록 버튼, 차단된 주소는 변경 버튼이다.
+ */
+export function resolveNewsletterRow(input: {
+  isLoading: boolean;
+  isError: boolean;
+  hasEmail: boolean;
+  status: NewsletterStatus;
+}): NewsletterRowState {
+  if (input.isLoading) return 'loading';
+  if (input.isError) return 'error';
+  if (!input.hasEmail) return 'register-email';
+  if (input.status === 'blocked') return 'check-email';
+  return input.status === 'subscribed' ? 'switch-on' : 'switch-off';
+}
+
+/**
+ * 가입 폼에 체크박스를 보일지. 이미 구독 중이면 해제된 박스가 해지처럼 읽히므로 숨기고,
+ * 이메일이 없거나 차단된 계정은 체크해도 소용이 없으므로 숨긴다.
+ */
+export function shouldShowNewsletterCheckbox(input: { hasEmail: boolean; status: NewsletterStatus }): boolean {
+  if (!input.hasEmail) return false;
+  return input.status === 'none' || input.status === 'unsubscribed';
+}
+
+export type NewsletterLinkPurpose = 'consent' | 'unsubscribe';
+
+/** 링크 페이지가 보이는 화면. */
+export type NewsletterLinkView =
+  | 'loading'
+  | 'confirm'
+  | 'done'
+  | 'already'
+  | 'resubscribed'
+  | 'blocked'
+  | 'invalid';
+
+/** 링크를 연 직후(GET) 상태로 첫 화면을 정한다. */
+export function resolveInitialLinkView(purpose: NewsletterLinkPurpose, status: NewsletterStatus): NewsletterLinkView {
+  if (status === 'blocked') return 'blocked';
+  if (purpose === 'consent') return status === 'subscribed' ? 'already' : 'confirm';
+  return status === 'unsubscribed' ? 'already' : 'confirm';
+}
+
+export type NewsletterLinkAction = 'consent' | 'unsubscribe' | 'resubscribe';
+
+/** 버튼을 눌러 서버가 돌려준 상태로 다음 화면을 정한다. */
+export function resolveViewAfterAction(action: NewsletterLinkAction, status: NewsletterStatus): NewsletterLinkView {
+  if (status === 'blocked') return 'blocked';
+  if (action === 'resubscribe') return status === 'subscribed' ? 'resubscribed' : 'confirm';
+  if (action === 'consent') return status === 'subscribed' ? 'done' : 'confirm';
+  return status === 'unsubscribed' ? 'done' : 'confirm';
+}
