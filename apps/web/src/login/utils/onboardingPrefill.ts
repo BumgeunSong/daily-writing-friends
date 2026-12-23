@@ -18,6 +18,7 @@ export function buildPrefillFormValues(
       realName: existing.realName ?? '',
       nickname: existing.nickname ?? withoutReservedName(displayName) ?? '',
       referrer: existing.referrer ?? '',
+      newsletter: ONBOARDING_FORM_DEFAULTS.newsletter,
     };
   }
   return {

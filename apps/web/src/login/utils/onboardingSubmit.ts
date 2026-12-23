@@ -13,6 +13,7 @@ export interface OnboardingFormValues {
   realName: string;
   nickname: string;
   referrer: string;
+  newsletter?: boolean;
 }
 
 export interface OnboardingSubmitContext {

@@ -79,6 +79,20 @@ const publicRoutes = {
       },
     },
     {
+      path: 'newsletter/consent',
+      lazy: async () => {
+        const { default: NewsletterConsentPage } = await import('@/user/components/NewsletterConsentPage');
+        return { Component: NewsletterConsentPage };
+      },
+    },
+    {
+      path: 'newsletter/unsubscribe',
+      lazy: async () => {
+        const { default: NewsletterUnsubscribePage } = await import('@/user/components/NewsletterUnsubscribePage');
+        return { Component: NewsletterUnsubscribePage };
+      },
+    },
+    {
       path: 'signup',
       lazy: async () => {
         const { default: SignupPage } = await import('@/login/components/SignupPage');
@@ -384,6 +398,13 @@ const privateRoutesWithoutNav = {
           '@/user/components/ChangePasswordPage'
         );
         return { Component: ChangePasswordPage };
+      },
+    },
+    {
+      path: 'settings/newsletter',
+      lazy: async () => {
+        const { default: NewsletterEmailPage } = await import('@/user/components/NewsletterEmailPage');
+        return { Component: NewsletterEmailPage };
       },
     },
     {
