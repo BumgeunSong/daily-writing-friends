@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { extractBlock, handleRequest, type WebhookDeps } from '../_handler.ts';
+import { extractBlock, handleRequest, isLocalOnlyWebhookSecret, isLocalSupabaseUrl, type WebhookDeps } from '../_handler.ts';
 import { signSvixPayload, TOLERANCE_SECONDS } from '../_svix.ts';
 
 const SECRET = 'whsec_' + btoa('test-signing-key-0123456789');
@@ -99,4 +99,14 @@ Deno.test('POST 가 아니면 405', async () => {
 Deno.test('extractBlock: 주소가 없으면 차단 대상이 아니다', () => {
   assertEquals(extractBlock({ type: 'email.complained', data: { to: [] } }), null);
   assertEquals(extractBlock('x'), null);
+});
+
+Deno.test('로컬 전용 서명 비밀은 로컬 주소에서만 허용한다', () => {
+  const example = 'whsec_' + btoa('local-dev-only-do-not-use-in-prod');
+  assertEquals(isLocalOnlyWebhookSecret(example), true);
+  assertEquals(isLocalOnlyWebhookSecret(SECRET), false);
+  assertEquals(isLocalSupabaseUrl('http://127.0.0.1:54321'), true);
+  assertEquals(isLocalSupabaseUrl('http://kong:8000'), true);
+  assertEquals(isLocalSupabaseUrl('https://abc.supabase.co'), false);
+  assertEquals(isLocalSupabaseUrl('https://127.0.0.1.evil.test'), false);
 });

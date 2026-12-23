@@ -14,6 +14,12 @@ export interface WebhookDeps {
 
 const MAX_BODY_BYTES = 100_000;
 
+/** .env.example 에 적힌 로컬 전용 공개 서명 비밀(디코드하면 local-dev-only-do-not-use-in-prod). */
+const LOCAL_ONLY_WEBHOOK_SECRET = 'whsec_bG9jYWwtZGV2LW9ubHktZG8tbm90LXVzZS1pbi1wcm9k';
+
+export const isLocalOnlyWebhookSecret = (secret: string) => secret === LOCAL_ONLY_WEBHOOK_SECRET;
+export const isLocalSupabaseUrl = (url: string) => /^https?:\/\/(127\.0\.0\.1|localhost|kong)(:|\/|$)/.test(url);
+
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
