@@ -116,11 +116,21 @@ const account = accountSchema.parse(raw);
 
 ### 결정 값은 fail-closed로 대체한다
 
-권한, 가시성, 동의처럼 결정에 쓰이는 값은 알 수 없는 입력이 오면 닫는 쪽으로 대체하고 보고한다. 표시 전용 값만 기본값으로 대체한다.
+권한, 가시성, 동의처럼 결정에 쓰이는 값은 결정 값 레지스트리에 등록하고, 공용 `parseClosed`로만 만든다. 알 수 없는 입력은 닫는 쪽 값으로 바꾸고 보고한다. 표시 전용 값만 기본값으로 대체한다.
 
-- 이유: 기본값으로 숨길 수 있는 것은 틀려도 화면이 어색해지는 데서 끝나는 값뿐이다. 결정 값을 열린 쪽 기본값으로 숨기면 에러가 보안 사고로 바뀌고, 그 사실은 어디에도 남지 않는다.
-- 판정: 의미 판단. 레지스트리와 `parseClosed`로 기계화할 예정이다.
-- 판정 질문: 이 값이 틀리면 화면이 어색해지는 데서 끝나는가.
+- 이유: 기본값으로 숨길 수 있는 것은 틀려도 화면이 어색해지는 데서 끝나는 값뿐이다. 결정 값을 열린 쪽 기본값으로 숨기면 에러가 보안 사고로 바뀌고, 그 사실은 어디에도 남지 않는다. 판단이 일어나는 자리를 등록 순간 한 곳으로 모으면, 호출처는 값이 틀렸을 때를 따로 알 필요가 없다.
+- 판정: 기계 판정. 린트 `local/closed-value-bypass`. 등록 타입에 `as` 단언, `?? 기본값` 대체, `never` 검사 없는 `switch`를 막는다.
+- 계약 테스트: 레지스트리의 모든 항목에 "알 수 없는 입력은 닫힌 값이 되고 보고된다"를 같은 테스트로 돌린다. 항목을 추가하면 계약에 자동으로 들어온다.
+- 경고: 이름에 `permission`, `visibility`, `role`, `consent`, `access`가 든 타입이 미등록이면 `local/unregistered-closed-value`가 경고한다. 이름 휴리스틱이라 완전하지 않다. 표시 전용이면 이유와 함께 끈다.
+- 한계: 린트는 타입 정보 없이 이름으로 판정한다. 새 결정 값을 등록했는지는 경고와 리뷰가 본다.
+
+```ts
+// ❌ 모르는 값이 그대로 들어오거나 열린 쪽으로 대체된다
+const visibility = row.visibility as PostVisibility;
+const visibility = row.visibility ?? PostVisibility.MEMBERS;
+// ✅ 등록한 parse가 닫는다
+const visibility = parsePostVisibility(row.visibility);
+```
 
 ## 재시도와 분류
 
@@ -132,13 +142,21 @@ queryFn과 mutation 안에 자체 재시도 루프를 두지 않는다. 4xx와 R
 - 판정: 후보 추출. `setTimeout` 재시도 루프와 `retry` 옵션을 뽑는다. 4xx 제외는 쿼리 클라이언트 설정에서 본다.
 - 판정 질문: 재시도가 react-query 밖에도 있는가, 4xx를 재시도하는가.
 
-### 도메인 실패는 결함과 분리한다
+### 실패는 세 종류 중 하나로 분류한다
 
-제품 규칙이 거절한 도메인 실패는 `DomainFailure`로 분류하고 Sentry로 보내지 않는다. 종류를 모르는 에러는 결함으로 보고한다.
+던지는 에러는 `DomainFailure`, `EnvironmentFailure`, `Defect` 중 하나를 상속한다. `throw new Error(...)`처럼 분류 없는 에러를 던지지 않는다. 분류가 없는 에러는 결함으로 보고한다.
 
-- 이유: 결함, 도메인 실패, 환경 실패는 대응이 다르다. 분류를 한 번 하고 나면 이후 코드는 종류를 다시 알아내지 않고 종류별 한 가지 대응만 알면 된다.
-- 판정: 의미 판단. 세 베이스 클래스 강제로 기계화할 예정이다.
-- 판정 질문: 실행 환경이 완벽해도 재현되는가. 재현되면 결함이다. 아니면 우리 제품이 약속한 규칙의 거절이면 도메인 실패, 그렇지 않으면 환경 실패다.
+- 이유: 도메인 실패, 환경 실패, 결함은 대응이 다르다. 분류를 던지는 자리에서 한 번 하면, 보고 필터는 클래스만 보고 대응을 정하고 이후 코드는 종류를 다시 알아내지 않는다.
+- 판정: 기계 판정. 린트 `local/no-generic-error-throw`. 던지는 클래스가 세 베이스를 상속하는지는 타입 검사가 맡는다.
+- 분류 기준: 실행 환경이 완벽해도 재현되는가. 재현되면 `Defect`다. 아니면 우리 제품이 약속한 규칙의 거절은 `DomainFailure`, 그 밖은 `EnvironmentFailure`다.
+- 보고: `DomainFailure`는 Sentry로 보내지 않는다. `EnvironmentFailure`는 경고 수준으로 보낸다. 나머지는 오류 수준이다. 전역 `QueryCache`와 `MutationCache`가 클래스만 보고 정한다.
+
+```ts
+// ❌ 종류를 알 수 없다
+throw new Error('파일이 너무 큽니다');
+// ✅
+throw new DomainFailure('파일이 너무 큽니다');
+```
 
 ## 에러를 한 곳에서 보고한다
 
@@ -169,7 +187,8 @@ useQuery({ queryKey, queryFn, onError: () => toast.error('불러오지 못했어
 에러 처리의 실제 구현은 코드가 단일 출처다. 아래는 각 요소의 역할만 적는다.
 
 - 쓰기 보조: `throwOnError`와 `executeTrackedWrite`가 Supabase 쓰기의 실패를 에러 클래스로 바꿔 던진다. 네트워크 실패는 `SupabaseNetworkError`, 그 밖의 Postgres 에러는 `SupabaseWriteError`다. RLS 거부(코드 `42501`)는 별도 fingerprint로 묶인다.
-- 전역 추적: `QueryCache`와 `MutationCache`의 `onError`가 실패한 쿼리와 mutation을 Sentry로 보고한다. 추가 맥락은 쿼리의 `meta`로 붙인다.
+- 전역 추적: `QueryCache`와 `MutationCache`의 `onError`가 실패한 쿼리와 mutation을 실패 종류에 따라 Sentry로 보고한다. 추가 맥락은 쿼리의 `meta`로 붙인다.
+- 결정 값 레지스트리: `*.closedValues.ts` 파일이 `defineClosedValue`로 항목을 등록한다. 계약 테스트와 린트가 이 파일 이름 규칙으로 항목을 모은다.
 - 컴포넌트 트리 에러: 클래스형 `ErrorBoundary`가 받는다. 라우트 에러는 `PermissionErrorBoundary`가 `errorElement`로 받고, 로더는 `throw new Response(message, { status })`로 403과 503을 구분해 던진다.
 
 ## 디버깅
