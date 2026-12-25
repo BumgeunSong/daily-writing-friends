@@ -1,13 +1,8 @@
----
-name: verify-browser
-description: Use after UI/frontend changes — layout, responsive behavior, navigation/routing, or any user-facing flow — to prove it actually works by driving a real headless browser (Playwright) against the running dev server. Asserts behavior (clicks, URL changes, visible text), measures layout (alignment via bounding boxes, overflow via scrollWidth minus clientWidth), captures console/page errors, and saves screenshots. Reach for this whenever "it type-checks and the unit tests pass" does not prove the feature renders and behaves correctly in a browser. Complements verify-runtime (which checks data-flow via dev logs).
----
+# 브라우저 검증 절차 (verifier 지침 소재)
 
-# Verify in a Real Browser
+옛 `verify-browser` 스킬에서 보존한 절차다. verifier worker 지침(#889)이 가져간다. 산출물은 `docs/pr-verification-law.md`의 UI 증적(모바일 390, 데스크톱 1280 스크린샷)으로 쓴다.
 
 UI correctness is not provable by type-check or unit tests alone. A component can compile, pass jsdom tests, and still be misaligned, overflow, throw at runtime, or navigate to the wrong place. This pillar drives a **real Chromium** against the running app and asserts what the user would see.
-
-The four verification pillars: **type-check** → **unit/integration tests** → **[verify-runtime](../verify-runtime/SKILL.md)** (data-flow via dev logs) → **verify-browser** (this one, UI/behavior).
 
 ## When to Use
 
@@ -18,7 +13,7 @@ The four verification pillars: **type-check** → **unit/integration tests** →
 
 ## Procedure
 
-1. **Start the dev server** (background) — see [run-web](../run-web/SKILL.md) for the recipe; `.mise.toml` pins node, so no PATH prefix is needed:
+1. **Start the dev server** (background) — see [run-web](../../.agents/skills/run-web/SKILL.md) for the recipe; `.mise.toml` pins node, so no PATH prefix is needed:
    ```bash
    nohup pnpm --filter web dev > /tmp/dev.log 2>&1 &
    # confirm: grep "Local:" /tmp/dev.log  -> http://localhost:5173/
@@ -91,7 +86,7 @@ if (failed) process.exit(1);
 
 - **Avoid the `$$eval` / `$eval` locator methods** — a security hook blocks any literal `eval` token immediately followed by an open-paren. Use plain locators, or `page.evaluate(() => ...)` for in-page measurement (the `evaluate` method name is not flagged).
 - **Hidden duplicate layouts**: responsive code renders both a mobile and desktop tree (`block lg:hidden` / `hidden lg:block`), so `getByText('X').first()` may grab the *hidden* copy and the click times out. Pick a viewport where only one layout renders (e.g. width `< lg` for the mobile tree), or scope the locator to the visible container.
-- **Node toolchain**: `.mise.toml` pins node 22.14.0 (see [run-web](../run-web/SKILL.md)). If a shell lacks mise it falls to the broken Homebrew node (`Abort trap: 6`) — run `mise install`, or prefix with `mise exec -- ...`.
+- **Node toolchain**: `.mise.toml` pins node 22.14.0 (see [run-web](../../.agents/skills/run-web/SKILL.md)). If a shell lacks mise it falls to the broken Homebrew node (`Abort trap: 6`) — run `mise install`, or prefix with `mise exec -- ...`.
 - **vitest exit 1 is not always failure**: a known Firebase-analytics async rejection fires after env teardown and flips the exit code to 1 even when every test passes. Read the `Tests N passed` line, not just the exit code.
 - **cwd drift**: a prior `cd` persists between Bash calls. Use absolute or repo-root-relative paths when running the harness.
 
