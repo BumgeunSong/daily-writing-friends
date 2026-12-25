@@ -1,4 +1,6 @@
-# LLM Testing Workflow
+# 로컬 Supabase로 브라우저 검증하기
+
+옛 `docs/LLM_TESTING.md`를 pnpm 기준으로 고쳐 보존한 문서다. verifier worker 지침(#889)이 가져간다.
 
 ## Overview
 
@@ -7,15 +9,15 @@ The app uses Google OAuth in production, which blocks automated browser testing.
 ## Prerequisites
 
 - Supabase CLI installed (`brew install supabase/tap/supabase`)
-- Node.js and npm
-- Project dependencies installed (`npm install`)
+- Node.js와 pnpm (`.mise.toml`로 고정)
+- Project dependencies installed (`pnpm install`)
 
 ## Setup
 
 ### 1. Start Local Supabase
 
 ```bash
-npm run supabase:start
+pnpm --filter web supabase:start
 ```
 
 Note the anon key from the output.
@@ -25,13 +27,13 @@ Note the anon key from the output.
 First, generate the seed file from production (requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`):
 
 ```bash
-npm run supabase:seed:extract
+pnpm --filter web supabase:seed:extract
 ```
 
 This creates `supabase/seed.sql` with anonymized data. Then apply migrations and seed:
 
 ```bash
-npm run supabase:reset
+pnpm --filter web supabase:reset
 ```
 
 ### 3. Configure Environment
@@ -41,7 +43,7 @@ Copy `config/.env.local.example` to `.env.local` at project root and fill in the
 ### 4. Start Dev Server
 
 ```bash
-npm run dev
+pnpm --filter web dev:local
 ```
 
 ## Claude Testing Workflow
@@ -69,7 +71,7 @@ After auth, Claude can navigate freely:
 ## Teardown
 
 ```bash
-npm run supabase:stop
+pnpm --filter web supabase:stop
 ```
 
 ## Troubleshooting
