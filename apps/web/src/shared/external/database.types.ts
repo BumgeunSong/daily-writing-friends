@@ -462,6 +462,99 @@ export type Database = {
         }
         Relationships: []
       }
+      newsletter_campaigns: {
+        Row: {
+          campaign_key: string
+          canceled_at: string | null
+          created_at: string
+          created_by: string
+          html: string
+          id: string
+          kind: string
+          subject: string
+          text_body: string
+        }
+        Insert: {
+          campaign_key: string
+          canceled_at?: string | null
+          created_at?: string
+          created_by: string
+          html: string
+          id?: string
+          kind: string
+          subject: string
+          text_body: string
+        }
+        Update: {
+          campaign_key?: string
+          canceled_at?: string | null
+          created_at?: string
+          created_by?: string
+          html?: string
+          id?: string
+          kind?: string
+          subject?: string
+          text_body?: string
+        }
+        Relationships: []
+      }
+      newsletter_deliveries: {
+        Row: {
+          attempts: number
+          campaign_id: string
+          claimed_at: string | null
+          created_at: string
+          email: string
+          error: string | null
+          next_attempt_at: string
+          priority: string | null
+          sent_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          campaign_id: string
+          claimed_at?: string | null
+          created_at?: string
+          email: string
+          error?: string | null
+          next_attempt_at?: string
+          priority?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          campaign_id?: string
+          claimed_at?: string | null
+          created_at?: string
+          email?: string
+          error?: string | null
+          next_attempt_at?: string
+          priority?: string | null
+          sent_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_deliveries_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "newsletter_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "newsletter_deliveries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       newsletter_subscription_events: {
         Row: {
           action: string
@@ -499,6 +592,8 @@ export type Database = {
       }
       newsletter_subscriptions: {
         Row: {
+          blocked_at: string | null
+          blocked_reason: string | null
           consent_source: string | null
           consented_at: string | null
           created_at: string
@@ -510,6 +605,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          blocked_at?: string | null
+          blocked_reason?: string | null
           consent_source?: string | null
           consented_at?: string | null
           created_at?: string
@@ -521,6 +618,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          blocked_at?: string | null
+          blocked_reason?: string | null
           consent_source?: string | null
           consented_at?: string | null
           created_at?: string
@@ -540,6 +639,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      newsletter_webhook_events: {
+        Row: {
+          blocked_count: number
+          created_at: string
+          event_type: string
+          svix_id: string
+        }
+        Insert: {
+          blocked_count?: number
+          created_at?: string
+          event_type: string
+          svix_id: string
+        }
+        Update: {
+          blocked_count?: number
+          created_at?: string
+          event_type?: string
+          svix_id?: string
+        }
+        Relationships: []
       }
       notifications: {
         Row: {
@@ -1253,10 +1373,82 @@ export type Database = {
       get_app_config: { Args: { config_key: string }; Returns: string }
       has_board_access: { Args: { p_board_id: string }; Returns: boolean }
       is_maegeul_poodle: { Args: { p_user_id: string }; Returns: boolean }
+      newsletter_address_suppressed: {
+        Args: { p_email: string }
+        Returns: boolean
+      }
       newsletter_apply: {
         Args: { p_action: string; p_source: string; p_user_id: string }
         Returns: string
       }
+      newsletter_audience: {
+        Args: { p_kind: string }
+        Returns: {
+          email: string
+          last_active_at: string
+          user_id: string
+        }[]
+      }
+      newsletter_block_addresses: {
+        Args: {
+          p_emails: string[]
+          p_event_type: string
+          p_reason: string
+          p_svix_id: string
+        }
+        Returns: number
+      }
+      newsletter_cancel: {
+        Args: { p_apply?: boolean; p_campaign: string }
+        Returns: Json
+      }
+      newsletter_claim_batch: {
+        Args: { p_campaign_id?: string; p_limit: number }
+        Returns: {
+          attempts: number
+          campaign_id: string
+          email: string
+          html: string
+          kind: string
+          subject: string
+          text_body: string
+          user_id: string
+        }[]
+      }
+      newsletter_complete_delivery: {
+        Args: {
+          p_campaign_id: string
+          p_error?: string
+          p_ok: boolean
+          p_permanent?: boolean
+          p_user_id: string
+        }
+        Returns: string
+      }
+      newsletter_consent_reminder_interval: { Args: never; Returns: string }
+      newsletter_enqueue: {
+        Args: {
+          p_campaign_key: string
+          p_created_by: string
+          p_html: string
+          p_kind: string
+          p_limit: number
+          p_subject: string
+          p_text: string
+        }
+        Returns: Json
+      }
+      newsletter_enqueue_test: {
+        Args: {
+          p_admin_email: string
+          p_html: string
+          p_subject: string
+          p_text: string
+        }
+        Returns: string
+      }
+      newsletter_is_quiet_hours: { Args: { p_at?: string }; Returns: boolean }
+      newsletter_tick: { Args: never; Returns: undefined }
       normalize_name_for_comparison: {
         Args: { p_name: string }
         Returns: string

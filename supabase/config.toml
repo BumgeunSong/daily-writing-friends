@@ -392,3 +392,9 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 [functions.newsletter-subscription]
 verify_jwt = false
+
+[functions.newsletter-webhook]
+verify_jwt = false
+
+[functions.newsletter-send]
+verify_jwt = true

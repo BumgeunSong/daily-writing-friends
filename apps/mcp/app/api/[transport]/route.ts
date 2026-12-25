@@ -13,6 +13,7 @@ import {
 } from '@/lib/app/queries';
 import { stripHtml } from '@/lib/app/preview';
 import { isAdminAuth } from '@/lib/admin/admin';
+import { registerNewsletterTools } from '@/lib/admin/register-newsletter-tools';
 import { registerNoticeTools } from '@/lib/admin/register-notice-tools';
 
 /** 도구 안에서 로그인 사용자의 토큰으로 만든 클라이언트와 사용자 ID를 꺼낸다. */
@@ -157,6 +158,7 @@ const adminHandler = createMcpHandler(
   (server) => {
     registerReadTools(server);
     registerNoticeTools(server);
+    registerNewsletterTools(server);
   },
   handlerConfig,
   handlerOptions
