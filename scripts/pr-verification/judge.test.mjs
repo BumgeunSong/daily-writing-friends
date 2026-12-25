@@ -121,6 +121,11 @@ test('judge: HTML 주석 속 예시 표는 무시', () => {
   assert.equal(r.findings[0].message, FINDING.NO_SECTION);
 });
 
+test('judge: 닫히지 않은 주석은 끝까지 무시', () => {
+  const r = judge({ body: `<!--\n${table(row('UI', '통과', 'abcdef1', 'x'))}`, headSha: HEAD, files: UI_FILES });
+  assert.equal(r.findings[0].message, FINDING.NO_SECTION);
+});
+
 test('judge: 메일·알림 표기 변형을 받아들인다', () => {
   const r = judge({ body: table(row('Edge', '통과', 'abcdef1', 'x'), row('메일/알림', '통과', 'abcdef1', 'x')), headSha: HEAD, files: ['supabase/functions/newsletter-send/a.ts'] });
   assert.equal(r.status, 'pass');

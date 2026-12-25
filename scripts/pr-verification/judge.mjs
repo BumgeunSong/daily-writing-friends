@@ -20,7 +20,20 @@ export const FINDING = {
   MISSING_KIND: '필수 변경 종류 행 없음',
 };
 
-const stripComments = (s) => s.replace(/<!--[\s\S]*?-->/g, '');
+// 정규식 치환 대신 indexOf로 걷는다. 닫히지 않은 주석은 끝까지 주석이다.
+function stripComments(s) {
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const open = s.indexOf('<!--', i);
+    if (open === -1) return out + s.slice(i);
+    out += s.slice(i, open);
+    const close = s.indexOf('-->', open + 4);
+    if (close === -1) return out;
+    i = close + 3;
+  }
+  return out;
+}
 const clean = (s) => s.replace(/`/g, '').trim();
 
 function splitRow(line) {
