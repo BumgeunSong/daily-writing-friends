@@ -50,7 +50,7 @@ describe('parsePostVisibility', () => {
 
     parsePostVisibility('leaked-by-bug');
 
-    expect(captureMessage).toHaveBeenCalledWith('Unknown post visibility value', {
+    expect(captureMessage).toHaveBeenCalledWith('Unknown PostVisibility value', {
       level: 'warning',
       extra: { raw: 'leaked-by-bug' },
     });

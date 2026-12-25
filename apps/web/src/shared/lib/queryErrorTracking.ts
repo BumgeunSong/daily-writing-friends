@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/react';
 import type { Query, Mutation } from '@tanstack/react-query';
 import { addSentryBreadcrumb, setSentryContext, setSentryTags } from '@/sentry';
-import { isDomainFailure } from '@/shared/model/DomainFailure';
+import { classifyFailure, shouldReportFailure } from '@/shared/model/failureKind';
 import { getCurrentUserIdFromStorage } from '@/shared/utils/getCurrentUserId';
 
 // Performance tracking constants
@@ -183,6 +183,8 @@ export function trackQueryError(
     state: { fetchFailureCount = 0 },
     queryHash,
   } = query;
+  if (!shouldReportFailure(error)) return;
+
   const queryKey = redactQueryKey(rawQueryKey);
   const queryDescription = getQueryKeyDescription(queryKey);
 
@@ -213,7 +215,7 @@ export function trackMutationError(
   error: unknown,
   mutation: Mutation<unknown, unknown, unknown, unknown>,
 ) {
-  if (isDomainFailure(error)) return;
+  if (!shouldReportFailure(error)) return;
 
   const {
     options: { mutationKey },
@@ -287,10 +289,11 @@ function addErrorContext(params: {
  */
 function captureQueryError(error: unknown, queryKey: unknown[], retryCount: number) {
   const enhancedError = error instanceof Error ? error : new Error(getErrorMessage(error));
+  const isEnvironment = classifyFailure(error) === 'environment';
 
   Sentry.withScope((scope) => {
     scope.setFingerprint(['query-error', getQueryKeyDescription(queryKey)]);
-    scope.setLevel(retryCount >= 3 ? 'error' : 'warning');
+    scope.setLevel(retryCount >= 3 && !isEnvironment ? 'error' : 'warning');
     scope.setContext('query', {
       queryKey,
       retryCount,
@@ -309,13 +312,14 @@ function captureMutationError(
   variables: unknown,
 ) {
   const enhancedError = error instanceof Error ? error : new Error(getErrorMessage(error));
+  const isEnvironment = classifyFailure(error) === 'environment';
 
   Sentry.withScope((scope) => {
     scope.setFingerprint([
       'mutation-error',
       mutationKey ? getQueryKeyDescription(mutationKey) : 'unknown',
     ]);
-    scope.setLevel('error');
+    scope.setLevel(isEnvironment ? 'warning' : 'error');
     scope.setContext('mutation', {
       mutationKey,
       variables: variables ? '[Variables logged]' : undefined,
