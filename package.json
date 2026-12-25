@@ -19,6 +19,7 @@
     "validate": "pnpm --filter web validate",
     "gate:check": "node visual-gate/check.mjs",
     "gate:test": "node --test visual-gate/*.test.mjs",
+    "verification:test": "node --test scripts/pr-verification/*.test.mjs",
     "prepare": "husky"
   },
   "devDependencies": {
