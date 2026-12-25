@@ -1,378 +1,185 @@
-# Error Handling & Monitoring Guide
+# 에러 핸들링
 
-## Overview
+## 원칙
 
-Comprehensive error handling strategy for the application, including error boundaries, Supabase write error tracking, React Query error monitoring with Sentry, and debugging practices.
+소프트웨어는 온갖 이유로 실패하고, 실패를 다루는 코드는 피할 수 없는 복잡성이다. 이 복잡성은 다음 곱으로 커진다.
 
-## Error Handling Architecture
+> 에러를 처리하는 코드의 수 × 처리 하나에 필요한 지식
 
-```
-User action
-  └── React Query mutation / Router loader
-        └── executeTrackedWrite / throwOnError   (apps/web/src/shared/api/supabaseClient.ts)
-              ├── SupabaseNetworkError  →  Sentry breadcrumb (warning)
-              └── SupabaseWriteError   →  Sentry breadcrumb + captureException
-                    └── Postgres code 42501 → special fingerprint "permission-denied"
+필요한 지식은 세 가지다. 여기서 에러가 날 수 있다는 사실, 어떤 종류가 있는지, 각각 어떻게 대응하는지. 처리 하나는 작아도 호출처마다 흩어지면 곱해진다. 요청 함수를 쓰는 화면이 스무 곳이면 실패 처리도 스무 곳에서 짜고 고쳐야 한다.
 
-React Query global cache
-  └── QueryCache.onError → trackQueryError   (apps/web/src/shared/lib/queryErrorTracking.ts)
-  └── MutationCache.onError → trackMutationError
+그래서 처리를 잘 짜기 전에 처리할 곳 자체를 줄인다. 순서는 정해져 있다.
 
-Component tree errors
-  └── ErrorBoundary   (apps/web/src/shared/components/ErrorBoundary.tsx)   — class-based
-  └── PermissionErrorBoundary (apps/web/src/shared/components/PermissionErrorBoundary.tsx)
-        — router error element, handles 403 / 503 / generic route errors
-```
+1. 없앤다. 정의를 바꿔 에러 조건이 생기지 않게 한다.
+2. 숨긴다. 모듈 안에서 처리해 호출처에 보이지 않게 한다. 숨길 수 있는 것은 일시적이고, 다시 보내도 안전하고, 표시 전용인 값뿐이다.
+3. 남은 것만 드러낸다. 누가 어떻게 처리할지 한 곳에서 정한다.
 
----
+아래 규칙은 모두 이 두 가지, 곧 처리 코드의 수와 처리 하나에 필요한 지식을 줄이는 쪽으로 쓰였다.
 
-## Supabase Write Error Chain
+## 규칙을 판정하는 방법
 
-**Location**: `apps/web/src/shared/api/supabaseClient.ts`
+규칙마다 판정은 `통과`, `위반`, `적용 불가(이유 한 줄)`, `대상 없음` 넷 중 하나다. 빈 칸은 없다.
 
-### Error Classes
+판정 방법은 세 종류다.
 
-```typescript
-class SupabaseWriteError extends Error {
-  postgrestError: PostgrestError;  // code, message, details, hint
-}
+- 기계 판정은 린트가 같은 입력에 같은 결과를 낸다. CI가 막는다.
+- 후보 추출은 기계가 후보를 뽑고 사람이 판정 질문으로 확정한다.
+- 의미 판단은 판정 질문으로만 가른다.
 
-class SupabaseNetworkError extends Error {
-  postgrestError: PostgrestError;
-}
-```
+규칙별 판정 방법은 [error-handling-rules.json](./error-handling-rules.json)에 기계가 읽는 형태로 모여 있다. 이 문서와 어긋나면 문서를 고친다.
 
-`SupabaseNetworkError` is thrown when the Postgres error has no `code` and the message matches a network-failure pattern (`'Load failed'`, `'Failed to fetch'`, `'NetworkError'`, etc.).
+### 기준선
 
-`SupabaseWriteError` is thrown for all other Postgres errors, including RLS violations (code `42501`).
+기계 판정 규칙의 기존 위반은 기준선 파일에 파일별 건수로 기록한다. 새 위반이 생기거나 건수가 늘면 `pnpm error-handling:check`가 실패한다. 위반을 고쳐 건수가 줄면 `pnpm error-handling:update`로 기준선을 낮춘다. 기준선은 줄기만 하고, 현재 건수는 기준선 파일이 단일 출처다.
 
-### throwOnError
+## 에러를 삼키지 않는다
 
-```typescript
-throwOnError(result: { error: PostgrestError | null }, operation?: string): void
+### catch는 던지거나, 값으로 바꾸거나, 이유를 남긴다
+
+이유 없이 `null`, `[]`, `false`, 문자열을 반환하지 않는다. 호출처가 받을 값(Result, 상태)으로 바꾸거나, 던지거나, 삼키는 이유를 주석으로 단다.
+
+- 이유: 실패가 정상 값으로 둔갑하면 호출처마다 "이 값이 진짜인가"를 따로 알아야 한다. 실패를 값으로 드러내면 그 지식이 타입 하나로 모인다.
+- 판정: 후보 추출. catch 본문에 throw가 없고 리터럴을 반환하는 곳을 ast-grep으로 뽑는다.
+- 판정 질문: 호출처가 실패를 알 수 있는가.
+
+```ts
+// ❌ 오류 문구가 정상 제목처럼 화면에 나간다
+catch { return 'Error loading title'; }
+// ✅ 실패를 던져 호출처와 전역 보고에 맡긴다
+catch (error) { throw error; }
 ```
 
-Called after every Supabase query that should raise on failure.
+### 빈 catch를 쓰지 않는다
 
-- No error → returns normally.
-- Network error → adds a Sentry breadcrumb at `warning` level, throws `SupabaseNetworkError`.
-- Other error → adds a Sentry breadcrumb at `error` level, sets Sentry context `supabaseError`, calls `Sentry.captureException`, throws `SupabaseWriteError`.  
-  For Postgres code `42501` (RLS permission denied), sets a custom Sentry fingerprint `['supabase', 'permission-denied', operation]`.
+빈 `catch {}`와 `.catch(() => undefined)`, `.catch(() => null)`을 금지한다. 의도한 삼킴은 이유가 필수인 `swallowError(promise, reason)`으로 쓴다.
 
-### executeTrackedWrite
+- 이유: 의도한 삼킴과 실수로 삼킨 코드가 겉모습이 같으면 읽는 사람이 매번 의도를 추측해야 한다. 이유 인자가 필수인 헬퍼 하나로 모으면 삼킴이 전부 검색되고 이유가 코드에 남는다.
+- 판정: 기계 판정. 린트 `local/no-swallowed-error`.
 
-```typescript
-executeTrackedWrite(
-  operation: string,
-  fn: () => Promise<{ error: PostgrestError | null }>,
-): Promise<void>
+```ts
+// ❌
+manualSave().catch(() => null);
+// ✅
+await swallowError(manualSave(), '자동 저장 실패는 작성 흐름을 막지 않는다');
 ```
 
-Wraps a single Supabase write with:
+### 쓰기 실패를 console.error로만 끝내지 않는다
 
-1. A Sentry breadcrumb at start (`'Supabase write started: <operation>'`).
-2. Timing — if the write takes ≥ 1 000 ms, adds a `warning` breadcrumb and a `console.warn`.
-3. Delegates to `throwOnError` for error reporting and throwing.
+쓰기를 `try/catch`로 잡았다면 사용자 알림과 보고 중 하나는 한다.
 
-**Usage**:
+- 이유: `try/catch`로 잡아 삼키면 전역 mutation 핸들러까지 에러가 가지 못한다. 보고가 전역 한 곳에 있다는 전제가 이 지점에서 깨진다.
+- 판정: 후보 추출. catch 본문에 `toast`, `Sentry`, `throw`, `return` 없이 `console.error`만 있는 곳을 뽑는다.
+- 판정 질문: 이 쓰기가 실패하면 사용자가 알거나 보고가 남는가.
 
-```typescript
-await executeTrackedWrite('insertLike', () =>
-  supabase.from('likes').insert({ post_id: postId, user_id: userId }),
-);
+```ts
+// ❌ 전역 핸들러까지 가지 못하고 사라진다
+try { await addReaction(); } catch (e) { console.error(e); }
+// ✅ 잡지 않고 던지면 전역 mutation 핸들러가 보고한다
+await addReaction();
 ```
 
-### Postgres Error Code Reference
+## 에러를 소비한다
 
-| Code | Meaning | Thrown as |
-|------|---------|-----------|
-| `42501` | Insufficient privilege (RLS violation) | `SupabaseWriteError` |
-| `23505` | Unique violation (duplicate key) | `SupabaseWriteError` |
-| `23503` | Foreign key violation | `SupabaseWriteError` |
-| `42P01` | Undefined table | `SupabaseWriteError` |
-| *(empty)* | Network / connectivity failure | `SupabaseNetworkError` |
+### Supabase 쿼리의 error를 반드시 소비한다
 
----
+`if (error) throw error`, `throwOnError(...)`, `.throwOnError()` 중 하나로 쓴다. `error`를 받고 버리거나 구조분해하지 않는 코드를 금지한다.
 
-## React Query Global Error Tracking
+- 이유: 쿼리마다 에러 처리 방식이 다르면 호출처마다 같은 지식을 따로 갖게 된다. 소비 방식을 셋으로 못 박으면 읽는 쪽이 기억할 규칙이 줄고, 실패가 조용히 사라지는 경로가 닫힌다.
+- 판정: 기계 판정. 린트 `local/consume-supabase-error`.
+- 한계: 한 파일 안에서 `.from()`/`.rpc()` 체인을 바로 `await`한 경우만 잡는다. 쿼리를 변수에 담았다가 나중에 `await`하는 경우는 사람이 본다.
 
-**Location**: `apps/web/src/shared/lib/queryErrorTracking.ts`  
-**Wired in**: `apps/web/src/shared/lib/queryClient.ts`
-
-The `QueryClient` is created with `QueryCache` and `MutationCache` callbacks that automatically call `trackQueryError` / `trackMutationError` for every failed query or mutation — no per-query `onError` needed.
-
-```typescript
-// queryClient.ts (simplified)
-const queryCache = new QueryCache({
-  onError: (error, query) => trackQueryError(error, query),
-});
-const mutationCache = new MutationCache({
-  onError: (error, _vars, _ctx, mutation) => trackMutationError(error, mutation),
-});
+```ts
+// ❌ error를 받고 버린다
+const { data, error } = await supabase.from('posts').select();
+return data;
+// ✅
+const { data, error } = await supabase.from('posts').select();
+if (error) throw error;
 ```
 
-### trackQueryError
+## 경계에서 값을 검증한다
 
-For each failing query it:
+### 외부 응답은 경계에서 zod로 parse한다
 
-1. Redacts PII from query keys that match `REDACTED_QUERY_KEY_PREFIXES` (e.g. `userPostSearch`).
-2. Handles iOS IndexedDB connection errors at `warning` level (breadcrumb only; full Sentry report only after 3 retries).
-3. Adds a Sentry breadcrumb and sets Sentry context and tags with the query key, retry count, and user id.
-4. For `FirebaseError` (legacy path, kept for safety): routes to `handleFirebaseQueryError`.
-5. For all other errors: calls `captureQueryError` which uses `Sentry.captureException` with a fingerprint derived from the query key.
+edge function, storage, URL, 스토리지에서 온 값은 `as`로 단언하지 않는다. 경계에서 parse하고 검증한 결과를 타입으로 남긴다.
 
-### trackMutationError
+- 이유: 단언은 형태가 틀린 값을 안쪽 깊숙이 들여보낸다. 경계에서 한 번 검증하면 실패하는 곳이 한 곳으로 줄고, 안쪽 코드는 "정말 있나"를 다시 확인할 필요가 없다.
+- 판정: 후보 추출. 경계 레이어의 `as Record`, `as unknown as`, `as any`를 뽑는다.
+- 판정 질문: 외부에서 온 값이 경계에서 검증되는가.
 
-Same structure as `trackQueryError` but for mutations. Uses `mutation.options.mutationKey` for the description.
-
-### Manual Breadcrumbs
-
-```typescript
-import { addSentryBreadcrumb } from '@/sentry';
-
-addSentryBreadcrumb(
-  'User started editing post',
-  'user-action',
-  { postId, boardId },
-  'info',
-);
+```ts
+// ❌ 단언은 검증이 아니다
+const account = raw as Account;
+// ✅
+const account = accountSchema.parse(raw);
 ```
 
-### Manual Context / Tags
+### 결정 값은 fail-closed로 대체한다
 
-```typescript
-import { setSentryContext, setSentryTags } from '@/sentry';
+권한, 가시성, 동의처럼 결정에 쓰이는 값은 알 수 없는 입력이 오면 닫는 쪽으로 대체하고 보고한다. 표시 전용 값만 기본값으로 대체한다.
 
-setSentryContext('currentOperation', {
-  action: 'saving-post',
-  boardId,
-  postId,
-});
+- 이유: 기본값으로 숨길 수 있는 것은 틀려도 화면이 어색해지는 데서 끝나는 값뿐이다. 결정 값을 열린 쪽 기본값으로 숨기면 에러가 보안 사고로 바뀌고, 그 사실은 어디에도 남지 않는다.
+- 판정: 의미 판단. 레지스트리와 `parseClosed`로 기계화할 예정이다.
+- 판정 질문: 이 값이 틀리면 화면이 어색해지는 데서 끝나는가.
 
-setSentryTags({
-  feature: 'post-editor',
-  userRole: 'member',
-});
+## 재시도와 분류
+
+### 재시도는 react-query 한 층에서만 한다
+
+queryFn과 mutation 안에 자체 재시도 루프를 두지 않는다. 4xx와 RLS 거부는 재시도하지 않는다.
+
+- 이유: 재시도가 두 층에 있으면 호출 횟수가 곱해지고, 어느 층이 몇 번 시도했는지 추적하는 지식이 필요해진다. 한 층에 두면 재시도 정책을 설정 한 곳에서만 알면 된다.
+- 판정: 후보 추출. `setTimeout` 재시도 루프와 `retry` 옵션을 뽑는다. 4xx 제외는 쿼리 클라이언트 설정에서 본다.
+- 판정 질문: 재시도가 react-query 밖에도 있는가, 4xx를 재시도하는가.
+
+### 도메인 실패는 결함과 분리한다
+
+제품 규칙이 거절한 도메인 실패는 `DomainFailure`로 분류하고 Sentry로 보내지 않는다. 종류를 모르는 에러는 결함으로 보고한다.
+
+- 이유: 결함, 도메인 실패, 환경 실패는 대응이 다르다. 분류를 한 번 하고 나면 이후 코드는 종류를 다시 알아내지 않고 종류별 한 가지 대응만 알면 된다.
+- 판정: 의미 판단. 세 베이스 클래스 강제로 기계화할 예정이다.
+- 판정 질문: 실행 환경이 완벽해도 재현되는가. 재현되면 결함이다. 아니면 우리 제품이 약속한 규칙의 거절이면 도메인 실패, 그렇지 않으면 환경 실패다.
+
+## 에러를 한 곳에서 보고한다
+
+### 한 에러는 한 곳에서만 보고한다
+
+`useQuery`와 `useMutation`의 `onError`에서 `Sentry.captureException`을 부르지 않는다. 보고는 전역 `QueryCache`와 `MutationCache`가 한다.
+
+- 이유: 보고가 곳곳에 있으면 같은 에러가 이중으로 올라가고, 보고 형식을 바꿀 때 고칠 곳이 호출처 수만큼 늘어난다. 전역 한 곳이면 형식, 필터링, 개인정보 제거를 한 번에 바꾼다.
+- 판정: 기계 판정. 린트 `local/no-capture-in-on-error`. 전역 캐시 자체의 `onError`는 보고 주체라 제외한다.
+
+```ts
+// ❌ 전역 캐시와 이중 보고
+useQuery({ queryKey, queryFn, onError: (e) => Sentry.captureException(e) });
+// ✅ 보고는 전역에 맡기고 화면 반응만 한다
+useQuery({ queryKey, queryFn, onError: () => toast.error('불러오지 못했어요') });
 ```
 
----
+### 쿼리 에러는 경계로, 쓰기 에러는 공용 핸들러로 모은다
 
-## Error Boundaries
+쿼리 에러는 컴포넌트가 `error`를 직접 분기하지 않고 에러 경계로 올린다. 쓰기 에러는 공용 핸들러로 모은다. 훅은 `isLoading`, `data`, `error`를 따로 노출하지 않는다.
 
-### ErrorBoundary (`apps/web/src/shared/components/ErrorBoundary.tsx`)
+- 이유: 컴포넌트마다 `error` 분기를 짜면 화면 수만큼 같은 처리가 생긴다. 경계와 공용 핸들러가 받으면 화면은 성공한 경우만 알면 된다. 세 값을 따로 노출하면 불가능한 조합(로딩 중인데 에러도 있음)을 호출처가 방어해야 한다.
+- 판정: 후보 추출. `useQuery` 반환에서 세 값을 따로 구조분해해 노출하는 훅을 뽑는다.
+- 판정 질문: 이 에러를 경계나 공용 핸들러가 받는가.
 
-A class-based React error boundary that catches **component tree** JavaScript errors.
+## 구성 요소
 
-**Props**:
+에러 처리의 실제 구현은 코드가 단일 출처다. 아래는 각 요소의 역할만 적는다.
 
-```typescript
-interface ErrorBoundaryProps {
-  fallback: ReactNode | ((error: Error) => ReactNode);
-  children: ReactNode;
-  context?: string;  // Optional label added to Sentry tags/context
-}
-```
+- 쓰기 보조: `throwOnError`와 `executeTrackedWrite`가 Supabase 쓰기의 실패를 에러 클래스로 바꿔 던진다. 네트워크 실패는 `SupabaseNetworkError`, 그 밖의 Postgres 에러는 `SupabaseWriteError`다. RLS 거부(코드 `42501`)는 별도 fingerprint로 묶인다.
+- 전역 추적: `QueryCache`와 `MutationCache`의 `onError`가 실패한 쿼리와 mutation을 Sentry로 보고한다. 추가 맥락은 쿼리의 `meta`로 붙인다.
+- 컴포넌트 트리 에러: 클래스형 `ErrorBoundary`가 받는다. 라우트 에러는 `PermissionErrorBoundary`가 `errorElement`로 받고, 로더는 `throw new Response(message, { status })`로 403과 503을 구분해 던진다.
 
-**Behavior**: On `componentDidCatch`, sets Sentry tags (`errorBoundary`, `errorLocation`), sets context (`errorBoundary.componentStack`), and calls `Sentry.captureException`.
+## 디버깅
 
-**Usage**:
+Sentry에서 에러를 읽는 순서는 사용자 맥락, breadcrumb, `supabaseError` 맥락, 태그, fingerprint다.
 
-```typescript
-<ErrorBoundary context="post-editor" fallback={<ErrorFallback />}>
-  <PostEditor />
-</ErrorBoundary>
-```
+RLS 위반(`42501`)은 이렇게 좁힌다.
 
-### PermissionErrorBoundary (`apps/web/src/shared/components/PermissionErrorBoundary.tsx`)
+1. 사용자가 인증됐는지(`auth.uid()`)를 확인한다.
+2. 해당 테이블의 RLS 정책과 권한 행(`user_board_permissions` 등)을 확인한다.
+3. `supabaseError` 맥락의 `operation`으로 어느 쓰기가 실패했는지 찾는다.
 
-A **React Router error element** (uses `useRouteError()`) — not a class-based boundary. Attach it to a route's `errorElement` prop.
-
-It handles three cases:
-
-| HTTP Status | UI shown |
-|-------------|----------|
-| `503` | 네트워크 오류 dialog — retry or go home |
-| `403` | 읽기 권한 없음 dialog — go home |
-| Other / non-Response | Generic error page with back button |
-
-Loaders should `throw new Response(message, { status: 403 })` or `throw new Response(message, { status: 503 })` to trigger the appropriate dialog.
-
-### Other Boundaries
-
-| Component | Location | Purpose |
-|-----------|----------|---------|
-| `CopyErrorBoundary` | `apps/web/src/post/components/CopyErrorBoundary.tsx` | Handles copy-to-clipboard failures |
-| `NotificationsErrorBoundary` | `apps/web/src/notification/components/NotificationsErrorBoundary.tsx` | Isolates notification errors |
-
----
-
-## Sentry User Identification
-
-**Location**: `apps/web/src/sentry.ts`, `apps/web/src/shared/hooks/useAuth.tsx`
-
-`AuthProvider` calls `setSentryUser` on every auth state change via `syncUserState`:
-
-- On sign-in: sets `{ uid, email, displayName }`.
-- On sign-out: calls `setSentryUser(null)` to clear user context.
-
----
-
-## Error Handling Best Practices
-
-### 1. Use executeTrackedWrite for Supabase Writes
-
-Always use `executeTrackedWrite` (or at minimum `throwOnError`) instead of checking `.error` manually:
-
-```typescript
-// Good
-await executeTrackedWrite('deleteComment', () =>
-  supabase.from('comments').delete().eq('id', commentId),
-);
-
-// Avoid
-const { error } = await supabase.from('comments').delete().eq('id', commentId);
-if (error) console.error(error); // no Sentry, no breadcrumb
-```
-
-### 2. Throw Typed Route Errors from Loaders
-
-```typescript
-// In a loader
-const { data, error } = await supabase.from('posts').select('*').eq('board_id', boardId);
-
-if (error?.code === '42501') {
-  throw new Response('이 기수에 참여하지 않아서 글을 읽을 수 없어요.', { status: 403 });
-}
-if (!navigator.onLine || isNetworkError(error)) {
-  throw new Response('네트워크 연결에 문제가 있어요.', { status: 503 });
-}
-```
-
-### 3. Capture Errors with Context
-
-```typescript
-try {
-  await savePost(data);
-} catch (error) {
-  Sentry.withScope((scope) => {
-    scope.setContext('postData', { boardId, postId });
-    scope.setTag('operation', 'save-post');
-    Sentry.captureException(error);
-  });
-  throw error;
-}
-```
-
-### 4. Handle Async Errors in React Query
-
-React Query errors are captured automatically by the global `QueryCache` / `MutationCache`. Add `meta` for extra Sentry context when needed:
-
-```typescript
-useQuery({
-  queryKey: ['posts', boardId],
-  queryFn: fetchPosts,
-  meta: {
-    feature: 'board-view',
-    errorContext: 'Loading posts',
-  },
-});
-```
-
-### 5. Offline / Network Errors
-
-```typescript
-if (!navigator.onLine) {
-  toast.error('You appear to be offline. Please check your connection.');
-  return;
-}
-```
-
----
-
-## Debugging Guide
-
-### Reading Sentry Errors
-
-1. **Check User Context**: Identify affected user (`uid`, `email`)
-2. **Review Breadcrumbs**: Trace the sequence — `supabase.write started`, any slow-write warning, then `supabase.write failed`
-3. **Examine `supabaseError` Context**: `code`, `message`, `details`, `hint`, `operation`
-4. **Check Tags**: `query.key`, `error.source`
-5. **Fingerprint**: `['supabase', 'permission-denied', '<operation>']` groups all RLS errors for one operation
-
-### Common Issues and Solutions
-
-#### "Insufficient privilege" / RLS violation (Postgres code 42501)
-
-This is a Row-Level Security policy failure. In Sentry it appears as `SupabaseWriteError` with `code: '42501'`.
-
-Debugging steps:
-1. Confirm the user is authenticated (`auth.uid()` is set).
-2. Check the relevant RLS policy in `supabase/migrations/` or Supabase Studio.
-3. Verify the user has the required row in `user_board_permissions` or equivalent.
-4. Review the `supabaseError` Sentry context for `operation` to identify which table/mutation failed.
-
-#### "Failed to fetch" / "Load failed" (SupabaseNetworkError)
-
-- Check network context in Sentry (`navigator.onLine` at time of error).
-- Verify Supabase project status.
-- Review request URL and method via breadcrumbs.
-
-#### "TypeError" in components
-
-- Check for null/undefined data (e.g., missing `?.` guards).
-- Verify data schema matches query result shape.
-- Add optional chaining or default values.
-
----
-
-## Error Types Reference
-
-### Application Errors
-
-| Class | Location | When thrown |
-|-------|----------|-------------|
-| `SupabaseWriteError` | `apps/web/src/shared/api/supabaseClient.ts` | Any Postgres error with a non-empty code |
-| `SupabaseNetworkError` | `apps/web/src/shared/api/supabaseClient.ts` | Network/connectivity failures (empty code) |
-
-### Error Severity Levels
-
-- **Fatal**: App crashes, data loss risks
-- **Error**: Feature failures, broken flows
-- **Warning**: Degraded experience, recoverable errors
-- **Info**: Non-critical issues, performance concerns
-
----
-
-## Testing Error Handling
-
-### Manual Testing
-
-1. Disconnect network to test offline handling.
-2. Use browser dev tools to block Supabase requests.
-3. Modify RLS policies in Supabase Studio to test 42501 errors.
-4. Inject errors in development for boundary testing.
-
-### Automated Testing
-
-```typescript
-// Test error boundary
-it('handles component errors gracefully', () => {
-  const ThrowError = () => {
-    throw new Error('Test error');
-  };
-
-  render(
-    <ErrorBoundary fallback={<div>Error occurred</div>}>
-      <ThrowError />
-    </ErrorBoundary>
-  );
-
-  expect(screen.getByText('Error occurred')).toBeInTheDocument();
-});
-
-// Test throwOnError
-it('throws SupabaseWriteError for Postgres errors', () => {
-  const error = { message: 'conflict', code: '23505', details: '', hint: '' };
-  expect(() => throwOnError({ error })).toThrow(SupabaseWriteError);
-});
-```
+`Failed to fetch`와 `Load failed`는 환경 실패다. 코드 결함이 아니라 연결 상태와 서버 상태를 본다.
