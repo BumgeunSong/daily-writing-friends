@@ -1,0 +1,24 @@
+{
+  "local/no-capture-in-on-error": {
+    "src/notification/hooks/useNotifications.ts": 1,
+    "src/post/hooks/usePostLikes.ts": 3,
+    "src/shared/external/httpClient.ts": 2,
+    "src/shared/hooks/useWritePermission.ts": 1,
+    "src/user/hooks/useUpdateUserData.ts": 1,
+    "src/user/hooks/useUser.ts": 1,
+    "src/user/hooks/useUserNickname.ts": 1,
+    "src/user/hooks/useUserPosts.ts": 1
+  },
+  "local/no-swallowed-error": {
+    "src/comment/hooks/useCommentEditor.ts": 1,
+    "src/draft/utils/squashableInvoker.ts": 1,
+    "src/login/components/ForgotPasswordPage.tsx": 1,
+    "src/notification/hooks/useNotificationActorPrefetch.ts": 1,
+    "src/post/components/PostCreationPage.tsx": 1,
+    "src/shared/lib/storage/storage.ts": 4,
+    "src/shared/navigation/useRouteScrollRestoration.ts": 2,
+    "src/shared/utils/devLog.ts": 2,
+    "src/user/components/AddLoginMethodPage.tsx": 1,
+    "src/user/components/EditAccountPage.tsx": 1
+  }
+}

@@ -17,6 +17,9 @@
     "db:types": "supabase gen types typescript --local --schema public > apps/web/src/shared/external/database.types.ts",
     "lint": "pnpm --filter web lint",
     "validate": "pnpm --filter web validate",
+    "error-handling:check": "node scripts/error-handling/check-baseline.mjs",
+    "error-handling:update": "node scripts/error-handling/check-baseline.mjs --update",
+    "error-handling:test": "node --test scripts/error-handling/*.test.mjs eslint-local-rules/error-handling-rules.test.js",
     "gate:check": "node visual-gate/check.mjs",
     "gate:test": "node --test visual-gate/*.test.mjs",
     "prepare": "husky"

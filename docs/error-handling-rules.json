@@ -1,0 +1,16 @@
+{
+  "$comment": "에러 핸들링 규칙 10개의 판정 방법 단일 출처. docs/ERROR_HANDLING.md와 이슈 1의 verifier가 읽는다. 판정 값은 통과/위반/적용 불가(이유 한 줄)/대상 없음 넷 중 하나이고 빈 행은 없다.",
+  "verdicts": ["통과", "위반", "적용 불가", "대상 없음"],
+  "rules": [
+    { "id": 1, "title": "catch는 던지거나 값으로 바꾸거나 이유를 단다", "kind": "partial", "lint": null, "method": "catch 본문에 throw나 에러 반환이 없고 null/[]/false/문자열 리터럴을 반환하는 후보를 ast-grep으로 뽑는다. 이유 주석이 충분한지는 사람이 본다.", "question": "이 catch는 호출처가 실패를 알 수 있는 값을 돌려주는가, 아니면 이유 주석이 있는가" },
+    { "id": 2, "title": "빈 catch와 빈 .catch(() => undefined/null) 금지", "kind": "machine", "lint": "local/no-swallowed-error", "method": "pnpm error-handling:check. 의도한 삼킴은 swallowError(promise, 이유)로 쓴다.", "question": null },
+    { "id": 3, "title": "쓰기 catch에서 console.error만 하고 끝내지 않는다", "kind": "partial", "lint": null, "method": "catch 본문에 toast, Sentry, throw, return 없이 console.error만 있는 후보를 ast-grep으로 뽑는다.", "question": "이 쓰기가 실패하면 사용자가 알거나 보고가 남는가" },
+    { "id": 4, "title": "Supabase error는 반드시 소비한다", "kind": "machine", "lint": "local/consume-supabase-error", "method": "pnpm error-handling:check. 한 파일 안에서 .from()/.rpc() 체인을 await한 결과의 error가 쓰이지 않거나 구조분해되지 않으면 위반. 쿼리를 변수에 담아 나중에 await하는 경우는 잡지 못한다.", "question": null },
+    { "id": 5, "title": "외부 응답은 as 대신 zod로 parse한다", "kind": "partial", "lint": null, "method": "external/와 경계 파일에서 as Record, as unknown as, as any를 grep으로 뽑는다.", "question": "이 값은 외부에서 온 것이고 경계에서 zod로 검증되는가" },
+    { "id": 6, "title": "결정 값은 fail-closed", "kind": "semantic", "lint": null, "method": "이슈 3에서 레지스트리와 parseClosed로 기계화한다. 그 전에는 판정 질문으로 본다.", "question": "이 값이 틀리면 화면이 어색해지는 데서 끝나는가" },
+    { "id": 7, "title": "재시도는 react-query 한 층에서만", "kind": "partial", "lint": null, "method": "queryFn과 mutationFn 안의 setTimeout 재시도 루프와 retry 옵션을 grep으로 뽑는다. 4xx 제외는 queryClient 설정 한 곳에서 본다.", "question": "재시도가 react-query 밖에도 있는가, 4xx/RLS 거부를 재시도하는가" },
+    { "id": 8, "title": "도메인 실패는 DomainFailure로 분류한다", "kind": "semantic", "lint": null, "method": "이슈 3에서 세 베이스 클래스 강제로 기계화한다. 그 전에는 판정 질문으로 본다.", "question": "실행 환경이 완벽해도 재현되는가" },
+    { "id": 9, "title": "한 에러는 한 곳에서만 보고한다", "kind": "machine", "lint": "local/no-capture-in-on-error", "method": "pnpm error-handling:check. onError 콜백 안의 captureException은 위반. new QueryCache/MutationCache의 onError는 보고 주체라 제외한다.", "question": null },
+    { "id": 10, "title": "쿼리 에러는 경계로, 쓰기 에러는 공용 핸들러로", "kind": "partial", "lint": null, "method": "useQuery 반환에서 isLoading/data/error를 따로 구조분해해 노출하는 훅을 ast-grep으로 뽑는다.", "question": "이 에러는 에러 경계나 공용 핸들러가 받는가" }
+  ]
+}

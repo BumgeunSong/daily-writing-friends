@@ -4,12 +4,71 @@
 
 Comprehensive error handling strategy for the application, including error boundaries, Supabase write error tracking, React Query error monitoring with Sentry, and debugging practices.
 
+## 컨벤션 규칙 10개
+
+이 절이 단일 출처다. 판정 방법은 [error-handling-rules.json](./error-handling-rules.json)에 기계가 읽는 형태로 있다.
+
+판정은 `통과` `위반` `적용 불가(이유 한 줄)` `대상 없음` 넷 중 하나다. 빈 행은 없다.
+
+### 기계 판정 (CI가 막는다)
+
+`pnpm error-handling:check`가 규칙 2, 4, 9를 검사한다. 기존 위반은 `scripts/error-handling/baseline.json`에 파일별 건수로 기록돼 있다. 건수가 늘면 실패한다. 줄었으면 `pnpm error-handling:update`로 기준선을 낮춘다. 기준선은 줄기만 한다.
+
+**규칙 2. 빈 `catch`와 빈 `.catch(() => undefined/null)`을 금지한다.** 의도한 삼킴은 이유가 필수인 `swallowError(promise, reason)`(`shared/utils/swallowError.ts`)로 쓴다. 린트: `local/no-swallowed-error`.
+
+```ts
+// ❌
+manualSave().catch(() => null);
+try { await run(); } catch {}
+// ✅
+await swallowError(manualSave(), '자동 저장 실패는 작성 흐름을 막지 않는다');
+```
+
+**규칙 4. Supabase 쿼리의 `error`는 소비한다.** `if (error) throw error`, `throwOnError(...)`, `.throwOnError()` 중 하나로 쓴다. 린트: `local/consume-supabase-error`. 한 파일 안에서 `.from()`/`.rpc()` 체인을 바로 `await`한 경우만 잡는다. 쿼리를 변수에 담았다가 나중에 `await`하는 경우는 사람이 본다.
+
+```ts
+// ❌ error를 받고 버린다
+const { data, error } = await supabase.from('posts').select();
+return data;
+// ✅
+const { data, error } = await supabase.from('posts').select();
+if (error) throw error;
+```
+
+**규칙 9. 한 에러는 한 곳에서만 보고한다.** `onError` 안에서 `captureException`을 부르지 않는다. 전역 `QueryCache`/`MutationCache`가 보고한다. 린트: `local/no-capture-in-on-error`.
+
+```ts
+// ❌ 전역 캐시와 이중 보고
+useQuery({ queryKey, queryFn, onError: (e) => Sentry.captureException(e) });
+// ✅ 보고는 전역에 맡기고, 화면 반응만 한다
+useQuery({ queryKey, queryFn, onError: () => toast.error('불러오지 못했어요') });
+```
+
+### 부분 기계 판정 (후보를 뽑고 사람이 본다)
+
+| 규칙 | 후보 추출 | 판정 질문 |
+| --- | --- | --- |
+| 1. `catch`는 던지거나, 호출처가 받을 값으로 바꾸거나, 삼키는 이유 주석을 단다. 이유 없이 `null/[]/false/문자열`을 반환하지 않는다. | catch 본문에 throw가 없고 리터럴을 반환하는 곳을 ast-grep으로 | 호출처가 실패를 알 수 있는가 |
+| 3. 쓰기를 `try/catch`로 잡아 `console.error`만 하고 끝내지 않는다. | catch 본문에 `toast`/`Sentry`/`throw`/`return` 없이 `console.error`만 있는 곳 | 실패하면 사용자가 알거나 보고가 남는가 |
+| 5. 외부 응답은 `as`로 단언하지 않고 경계에서 zod로 parse한다. | `external/`의 `as Record`/`as unknown as`/`as any` | 외부에서 온 값이 경계에서 검증되는가 |
+| 7. 재시도는 react-query 한 층에서만. 4xx/RLS 거부는 재시도하지 않는다. | `setTimeout` 재시도 루프, `retry` 옵션 | 재시도가 두 층에 있는가 |
+| 10. 쿼리 에러는 에러 경계로, 쓰기 에러는 공용 핸들러로. 훅은 `isLoading/data/error`를 따로 노출하지 않는다. | `useQuery` 반환에서 셋을 따로 구조분해하는 훅 | 이 에러를 경계나 핸들러가 받는가 |
+
+### 의미 판단 (이슈 3에서 기계화 예정)
+
+| 규칙 | 판정 질문 |
+| --- | --- |
+| 6. 결정 값(권한, 가시성, 동의)은 알 수 없는 입력에서 fail-closed로 대체하고 보고한다. 표시 전용 값만 기본값으로 대체한다. | 이 값이 틀리면 화면이 어색해지는 데서 끝나는가 |
+| 8. 도메인 실패는 `DomainFailure`로 분류해 Sentry로 보내지 않는다. 모르는 에러는 결함으로 보고한다. | 실행 환경이 완벽해도 재현되는가 |
+
+---
+
 ## Error Handling Architecture
 
 ```
 User action
   └── React Query mutation / Router loader
-        └── executeTrackedWrite / throwOnError   (apps/web/src/shared/api/supabaseClient.ts)
+        └── executeTrackedWrite / throwOnError   (apps/web/src/shared/external/supabaseClient.ts)
               ├── SupabaseNetworkError  →  Sentry breadcrumb (warning)
               └── SupabaseWriteError   →  Sentry breadcrumb + captureException
                     └── Postgres code 42501 → special fingerprint "permission-denied"
@@ -28,7 +87,7 @@ Component tree errors
 
 ## Supabase Write Error Chain
 
-**Location**: `apps/web/src/shared/api/supabaseClient.ts`
+**Location**: `apps/web/src/shared/external/supabaseClient.ts`
 
 ### Error Classes
 
@@ -229,7 +288,7 @@ await executeTrackedWrite('deleteComment', () =>
   supabase.from('comments').delete().eq('id', commentId),
 );
 
-// Avoid
+// Avoid (규칙 4, 3)
 const { error } = await supabase.from('comments').delete().eq('id', commentId);
 if (error) console.error(error); // no Sentry, no breadcrumb
 ```
@@ -250,17 +309,11 @@ if (!navigator.onLine || isNetworkError(error)) {
 
 ### 3. Capture Errors with Context
 
+보고는 한 곳에서만 한다(규칙 9). 던지는 에러는 전역 `QueryCache`/`MutationCache`가 보고하므로, 호출처는 맥락만 `meta`나 breadcrumb으로 붙인다.
+
 ```typescript
-try {
-  await savePost(data);
-} catch (error) {
-  Sentry.withScope((scope) => {
-    scope.setContext('postData', { boardId, postId });
-    scope.setTag('operation', 'save-post');
-    Sentry.captureException(error);
-  });
-  throw error;
-}
+addSentryBreadcrumb('save post', 'user-action', { boardId, postId }, 'info');
+await savePost(data); // 실패하면 그대로 던진다. 보고는 전역이 한다.
 ```
 
 ### 4. Handle Async Errors in React Query
@@ -331,8 +384,8 @@ Debugging steps:
 
 | Class | Location | When thrown |
 |-------|----------|-------------|
-| `SupabaseWriteError` | `apps/web/src/shared/api/supabaseClient.ts` | Any Postgres error with a non-empty code |
-| `SupabaseNetworkError` | `apps/web/src/shared/api/supabaseClient.ts` | Network/connectivity failures (empty code) |
+| `SupabaseWriteError` | `apps/web/src/shared/external/supabaseClient.ts` | Any Postgres error with a non-empty code |
+| `SupabaseNetworkError` | `apps/web/src/shared/external/supabaseClient.ts` | Network/connectivity failures (empty code) |
 
 ### Error Severity Levels
 

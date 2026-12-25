@@ -110,6 +110,7 @@ All commands run from repository root.
 | `pnpm --filter web type-check` | TypeScript check (web) |
 | `pnpm --filter web lint` | Lint (web) |
 | `pnpm --filter web test:run` | Run tests once (web, Vitest) |
+| `pnpm error-handling:check` | 에러 핸들링 규칙 2·4·9 기준선 검사 (docs/ERROR_HANDLING.md) |
 | `pnpm --filter web test` | Run tests in watch mode (web) |
 | `pnpm --filter admin build` | Production build (admin) |
 | `cd functions && npm test` | Run legacy Cloud Functions tests (Jest) |
