@@ -46,7 +46,7 @@ description: Use when the owner asks to fix a Sentry issue by short ID ("DAILY-W
 6. **게이트 실행.** repo 루트에서 `node scripts/sentry-autofix/verify.mjs <새 회귀 테스트 경로>...` 를 실행한다. 게이트는 red-green(수정 전 실패, 수정 후 통과), 정적 검사와 전체 테스트, 테스트 무결성, 변경 크기 순이며 첫 실패에서 멈춘다. 중간에 테스트 품질 경고 행이 붙지만 실패로 치지 않는다. 출력 표가 PR 검증 표다. 스택 PR이면 diff 기준을 부모 브랜치로 덮어쓴다(방법은 스크립트 헤더).
 7. **전부 통과했을 때만 PR.**
    - 브랜치: `fix/sentry-<issue-id>-<short-desc>` (issue-id는 소문자 short ID).
-   - 커밋은 `commit` 스킬 규칙을 따른다. 푸시 후 draft PR을 만든다. 제목은 PR 제목 린트 규칙(`.github/workflows/lint-pr-title.yml`)을 따른다.
+   - 커밋은 `commit` 스킬 규칙을 따른다. 푸시 후 draft PR을 만든다. 제목은 `commit` 스킬의 타입 접두사 규칙을 따른다.
    - PR 제목 린트와 CI 게이트는 main을 base로 하는 PR에서만 돈다. 스택 PR은 이 검사를 받지 못하며, base가 머지된 뒤 오너가 retarget 한다. 본문에 이 사실을 적는다.
    - 본문: Sentry 이슈 링크, 근본 원인, 변경 요약, 영향 범위, verify 표, 회귀 테스트 추가 여부(yes/no), 그리고 세 줄 매핑 `에러 -> 사용자 시나리오 -> 기대하는 사용자 결과`.
 8. **게이트 실패 시 PR 없음.** 변경을 커밋하지 않고 실패한 게이트, 로그 요약, 원인 가설, 다음 후보를 분석 노트로 출력한다.

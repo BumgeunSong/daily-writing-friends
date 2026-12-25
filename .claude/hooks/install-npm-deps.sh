@@ -26,7 +26,7 @@ fi
 
 # Install root project dependencies
 echo "Installing root dependencies..."
-if npm install; then
+if pnpm install --frozen-lockfile; then
   echo "Root dependencies installed successfully."
 else
   echo "ERROR: Failed to install root dependencies."
@@ -35,7 +35,7 @@ fi
 
 # Verify node_modules exists
 if [ ! -d "node_modules" ]; then
-  echo "ERROR: node_modules directory not found after npm install."
+  echo "ERROR: node_modules directory not found after pnpm install."
   exit 1
 fi
 
