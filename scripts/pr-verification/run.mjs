@@ -1,0 +1,20 @@
+// CI 진입점. PR 본문은 환경변수로만 받는다(셸 보간 없음).
+// 입력 env: PR_BODY, HEAD_SHA, PR_AUTHOR. 인자: 변경 파일 목록(줄바꿈 구분) 경로.
+// 섀도 모드: 판정이 fail이어도 종료 코드는 0이다. ENFORCE=1이면 fail에 1.
+import { readFileSync, appendFileSync, writeFileSync } from 'node:fs';
+import { judge } from './judge.mjs';
+import { renderReport } from './report.mjs';
+
+const files = readFileSync(process.argv[2], 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
+const result = judge({
+  body: process.env.PR_BODY ?? '',
+  headSha: process.env.HEAD_SHA ?? '',
+  files,
+  author: process.env.PR_AUTHOR ?? '',
+});
+const enforce = process.env.ENFORCE === '1';
+const report = renderReport(result, { shadow: !enforce });
+console.log(report);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n');
+if (process.env.REPORT_PATH) writeFileSync(process.env.REPORT_PATH, report);
+process.exit(enforce && result.status === 'fail' ? 1 : 0);

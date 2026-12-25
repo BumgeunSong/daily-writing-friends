@@ -1,0 +1,126 @@
+// PR 본문 `## 검증` 표를 판정한다. 순수 함수. 결정적.
+// 타당성은 판정하지 않는다. 형식, 사유 유무, 검증 SHA만 본다.
+import { classifyPr, KINDS } from './classify.mjs';
+
+export const RESULTS = ['통과', '실패', '해당 없음', '생략'];
+const NEEDS_REASON = new Set(['해당 없음', '생략']);
+const NEEDS_SHA = new Set(['통과', '실패']);
+
+export const FINDING = {
+  NO_SECTION: '`## 검증` 섹션 없음',
+  NO_TABLE: '`## 검증` 표 없음',
+  NO_UNPROVEN: '`### 증명하지 못한 것` 섹션 없음',
+  NO_CONVENTION: '컨벤션 요약 줄 없음',
+  BAD_RESULT: '결과 값이 `통과` `실패` `해당 없음` `생략` 중 하나가 아님',
+  NO_REASON: '`해당 없음`과 `생략`에는 사유 한 줄이 필요함',
+  NO_EVIDENCE: '증적이 비어 있음',
+  BAD_SHA: '검증 SHA가 없거나 형식이 틀림',
+  STALE_SHA: '검증 뒤 코드 바뀜',
+  FAILED: '검증 결과가 실패',
+  MISSING_KIND: '필수 변경 종류 행 없음',
+};
+
+// 정규식 치환 대신 indexOf로 걷는다. 닫히지 않은 주석은 끝까지 주석이다.
+function stripComments(s) {
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const open = s.indexOf('<!--', i);
+    if (open === -1) return out + s.slice(i);
+    out += s.slice(i, open);
+    const close = s.indexOf('-->', open + 4);
+    if (close === -1) return out;
+    i = close + 3;
+  }
+  return out;
+}
+const clean = (s) => s.replace(/`/g, '').trim();
+
+function splitRow(line) {
+  const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return inner.split(/(?<!\\)\|/).map((c) => c.trim());
+}
+
+/** `## 검증` 섹션 본문. 하위 `###`는 포함한다. 없으면 null. */
+export function extractSection(body) {
+  const lines = stripComments(body).split(/\r?\n/);
+  const start = lines.findIndex((l) => /^##\s+검증\s*$/.test(l));
+  if (start === -1) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^##\s+(?!#)/.test(lines[i])) { end = i; break; }
+  }
+  return lines.slice(start + 1, end).join('\n');
+}
+
+/** 표 행 파싱. 헤더와 구분선은 건너뛴다. */
+export function parseRows(section) {
+  const rows = [];
+  let seenHeader = false;
+  for (const line of section.split('\n')) {
+    if (!line.trim().startsWith('|')) continue;
+    const cells = splitRow(line);
+    if (/^:?-{2,}:?$/.test(cells[0] ?? '')) continue;
+    if (!seenHeader && clean(cells[0]) === '변경 종류') { seenHeader = true; continue; }
+    if (!seenHeader) continue;
+    const [kind = '', env = '', result = '', sha = '', evidence = ''] = cells;
+    if (!clean(kind)) continue;
+    rows.push({ kind: normalizeKind(kind), env: clean(env), result: clean(result), sha: clean(sha), evidence: evidence.trim() });
+  }
+  return { rows, hasHeader: seenHeader };
+}
+
+function normalizeKind(raw) {
+  const k = clean(raw).replace(/[\s/・.]/g, '');
+  return KINDS.find((kind) => kind.replace(/[·]/g, '') === k.replace(/[·]/g, '')) ?? clean(raw);
+}
+
+function shaMatchesHead(sha, head) {
+  const s = sha.toLowerCase();
+  return /^[0-9a-f]{7,40}$/.test(s) && head.toLowerCase().startsWith(s);
+}
+
+/**
+ * @param {{ body: string, headSha: string, files: string[], author?: string }} pr
+ * @returns {{ status: 'pass'|'fail'|'exempt', findings: {kind: string|null, message: string}[], required: string[], rows: object[], omissions: {kind: string, reason: string}[] }}
+ */
+export function judge({ body, headSha, files, author = '' }) {
+  const { required, exempt } = classifyPr({ files, author });
+  const findings = [];
+  const add = (kind, message) => findings.push({ kind, message });
+  const empty = { required, rows: [], omissions: [] };
+
+  if (exempt) return { status: 'exempt', findings, ...empty };
+
+  const section = extractSection(body ?? '');
+  if (section === null) {
+    if (required.length === 0) return { status: 'pass', findings, ...empty };
+    add(null, FINDING.NO_SECTION);
+    return { status: 'fail', findings, ...empty };
+  }
+
+  const { rows, hasHeader } = parseRows(section);
+  if (!hasHeader) add(null, FINDING.NO_TABLE);
+  if (!/^###\s+증명하지 못한 것\s*$/m.test(section)) add(null, FINDING.NO_UNPROVEN);
+  if (!/컨벤션\s*\d+개\s*중/.test(section)) add(null, FINDING.NO_CONVENTION);
+
+  const omissions = [];
+  for (const row of rows) {
+    if (!RESULTS.includes(row.result)) { add(row.kind, FINDING.BAD_RESULT); continue; }
+    if (row.result === '실패') add(row.kind, FINDING.FAILED);
+    if (NEEDS_REASON.has(row.result)) {
+      if (!row.evidence) add(row.kind, FINDING.NO_REASON);
+      if (row.result === '생략' && row.evidence) omissions.push({ kind: row.kind, reason: row.evidence });
+    }
+    if (row.result === '통과' && !row.evidence) add(row.kind, FINDING.NO_EVIDENCE);
+    if (NEEDS_SHA.has(row.result)) {
+      if (!/^[0-9a-fA-F]{7,40}$/.test(row.sha)) add(row.kind, FINDING.BAD_SHA);
+      else if (!shaMatchesHead(row.sha, headSha)) add(row.kind, FINDING.STALE_SHA);
+    }
+  }
+  for (const kind of required) {
+    if (!rows.some((r) => r.kind === kind)) add(kind, FINDING.MISSING_KIND);
+  }
+
+  return { status: findings.length ? 'fail' : 'pass', findings, required, rows, omissions };
+}

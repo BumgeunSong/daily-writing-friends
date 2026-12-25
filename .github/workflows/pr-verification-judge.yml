@@ -1,0 +1,55 @@
+name: PR Verification Judge
+
+# 섀도 모드. PR 본문 `## 검증` 표를 판정해 결과만 남기고 PR을 막지 않는다.
+# 법 조문: docs/pr-verification-law.md
+#
+# 보안: 이 job은 아무 코드도 실행하지 않는 판정기다. PR 본문과 작성자는 env로만
+# 넘기고 run 스크립트에 보간하지 않는다. 판정 스크립트는 PR 체크아웃본이다
+# (pull_request 이벤트라 포크 PR의 토큰은 읽기 전용이고 코멘트 단계는 실패해도 무시한다).
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-verification-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    continue-on-error: true # fail-open
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Judge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPORT_PATH: ${{ runner.temp }}/report.md
+        run: |
+          gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[].filename' > "$RUNNER_TEMP/files.txt"
+          node scripts/pr-verification/run.mjs "$RUNNER_TEMP/files.txt"
+      - name: Upsert comment
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq '[.[] | select(.body | contains("<!-- pr-verification-judge -->"))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/${id}" -F body=@"$RUNNER_TEMP/report.md"
+          else
+            gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/report.md"
+          fi
