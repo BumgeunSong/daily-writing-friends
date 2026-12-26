@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { GetLikesParams } from '@/post/external/like.api';
 import { createLike, deleteUserLike } from '@/post/external/like.api';
@@ -58,7 +57,6 @@ export function usePostLikes({ boardId, postId }: UsePostLikesProps): UsePostLik
     enabled: !!boardId && !!postId,
     onError: (error) => {
       console.error('좋아요 데이터를 불러오던 중 에러가 발생했습니다:', error);
-      Sentry.captureException(error);
     },
   });
 
@@ -109,7 +107,6 @@ export function usePostLikes({ boardId, postId }: UsePostLikesProps): UsePostLik
       // Rollback on error
       onError: (error, _variables, context) => {
         console.error('좋아요 생성 중 에러가 발생했습니다:', error);
-        Sentry.captureException(error);
         if (context?.previousLikeData) {
           queryClient.setQueryData(likesQueryKey, context.previousLikeData);
         }
@@ -159,7 +156,6 @@ export function usePostLikes({ boardId, postId }: UsePostLikesProps): UsePostLik
       // Rollback on error
       onError: (error, _variables, context) => {
         console.error('좋아요 삭제 중 에러가 발생했습니다:', error);
-        Sentry.captureException(error);
         if (context?.previousLikeData) {
           queryClient.setQueryData(likesQueryKey, context.previousLikeData);
         }

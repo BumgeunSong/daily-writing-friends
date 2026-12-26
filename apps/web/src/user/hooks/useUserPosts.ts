@@ -32,7 +32,6 @@ export const useUserPosts = (userId: string) => {
       },
       onError: (error) => {
         console.error('사용자 게시글을 불러오던 중 에러가 발생했습니다:', error);
-        Sentry.captureException(error);
       },
       staleTime: 1000 * 60,
       cacheTime: 1000 * 60 * 5,

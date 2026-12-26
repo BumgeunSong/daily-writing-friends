@@ -10,7 +10,7 @@ export default {
     messages: {
       featureFetchInShared:
         "'{{name}}' must live in <feature>/external/, not shared/external/. " +
-        'shared/external/ is reserved for cross-feature infrastructure (e.g., supabaseClient, httpClient, postgrestFilters).',
+        'shared/external/ is reserved for cross-feature infrastructure (e.g., supabaseClient, postgrestFilters).',
     },
     schema: [],
   },
@@ -19,7 +19,7 @@ export default {
     const filename = context.filename || context.getFilename();
     if (!filename.includes('apps/web/src/shared/external/')) return {};
     // Allow infrastructure files
-    if (filename.endsWith('supabaseClient.ts') || filename.endsWith('httpClient.ts')) return {};
+    if (filename.endsWith('supabaseClient.ts')) return {};
     // Allow test files (they import from these modules and may re-export for testing)
     if (filename.endsWith('.test.ts')) return {};
 
