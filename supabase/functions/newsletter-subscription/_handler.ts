@@ -2,16 +2,26 @@
 //
 //   GET  ?token=...                                   상태만 읽는다. 아무것도 바꾸지 않는다.
 //   POST ?token=...  본문 List-Unsubscribe=One-Click  메일 앱 원클릭 수신 거부(RFC 8058)
-//   POST JSON {token, action}                         페이지 버튼. action: consent | unsubscribe | resubscribe
+//   POST JSON {token, action}                         페이지 버튼. action: consent | unsubscribe | resubscribe | confirm_email
 import { type TokenPurpose, verifyToken } from './_token.ts';
 
 export type SubscriptionStatus = 'none' | 'subscribed' | 'unsubscribed' | 'blocked';
 export type ApplyResult = 'subscribed' | 'unsubscribed' | 'blocked' | 'no_email';
 
+export interface PendingEmailChange {
+  requestId: string;
+  newEmail: string;
+}
+
+export type EmailChangeResult = 'confirmed' | 'stale';
+
 export interface HandlerDeps {
   secret: string;
   nowSeconds: () => number;
   readStatus: (userId: string) => Promise<SubscriptionStatus>;
+  /** 지금 대기 중인 이메일 변경. 없으면 null. */
+  readEmailChange: (userId: string) => Promise<PendingEmailChange | null>;
+  confirmEmailChange: (userId: string, requestId: string) => Promise<EmailChangeResult>;
   apply: (userId: string, action: 'subscribe' | 'unsubscribe', source: 'mail_link' | 'mail_app') => Promise<ApplyResult>;
 }
 
@@ -35,7 +45,8 @@ const PAGE_ACTIONS = {
   consent: { purpose: 'consent', apply: 'subscribe' },
   unsubscribe: { purpose: 'unsubscribe', apply: 'unsubscribe' },
   resubscribe: { purpose: 'unsubscribe', apply: 'subscribe' },
-} as const satisfies Record<string, { purpose: TokenPurpose; apply: 'subscribe' | 'unsubscribe' }>;
+  confirm_email: { purpose: 'email_change', apply: 'confirm_email' },
+} as const satisfies Record<string, { purpose: TokenPurpose; apply: 'subscribe' | 'unsubscribe' | 'confirm_email' }>;
 
 type PageAction = keyof typeof PAGE_ACTIONS;
 
@@ -52,7 +63,7 @@ async function checkToken(token: string | null | undefined, deps: HandlerDeps, p
   if (!token) return { ok: false as const, response: json(400, { error: 'missing_token' }) };
   const result = await verifyToken(token, deps.secret, deps.nowSeconds(), purpose);
   if (!result.ok) return { ok: false as const, response: json(400, { error: result.reason }) };
-  return { ok: true as const, userId: result.userId, purpose: result.purpose };
+  return { ok: true as const, userId: result.userId, purpose: result.purpose, requestId: result.requestId };
 }
 
 function respondApplied(result: ApplyResult): Response {
@@ -68,7 +79,13 @@ export async function handleRequest(req: Request, deps: HandlerDeps): Promise<Re
   if (req.method === 'GET') {
     const checked = await checkToken(url.searchParams.get('token'), deps);
     if (!checked.ok) return checked.response;
-    return json(200, { purpose: checked.purpose, status: await deps.readStatus(checked.userId) });
+    const status = await deps.readStatus(checked.userId);
+    if (checked.purpose !== 'email_change') return json(200, { purpose: checked.purpose, status });
+
+    // 확인 링크는 지금 대기 중인 요청과 같을 때만 살아 있다. 주소를 바꿔 다시 요청했거나 취소했으면 죽은 링크다.
+    const pending = await deps.readEmailChange(checked.userId);
+    if (!pending || pending.requestId !== checked.requestId) return json(410, { error: 'stale' });
+    return json(200, { purpose: checked.purpose, status, email: pending.newEmail });
   }
 
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
@@ -89,6 +106,10 @@ export async function handleRequest(req: Request, deps: HandlerDeps): Promise<Re
     const rule = PAGE_ACTIONS[action];
     const checked = await checkToken(typeof token === 'string' ? token : null, deps, rule.purpose);
     if (!checked.ok) return checked.response;
+    if (rule.apply === 'confirm_email') {
+      const confirmed = await deps.confirmEmailChange(checked.userId, checked.requestId as string);
+      return confirmed === 'confirmed' ? json(200, { status: 'subscribed' }) : json(410, { error: 'stale' });
+    }
     return respondApplied(await deps.apply(checked.userId, rule.apply, 'mail_link'));
   }
 

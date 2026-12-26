@@ -75,3 +75,6 @@ jobs:
 
       - name: Deploy newsletter-send
         run: supabase functions deploy newsletter-send --project-ref "$SUPABASE_PROJECT_ID"
+
+      - name: Deploy newsletter-email-change
+        run: supabase functions deploy newsletter-email-change --project-ref "$SUPABASE_PROJECT_ID"

@@ -21,7 +21,15 @@ Resend ──웹훅(Svix 서명)──> Edge Function newsletter-webhook ──>
 | Resend 웹훅 | `supabase/functions/newsletter-webhook/` |
 | SMTP, 헤더(`List-Unsubscribe`) | `supabase/functions/_shared/mailer.ts`, `_shared/newsletterMessage.ts` |
 
-다른 메일(예: 수신 이메일 변경 확인)은 `_shared/mailer.ts`의 `createMailer`와 `smtpConfigFromEnv`를 그대로 쓴다.
+수신 이메일 변경 확인 메일은 대기열을 거치지 않고 `newsletter-email-change` 함수가 `_shared/mailer.ts`의 `createMailer`와 `smtpConfigFromEnv`로 바로 보낸다. 거래성 메일이라 수신 거부 링크와 `List-Unsubscribe` 헤더가 없다.
+
+## 수신 이메일 변경(이중 동의)
+
+- 새 주소는 확인 메일의 링크(`/newsletter/email?token=…`)를 눌러야 `users.email`에 적용된다. 그 전에는 이전 주소를 계속 쓴다.
+- 확인하면 구독 상태와 상관없이 새 주소로 구독이 켜진다. 차단은 이전 주소의 상태라서 풀린다.
+- 대기 중인 변경은 사용자당 하나다. 다른 주소로 다시 요청하면 이전 링크는 죽는다. 같은 주소로 다시 보내면 이전 링크도 산다.
+- 다시 보내기는 60초 간격, 하루 10통이 상한이다. 남의 주소로 확인 메일을 퍼뜨리는 남용을 막는다.
+- 링크는 3일 뒤 만료된다. 대기 행은 만료돼도 남아서 설정 화면에서 다시 보내거나 취소할 수 있다.
 
 ## 규칙
 
@@ -83,6 +91,8 @@ Edge Function은 25, 587 포트가 막혀 있어서 SMTP는 465(암묵적 TLS)�
 4. 기능 자체를 걷어내야 하면 `supabase/rollbacks/20261223000100_add_newsletter_sending.down.sql`(스케줄은 `..200..down.sql`)을 쓴다. 캠페인, 발송 기록, 웹훅 기록이 모두 지워지므로 먼저 세 테이블을 백업한다.
 
 ## 알려진 한계
+
+- 차단된 주소를 쓰던 계정이 새 주소로 바꾸면 구독 행의 주소가 새 주소로 바뀌어, 이전 주소의 차단 기록은 그 계정 행에서 사라진다. 같은 이전 주소를 쓰는 다른 계정에는 이 차단이 더는 적용되지 않는다.
 
 - 같은 주소의 다른 계정이 수신 거부한 상태면, 이 계정이 앱에서 직접 구독해도 그 주소로는 받지 못한다. 설정 화면에는 표시가 없다(안전한 쪽의 동작).
 - 서로 다른 `campaignKey`의 `newsletter_enqueue`를 동시에 부르면 대기 중 제외 검사를 함께 통과할 수 있다. 어드민 한 명이 차례로 부르면 생기지 않는다.

@@ -1,6 +1,13 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import { type ApplyResult, handleRequest, type HandlerDeps, type SubscriptionStatus } from '../_handler.ts';
-import { CONSENT_TOKEN_TTL_SECONDS, signConsentToken, signToken, signUnsubscribeToken, verifyToken } from '../_token.ts';
+import {
+  CONSENT_TOKEN_TTL_SECONDS,
+  EMAIL_CHANGE_TOKEN_TTL_SECONDS,
+  signConsentToken,
+  signEmailChangeToken,
+  signToken, signUnsubscribeToken,
+  verifyToken,
+} from '../_token.ts';
 
 const SECRET = 'test-secret';
 const USER = 'f0000000-0000-0000-0000-00000000000a';
@@ -12,6 +19,8 @@ function makeDeps(overrides: Partial<HandlerDeps> = {}) {
     secret: SECRET,
     nowSeconds: () => NOW,
     readStatus: (): Promise<SubscriptionStatus> => Promise.resolve('none'),
+    readEmailChange: () => Promise.resolve(null),
+    confirmEmailChange: () => Promise.resolve('stale'),
     apply: (userId, action, source): Promise<ApplyResult> => {
       calls.push([userId, action, source]);
       return Promise.resolve(action === 'subscribe' ? 'subscribed' : 'unsubscribed');
@@ -175,4 +184,68 @@ Deno.test('signed token whose user id is not a uuid is a 400, not a DB error', a
   assertEquals((await handleRequest(oneClick(token), deps)).status, 400);
   assertEquals((await handleRequest(new Request(`${URL_BASE}?token=${token}`), deps)).status, 400);
   assertEquals(calls.length, 0);
+});
+
+const REQUEST_ID = 'a0000000-0000-0000-0000-0000000000a1';
+
+Deno.test('email change token: carries the request id and expires', async () => {
+  const token = await signEmailChangeToken(USER, REQUEST_ID, SECRET, NOW);
+  assertEquals(await verifyToken(token, SECRET, NOW), {
+    ok: true,
+    userId: USER,
+    purpose: 'email_change',
+    requestId: REQUEST_ID,
+  });
+  assertEquals(await verifyToken(token, SECRET, NOW + EMAIL_CHANGE_TOKEN_TTL_SECONDS), { ok: false, reason: 'expired' });
+  assertEquals(await verifyToken(token, SECRET, NOW, 'consent'), { ok: false, reason: 'wrong_purpose' });
+
+  const withoutRequest = await signToken({ userId: USER, purpose: 'email_change', expiresAtSeconds: NOW + 60 }, SECRET);
+  assertEquals(await verifyToken(withoutRequest, SECRET, NOW), { ok: false, reason: 'malformed' });
+  const withoutExpiry = await signToken({ userId: USER, purpose: 'email_change', requestId: REQUEST_ID }, SECRET);
+  assertEquals(await verifyToken(withoutExpiry, SECRET, NOW), { ok: false, reason: 'malformed' });
+});
+
+Deno.test('email change: GET reads only, POST confirms once the request id matches', async () => {
+  const token = await signEmailChangeToken(USER, REQUEST_ID, SECRET, NOW);
+  const confirmed: Array<[string, string]> = [];
+  const { deps } = makeDeps({
+    readStatus: () => Promise.resolve('unsubscribed'),
+    readEmailChange: () => Promise.resolve({ requestId: REQUEST_ID, newEmail: 'new@example.com' }),
+    confirmEmailChange: (userId, requestId) => {
+      confirmed.push([userId, requestId]);
+      return Promise.resolve('confirmed');
+    },
+  });
+
+  const peek = await handleRequest(new Request(`${URL_BASE}?token=${token}`), deps);
+  assertEquals(peek.status, 200);
+  assertEquals(await peek.json(), { purpose: 'email_change', status: 'unsubscribed', email: 'new@example.com' });
+  assertEquals(confirmed.length, 0);
+
+  const done = await handleRequest(pageRequest(token, 'confirm_email'), deps);
+  assertEquals(done.status, 200);
+  assertEquals(await done.json(), { status: 'subscribed' });
+  assertEquals(confirmed, [[USER, REQUEST_ID]]);
+});
+
+Deno.test('email change: a link for a replaced or canceled request is dead', async () => {
+  const token = await signEmailChangeToken(USER, REQUEST_ID, SECRET, NOW);
+  const replaced = makeDeps({
+    readEmailChange: () => Promise.resolve({ requestId: 'b0000000-0000-0000-0000-0000000000b2', newEmail: 'other@example.com' }),
+  });
+  assertEquals((await handleRequest(new Request(`${URL_BASE}?token=${token}`), replaced.deps)).status, 410);
+
+  const canceled = makeDeps({ readEmailChange: () => Promise.resolve(null) });
+  assertEquals((await handleRequest(new Request(`${URL_BASE}?token=${token}`), canceled.deps)).status, 410);
+
+  const raced = makeDeps({ confirmEmailChange: () => Promise.resolve('stale') });
+  assertEquals((await handleRequest(pageRequest(token, 'confirm_email'), raced.deps)).status, 410);
+});
+
+Deno.test('email change: other tokens cannot confirm an address', async () => {
+  const { deps } = makeDeps();
+  const consent = await signConsentToken(USER, SECRET, NOW);
+  assertEquals((await handleRequest(pageRequest(consent, 'confirm_email'), deps)).status, 400);
+  const unsubscribe = await signUnsubscribeToken(USER, SECRET);
+  assertEquals((await handleRequest(pageRequest(unsubscribe, 'confirm_email'), deps)).status, 400);
 });
