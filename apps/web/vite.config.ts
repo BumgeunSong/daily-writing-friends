@@ -103,6 +103,9 @@ export default defineConfig(({ mode }) => {
   // import.meta.env.DEV는 NODE_ENV에 따라 결정됩니다
   const isProduction = mode === 'production';
 
+  // 업로드 여부는 토큰 유무가 아니라 CI 신호로만 정한다. 로컬 .env에 토큰이 있어도 운영 Sentry에 쓰지 않는다.
+  const isCi = process.env.CI === 'true';
+
   // 플러그인과 SDK가 같은 릴리스 이름을 쓰도록 여기서 한 번만 계산한다.
   // 값이 없으면 릴리스를 설정하지 않는다(빌드는 실패시키지 않는다).
   const sentryRelease = isProduction
@@ -203,13 +206,13 @@ export default defineConfig(({ mode }) => {
             },
           }]
         : []),
-      // Sentry 플러그인: 토큰·릴리스 이름이 있고 프로덕션 빌드일 때만 활성화
+      // Sentry 플러그인: CI에서 토큰·릴리스 이름이 있는 프로덕션 빌드일 때만 활성화
       // errorHandler는 writeBundle의 릴리스 파이프라인(릴리스 생성, 소스맵 업로드, 커밋 연결,
       // 완료 처리, 배포 기록)과 옵션 검증 실패만 받아 경고로 바꾼다. 다른 훅의 실패는 덮지 않는다.
       // include는 dist/assets만 올린다(mockServiceWorker.js 등 public 파일 제외).
       // 업로드 이름이 배포 URL(/assets/...)과 맞도록 urlPrefix를 붙인다.
       // 공개 .map은 지우지 않는다. 업로드는 추가로만 한다.
-      ...(sentryAuthToken && sentryRelease && isProduction
+      ...(isCi && sentryAuthToken && sentryRelease && isProduction
         ? [sentryVitePlugin({
             authToken: sentryAuthToken,
             org: 'bumgeun-song',

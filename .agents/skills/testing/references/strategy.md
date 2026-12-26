@@ -95,3 +95,11 @@ E2E is the thinnest layer: 1–2 happy paths per feature plus irreversible failu
 Integration does not try to catch every quadrant-1 policy mutation — unit owns quadrant 1, wiring owns quadrant 3.
 
 > Deep decisions → pure functions verified by unit. Many collaborators → integration. Both → refactor. No decision → the deliberate choice not to test.
+
+## 9. 실행 순서와 mock 경계
+
+- 하위 계층에서 잡은 버그를 상위 계층에서 다시 잡지 않는다. 계층끼리 커버리지가 겹치면 상위 테스트가 느려지기만 한다.
+- 빠른 계층부터 돌리고 처음 실패한 계층에서 멈춘다. 상위 계층의 실패는 하위 실패의 파생일 수 있다.
+- E2E는 내부 API를 mock하지 않고 실제 dev server에 통과시킨다. mock은 OAuth, 푸시, 메일, 결제 같은 외부 서비스에만 쓴다. 내부 API를 mock하면 계약이 어긋나도 초록이 된다.
+- 실패를 일부러 만들어야 하는 시나리오만 특정 endpoint를 에러 응답으로 mock한다.
+- 스테이징이나 프로덕션 DB를 대상으로 테스트하지 않는다.

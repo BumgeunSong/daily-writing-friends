@@ -11,8 +11,6 @@
  * every image into apps/web/public/preview, writes the post module, and patches the
  * author registry and index by minimal insertion. Then it runs Prettier over the
  * touched files so the diff stays minimal. Review `git diff` and commit.
- *
- * See docs/plans/2026-07-18-preview-add-cli-design.md.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
