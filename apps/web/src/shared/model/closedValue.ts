@@ -1,15 +1,11 @@
 import * as Sentry from '@sentry/react';
-import type { ZodType } from 'zod';
 
-export function parseClosed<T>(
-  name: string,
-  schema: ZodType<T>,
-  closedValue: T,
-): (raw: unknown) => T {
-  return (raw) => {
-    const parsed = schema.safeParse(raw);
-    if (parsed.success) return parsed.data;
-    Sentry.captureMessage(`Unknown ${name} value`, { level: 'warning', extra: { raw } });
+export function closedCatch<T>(name: string, closedValue: T) {
+  return (context: { input: unknown }): T => {
+    Sentry.captureMessage(`Unknown ${name} value`, {
+      level: 'warning',
+      extra: { raw: context.input },
+    });
     return closedValue;
   };
 }

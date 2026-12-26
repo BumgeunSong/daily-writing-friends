@@ -33,14 +33,18 @@ function assertsExhaustiveness(node) {
 export default {
   meta: {
     type: 'problem',
-    docs: { description: 'Registered closed values must be built with parseClosed only.' },
+    docs: { description: 'Registered closed values must be built from a nativeEnum schema ending in .catch.' },
     messages: {
       assertion:
-        '{{name}}은 결정 값입니다. `as` 단언은 검증이 아닙니다. 등록한 parse 함수(parseClosed)로 만드세요.',
+        '{{name}}은 결정 값입니다. `as` 단언은 검증이 아닙니다. nativeEnum 스키마에 .catch(closedCatch(...))를 붙여 parse하세요.',
       openDefault:
-        '결정 값에 열린 쪽 기본값을 대체하지 마세요. 알 수 없는 입력은 parseClosed가 닫는 값으로 바꾸고 보고합니다.',
+        '결정 값에 열린 쪽 기본값을 대체하지 마세요. 알 수 없는 입력은 스키마의 .catch(closedCatch(...))가 닫는 값으로 바꾸고 보고합니다.',
       switchNotClosed:
         '{{name}}을 분기하는 switch에는 never 검사(assertNever)를 하는 default가 있어야 합니다. 값이 추가될 때 컴파일이 깨져야 합니다.',
+      schemaNotClosed:
+        '{{name}}을 참조하는 zod 스키마는 .catch(closedCatch(...))로 끝나야 합니다. 그래야 알 수 없는 입력이 닫는 값으로 바뀌고 보고됩니다.',
+      enumForClosedValue:
+        '결정 값은 z.enum 문자열 배열이 아니라 z.nativeEnum으로 만드세요. 값 목록이 타입과 따로 늙지 않습니다.',
     },
     schema: [{ type: 'object', properties: { registeredTypes: { type: 'array', items: { type: 'string' } } }, additionalProperties: false }],
   },
@@ -63,7 +67,50 @@ export default {
       );
     }
 
+    function lastChainedMethod(callNode) {
+      let current = callNode;
+      let last = null;
+      while (current.parent?.type === 'MemberExpression' && current.parent.object === current) {
+        const call = current.parent.parent;
+        if (call?.type !== 'CallExpression' || call.callee !== current.parent) break;
+        last = current.parent.property.name;
+        current = call;
+      }
+      return last;
+    }
+
+    function declaredName(node) {
+      let current = node.parent;
+      while (current?.type === 'MemberExpression' || current?.type === 'CallExpression') current = current.parent;
+      if (current?.type === 'VariableDeclarator' && current.id.type === 'Identifier') return current.id.name;
+      if (current?.type === 'Property' && current.key.type === 'Identifier') return current.key.name;
+      return null;
+    }
+
+    function isZodMethod(callee, method) {
+      return (
+        callee.type === 'MemberExpression' &&
+        callee.object.type === 'Identifier' &&
+        callee.object.name === 'z' &&
+        callee.property.name === method
+      );
+    }
+
     return {
+      CallExpression(node) {
+        if (isZodMethod(node.callee, 'nativeEnum')) {
+          const argument = node.arguments[0];
+          if (argument?.type === 'Identifier' && registered.has(argument.name) && lastChainedMethod(node) !== 'catch') {
+            context.report({ node, messageId: 'schemaNotClosed', data: { name: argument.name } });
+          }
+        }
+        if (isZodMethod(node.callee, 'enum')) {
+          const name = declaredName(node)?.toLowerCase();
+          if (name && [...lowered].some((t) => name.includes(t))) {
+            context.report({ node, messageId: 'enumForClosedValue' });
+          }
+        }
+      },
       TSAsExpression: checkAssertion,
       TSTypeAssertion: checkAssertion,
       LogicalExpression(node) {

@@ -116,24 +116,25 @@ const account = accountSchema.parse(raw);
 
 ### 결정 값은 fail-closed로 대체한다
 
-권한, 가시성, 동의처럼 결정에 쓰이는 값은 공용 `parseClosed`로만 만든다. 알 수 없는 입력은 이름 붙은 닫는 값 상수로 바꾸고 Sentry에 보고한다. 표시 전용 값만 기본값으로 대체한다.
+권한, 가시성, 동의처럼 결정에 쓰이는 값은 `z.nativeEnum` 스키마에 `.catch(closedCatch(이름, 닫는 값))`를 붙여 만든다. 알 수 없는 입력은 이름 붙은 닫는 값 상수로 바뀌고 Sentry에 보고된다. 표시 전용 값만 기본값으로 대체한다.
 
-- 이유: 기본값으로 숨길 수 있는 것은 틀려도 화면이 어색해지는 데서 끝나는 값뿐이다. 결정 값을 열린 쪽 기본값으로 숨기면 에러가 보안 사고로 바뀌고, 그 사실은 어디에도 남지 않는다. 판단이 일어나는 자리를 닫는 값 상수 한 곳으로 모으면, 호출처는 값이 틀렸을 때를 따로 알 필요가 없다.
-- 판정: 기계 판정. 린트 `local/closed-value-bypass`. 린트 설정의 결정 값 타입 이름 배열에 든 타입에 `as` 단언, `?? 기본값` 대체, `assertNever`나 `never` 검사 없는 `switch`를 막는다.
+- 이유: 기본값으로 숨길 수 있는 것은 틀려도 화면이 어색해지는 데서 끝나는 값뿐이다. 결정 값을 열린 쪽 기본값으로 숨기면 에러가 보안 사고로 바뀌고, 그 사실은 어디에도 남지 않는다. 닫는 동작을 스키마 한 곳에 두면, 이 값이 들어 있는 객체 스키마도 다른 필드는 그대로 둔 채 이 필드만 닫는다. 호출처는 값이 틀렸을 때를 따로 알 필요가 없다.
+- 판정: 기계 판정. 린트 `local/closed-value-bypass`. 린트 설정의 결정 값 타입 이름 배열에 든 타입에 `as` 단언, `?? 기본값` 대체, `assertNever`나 `never` 검사 없는 `switch`를 막는다. 그 타입을 참조하는 `z.nativeEnum` 스키마가 `.catch`로 끝나지 않아도 막는다.
+- 결정 값은 `z.nativeEnum`만 쓴다. `z.enum` 문자열 배열은 값 목록이 타입과 따로 늙고 린트가 타입을 알 수 없다. 린트는 결정 값 이름이 든 변수나 속성에 `z.enum`을 대입하는 경우만 잡는다.
 - 한계: 타입 정보 없이 이름으로 판정한다. 새 결정 값을 배열에 올렸는지는 리뷰가 본다.
 
 새 결정 값을 추가하는 법은 세 줄이다.
 
-1. 닫는 값 상수를 정의한다.
+1. 닫는 값 상수를 `CLOSED_` 이름으로 정의한다.
 2. 린트 설정의 결정 값 타입 이름 배열에 타입 이름을 추가한다.
-3. `parseClosed(이름, 스키마, 닫는 값)`로 파서를 만들어 쓴다.
+3. `z.nativeEnum(타입).catch(closedCatch(이름, 상수))`로 스키마를 만들어 쓴다.
 
 ```ts
 // ❌ 모르는 값이 그대로 들어오거나 열린 쪽으로 대체된다
 const visibility = row.visibility as PostVisibility;
 const visibility = row.visibility ?? PostVisibility.MEMBERS;
-// ✅ 닫는 값 상수로 닫는다
-const parsePostVisibility = parseClosed('PostVisibility', z.nativeEnum(PostVisibility), CLOSED_POST_VISIBILITY);
+// ✅ 스키마가 닫는다
+const schema = z.nativeEnum(PostVisibility).catch(closedCatch('PostVisibility', CLOSED_POST_VISIBILITY));
 ```
 
 ### 실패는 세 종류 중 하나로 분류한다

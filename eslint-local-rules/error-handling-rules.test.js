@@ -108,6 +108,9 @@ const options = [{ registeredTypes }];
 ruleTester.run('closed-value-bypass (규칙 6)', closedValueBypass, {
   valid: [
     { code: 'const v = parsePostVisibility(row.visibility);', options },
+    { code: 'const s = z.nativeEnum(PostVisibility).catch(closedCatch("PostVisibility", CLOSED));', options },
+    { code: 'const s = z.nativeEnum(Other);', options },
+    { code: 'const filter = z.enum(["recent", "best"]);', options },
     { code: 'const n = raw as Account;', options },
     { code: 'const label = title ?? "제목 없음";', options },
     { code: 'const v = other ?? Other.A;', options },
@@ -122,6 +125,21 @@ ruleTester.run('closed-value-bypass (규칙 6)', closedValueBypass, {
     { code: 'switch (v) { case "a": break; }', options },
   ],
   invalid: [
+    {
+      code: 'const schema = z.nativeEnum(PostVisibility);',
+      options,
+      errors: [{ messageId: 'schemaNotClosed' }],
+    },
+    {
+      code: 'const schema = z.nativeEnum(PostVisibility).optional();',
+      options,
+      errors: [{ messageId: 'schemaNotClosed' }],
+    },
+    {
+      code: 'const postVisibilitySchema = z.enum(["members", "board"]);',
+      options,
+      errors: [{ messageId: 'enumForClosedValue' }],
+    },
     { code: 'const v = raw as PostVisibility;', options, errors: [{ messageId: 'assertion' }] },
     { code: 'const v = <PostVisibility>raw;', options, errors: [{ messageId: 'assertion' }] },
     { code: 'const v = row.visibility ?? PostVisibility.MEMBERS;', options, errors: [{ messageId: 'openDefault' }] },
