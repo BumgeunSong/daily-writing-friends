@@ -49,7 +49,7 @@
 2. `vercel deploy --prebuilt --prod`로 같은 산출물을 올린다. 올린 소스맵과 배포 번들이 같은 빌드에서 나온다.
 
 대안인 Vercel Git 빌드는 소스맵이 따로 올라가지 않아 릴리스와 번들이 어긋난다. 채택하지 않는다.
-새 workflow는 전환 단계에서 추가한다(초안은 맨 아래). 필요한 GitHub secrets: `VERCEL_TOKEN`(owner 발급), `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`(위 id).
+workflow는 아래 "배포 workflow" 절에 있다. 필요한 GitHub secrets: `VERCEL_TOKEN`(owner 발급), `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`(위 id).
 
 ## 비용
 
@@ -79,7 +79,7 @@
 
 1. owner: Supabase Auth Redirect URLs에 Vercel 프리뷰 주소를 넣고 프리뷰에서 Google 로그인을 실제로 확인한다(1차 검증에서는 로그인 화면 렌더와 Supabase 요청 응답까지만 확인했다). prod 도메인은 이미 허용돼 있어 전환 후 추가 작업이 없다.
 2. owner: 위 비용 절의 플랜 문제를 결정한다.
-3. 배포 파이프라인: 맨 아래 초안 workflow를 `workflow_dispatch`로 추가하고, secrets를 넣고, 프리뷰 배포가 도는지 본다.
+3. 배포 파이프라인: `vercel-web-deploy.yml`은 추가돼 있다. owner가 secrets 3개를 넣고 `workflow_dispatch`로 첫 실행을 확인한다.
 4. Firebase 쪽 도메인 구성 확인: 커스텀 도메인 `dailywritingfriends.com`과 `www`가 어떻게 걸려 있는지 콘솔에서 본다.
 
 ### D-2: TTL 선인하
@@ -116,39 +116,12 @@ GoDaddy에서 apex `A`와 `www CNAME`의 TTL을 600에서 300으로 낮춘다(Go
 - 헤더: 위 표대로 의도한 차이만 나왔다. 원본 출력은 PR 본문에 있다.
 - 미검증: Google OAuth 실제 로그인(프리뷰 URL이 Supabase 허용 목록에 없다), 전환 시 인증서 발급 시간, Firebase 실트래픽.
 
-## 부록: 배포 workflow 초안 (전환 단계에서 추가)
+## 배포 workflow
 
-```yaml
-name: Deploy web to Vercel
-on:
-  workflow_dispatch:
-concurrency:
-  group: vercel-web-deploy
-  cancel-in-progress: false
-env:
-  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - uses: pnpm/action-setup@v6
-        with: { version: 9.15.4 }
-      - uses: actions/setup-node@v6
-        with: { node-version: '22.23.1', cache: 'pnpm' }
-      - run: pnpm install --frozen-lockfile
-      - run: npx --yes vercel@latest pull --yes --environment=production --token "$VERCEL_TOKEN"
-        env: { VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}' }
-      - run: npx --yes vercel@latest build --prod --token "$VERCEL_TOKEN"
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          CI: 'true'
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_RELEASE_SHA: ${{ github.sha }}
-      - run: npx --yes vercel@latest deploy --prebuilt --prod --token "$VERCEL_TOKEN"
-        env: { VERCEL_TOKEN: '${{ secrets.VERCEL_TOKEN }}' }
-```
+`.github/workflows/vercel-web-deploy.yml`이 main push와 `workflow_dispatch`에서 위 파이프라인(`vercel pull`, `build --prod`, `deploy --prebuilt --prod`)을 돈다.
 
-`vercel build`가 Root Directory와 `vercel.json`을 따르는지는 이 초안으로 한 번 돌려 확인해야 한다(미검증).
+- secrets(`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`)가 하나라도 없으면 첫 step이 notice를 남기고 나머지를 건너뛴다. job은 성공으로 끝난다.
+- 배포 대상은 production 환경이다. 이 프로젝트에는 production 도메인이 없으므로 `*.vercel.app`에만 올라간다. 도메인 연결은 owner가 전환 시각에 한다.
+- `firebase-hosting-merge.yml`은 그대로다. 베이킹 기간(최소 1주) 동안 두 곳에 이중 배포한다.
+- Vercel CLI는 프리뷰 검증에 쓴 `69.1.0`으로 고정했다.
+- `vercel build`가 `vercel.json`(rewrite, 헤더)을 따르고 Vite 빌드 안에서 Sentry 플러그인이 도는 것은 로컬에서 확인했다. Actions 러너에서의 첫 실행은 secrets 등록 뒤 `workflow_dispatch`로 확인한다(기본 브랜치에 파일이 있어야 dispatch가 된다).
