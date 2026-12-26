@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { PostgrestError , SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/react';
 import { addSentryBreadcrumb } from '@/sentry';
+import { EnvironmentFailure } from '@/shared/model/EnvironmentFailure';
 import type { Database } from './database.types';
 
 const SLOW_WRITE_THRESHOLD_MS = 1000;
@@ -95,7 +96,7 @@ export class SupabaseWriteError extends Error {
   }
 }
 
-export class SupabaseNetworkError extends Error {
+export class SupabaseNetworkError extends EnvironmentFailure {
   constructor(public readonly postgrestError: PostgrestError) {
     super(`Supabase network error: ${postgrestError.message}`);
     this.name = 'SupabaseNetworkError';

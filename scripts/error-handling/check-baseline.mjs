@@ -6,7 +6,13 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareToBaseline, countViolations, sortCounts, totalOf } from './baseline.mjs';
 
-const RULE_IDS = ['local/no-swallowed-error', 'local/consume-supabase-error', 'local/no-capture-in-on-error'];
+const RULE_IDS = [
+  'local/no-swallowed-error',
+  'local/consume-supabase-error',
+  'local/no-capture-in-on-error',
+  'local/no-generic-error-throw',
+  'local/closed-value-bypass',
+];
 const here = dirname(fileURLToPath(import.meta.url));
 const webDir = resolve(here, '../../apps/web');
 const baselinePath = resolve(here, 'baseline.json');

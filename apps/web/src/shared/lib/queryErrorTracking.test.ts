@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/react';
 import type { Mutation, Query } from '@tanstack/react-query';
 import { describe, it, expect, vi } from 'vitest';
 import { DomainFailure } from '@/shared/model/DomainFailure';
+import { EnvironmentFailure } from '@/shared/model/EnvironmentFailure';
 import { getErrorMessage, trackMutationError, trackQueryError } from './queryErrorTracking';
 
 vi.mock('@sentry/react', async (importOriginal) => {
@@ -112,5 +113,25 @@ describe('trackMutationError 보고 정책', () => {
     trackMutationError(new Error('boom'), failedMutation);
 
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('환경 실패는 경고 수준으로 보고한다', () => {
+    const { setLevel } = (Sentry as unknown as { __scope: { setLevel: ReturnType<typeof vi.fn> } }).__scope;
+    vi.mocked(Sentry.captureException).mockClear();
+    setLevel.mockClear();
+
+    trackMutationError(new EnvironmentFailure('Failed to fetch'), failedMutation);
+
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+    expect(setLevel).toHaveBeenCalledWith('warning');
+  });
+
+  it('결함은 오류 수준으로 보고한다', () => {
+    const { setLevel } = (Sentry as unknown as { __scope: { setLevel: ReturnType<typeof vi.fn> } }).__scope;
+    setLevel.mockClear();
+
+    trackMutationError(new Error('boom'), failedMutation);
+
+    expect(setLevel).toHaveBeenCalledWith('error');
   });
 });

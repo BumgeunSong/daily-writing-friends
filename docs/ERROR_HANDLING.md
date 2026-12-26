@@ -116,29 +116,44 @@ const account = accountSchema.parse(raw);
 
 ### 결정 값은 fail-closed로 대체한다
 
-권한, 가시성, 동의처럼 결정에 쓰이는 값은 알 수 없는 입력이 오면 닫는 쪽으로 대체하고 보고한다. 표시 전용 값만 기본값으로 대체한다.
+권한, 가시성, 동의처럼 결정에 쓰이는 값은 `z.nativeEnum` 스키마에 `.catch(closedCatch(이름, 닫는 값))`를 붙여 만든다. 알 수 없는 입력은 이름 붙은 닫는 값 상수로 바뀌고 Sentry에 보고된다. 표시 전용 값만 기본값으로 대체한다.
 
-- 이유: 기본값으로 숨길 수 있는 것은 틀려도 화면이 어색해지는 데서 끝나는 값뿐이다. 결정 값을 열린 쪽 기본값으로 숨기면 에러가 보안 사고로 바뀌고, 그 사실은 어디에도 남지 않는다.
-- 판정: 의미 판단. 레지스트리와 `parseClosed`로 기계화할 예정이다.
-- 판정 질문: 이 값이 틀리면 화면이 어색해지는 데서 끝나는가.
+- 이유: 기본값으로 숨길 수 있는 것은 틀려도 화면이 어색해지는 데서 끝나는 값뿐이다. 결정 값을 열린 쪽 기본값으로 숨기면 에러가 보안 사고로 바뀌고, 그 사실은 어디에도 남지 않는다. 닫는 동작을 스키마 한 곳에 두면, 이 값이 들어 있는 객체 스키마도 다른 필드는 그대로 둔 채 이 필드만 닫는다. 호출처는 값이 틀렸을 때를 따로 알 필요가 없다.
+- 판정: 기계 판정. 린트 `local/closed-value-bypass`. 린트 설정의 결정 값 타입 이름 배열에 든 타입에 `as` 단언, `?? 기본값` 대체, `assertNever`나 `never` 검사 없는 `switch`를 막는다. 그 타입을 참조하는 `z.nativeEnum` 스키마가 `.catch`로 끝나지 않아도 막는다.
+- 결정 값은 별도 TS enum을 먼저 정의하고, 스키마는 그 type을 `z.nativeEnum`으로 참조해 만든다. `z.enum` 문자열 리터럴 배열로 결정 값 스키마를 만들지 않는다. 이유는 검증 비용이다. type 이름 하나로 리뷰와 린트가 결정 값을 찾을 수 있고, 값 목록이 타입과 따로 늙지 않는다. 쓰는 비용은 type 정의 몇 줄이다.
+- enum으로 통일하는 이유: 값 집합 도메인 타입이 이미 enum이 우세하고, 린트가 enum 이름 하나만 보면 되고, Zod 3에서 `z.nativeEnum`으로 바로 참조한다.
+- 경고: `visibility`, `role`, `permission`, `consent`, `access`가 든 변수나 필드를 `z.enum` 리터럴 배열로 만들면 `local/no-enum-literal-closed-value`가 경고한다. 이름 휴리스틱이라 완전하지 않고 기준선에는 넣지 않는다. 표시 전용이면 이유와 함께 끈다.
+- 한계: 타입 정보 없이 이름으로 판정한다. 새 결정 값을 배열에 올렸는지는 리뷰가 본다.
 
-## 재시도와 분류
+새 결정 값을 추가하는 법은 세 줄이다.
 
-### 재시도는 react-query 한 층에서만 한다
+1. 닫는 값 상수를 `CLOSED_` 이름으로 정의한다.
+2. 린트 설정의 결정 값 타입 이름 배열에 타입 이름을 추가한다.
+3. `z.nativeEnum(타입).catch(closedCatch(이름, 상수))`로 스키마를 만들어 쓴다.
 
-queryFn과 mutation 안에 자체 재시도 루프를 두지 않는다. 4xx와 RLS 거부는 재시도하지 않는다.
+```ts
+// ❌ 모르는 값이 그대로 들어오거나 열린 쪽으로 대체된다
+const visibility = row.visibility as PostVisibility;
+const visibility = row.visibility ?? PostVisibility.MEMBERS;
+// ✅ 스키마가 닫는다
+const schema = z.nativeEnum(PostVisibility).catch(closedCatch('PostVisibility', CLOSED_POST_VISIBILITY));
+```
 
-- 이유: 재시도가 두 층에 있으면 호출 횟수가 곱해지고, 어느 층이 몇 번 시도했는지 추적하는 지식이 필요해진다. 한 층에 두면 재시도 정책을 설정 한 곳에서만 알면 된다.
-- 판정: 후보 추출. `setTimeout` 재시도 루프와 `retry` 옵션을 뽑는다. 4xx 제외는 쿼리 클라이언트 설정에서 본다.
-- 판정 질문: 재시도가 react-query 밖에도 있는가, 4xx를 재시도하는가.
+### 실패는 세 종류 중 하나로 분류한다
 
-### 도메인 실패는 결함과 분리한다
+던지는 에러는 `DomainFailure`, `EnvironmentFailure`, `Defect` 중 하나를 상속한다. `throw new Error(...)`처럼 분류 없는 에러를 던지지 않는다. 분류가 없는 에러는 결함으로 보고한다.
 
-제품 규칙이 거절한 도메인 실패는 `DomainFailure`로 분류하고 Sentry로 보내지 않는다. 종류를 모르는 에러는 결함으로 보고한다.
+- 이유: 도메인 실패, 환경 실패, 결함은 대응이 다르다. 분류를 던지는 자리에서 한 번 하면, 보고 필터는 클래스만 보고 대응을 정하고 이후 코드는 종류를 다시 알아내지 않는다.
+- 판정: 기계 판정. 린트 `local/no-generic-error-throw`. 던지는 클래스가 세 베이스를 상속하는지는 타입 검사가 맡는다.
+- 분류 기준: 실행 환경이 완벽해도 재현되는가. 재현되면 `Defect`다. 아니면 우리 제품이 약속한 규칙의 거절은 `DomainFailure`, 그 밖은 `EnvironmentFailure`다.
+- 보고: `DomainFailure`는 Sentry로 보내지 않는다. `EnvironmentFailure`는 경고 수준으로 보낸다. 나머지는 오류 수준이다. 전역 `QueryCache`와 `MutationCache`가 클래스만 보고 정한다.
 
-- 이유: 결함, 도메인 실패, 환경 실패는 대응이 다르다. 분류를 한 번 하고 나면 이후 코드는 종류를 다시 알아내지 않고 종류별 한 가지 대응만 알면 된다.
-- 판정: 의미 판단. 세 베이스 클래스 강제로 기계화할 예정이다.
-- 판정 질문: 실행 환경이 완벽해도 재현되는가. 재현되면 결함이다. 아니면 우리 제품이 약속한 규칙의 거절이면 도메인 실패, 그렇지 않으면 환경 실패다.
+```ts
+// ❌ 종류를 알 수 없다
+throw new Error('파일이 너무 큽니다');
+// ✅
+throw new DomainFailure('파일이 너무 큽니다');
+```
 
 ## 에러를 한 곳에서 보고한다
 
@@ -169,7 +184,7 @@ useQuery({ queryKey, queryFn, onError: () => toast.error('불러오지 못했어
 에러 처리의 실제 구현은 코드가 단일 출처다. 아래는 각 요소의 역할만 적는다.
 
 - 쓰기 보조: `throwOnError`와 `executeTrackedWrite`가 Supabase 쓰기의 실패를 에러 클래스로 바꿔 던진다. 네트워크 실패는 `SupabaseNetworkError`, 그 밖의 Postgres 에러는 `SupabaseWriteError`다. RLS 거부(코드 `42501`)는 별도 fingerprint로 묶인다.
-- 전역 추적: `QueryCache`와 `MutationCache`의 `onError`가 실패한 쿼리와 mutation을 Sentry로 보고한다. 추가 맥락은 쿼리의 `meta`로 붙인다.
+- 전역 추적: `QueryCache`와 `MutationCache`의 `onError`가 실패한 쿼리와 mutation을 실패 종류에 따라 Sentry로 보고한다. 추가 맥락은 쿼리의 `meta`로 붙인다.
 - 컴포넌트 트리 에러: 클래스형 `ErrorBoundary`가 받는다. 라우트 에러는 `PermissionErrorBoundary`가 `errorElement`로 받고, 로더는 `throw new Response(message, { status })`로 403과 503을 구분해 던진다.
 
 ## 디버깅
