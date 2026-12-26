@@ -1,34 +1,30 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  GoogleAuthProvider,
-  User
-} from 'firebase/auth'
-import { auth } from '@/lib/firebase'
+import type { User } from '@supabase/supabase-js'
+import { supabase } from '@/lib/supabase-browser'
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user)
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
       setLoading(false)
     })
-    return () => unsubscribe()
+    return () => data.subscription.unsubscribe()
   }, [])
 
   const login = async () => {
-    const provider = new GoogleAuthProvider()
-    await signInWithPopup(auth, provider)
+    await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/login` },
+    })
   }
 
   const logout = async () => {
-    await signOut(auth)
+    await supabase.auth.signOut()
   }
 
   return { user, login, logout, loading }

@@ -1,4 +1,4 @@
-import { auth } from './firebase';
+import { supabase } from './supabase-browser';
 
 export type AdminApiErrorCode =
   | 'unauthorized'
@@ -56,48 +56,12 @@ export function __setRedirectForTests(fn: () => void): void {
   redirectFn = fn;
 }
 
-const TOKEN_REFRESH_THRESHOLD_SECONDS = 30;
-
-/**
- * Decodes a JWT's payload (without verification — purely to read the `exp` claim
- * for client-side scheduling). Returns null on any parse error so callers can
- * fall back to the regular `getIdToken()` path.
- */
-function readExpFromJwt(token: string): number | null {
-  const parts = token.split('.');
-  if (parts.length !== 3) return null;
-  try {
-    // base64url -> base64 -> JSON
-    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padded = b64 + '==='.slice((b64.length + 3) % 4);
-    const json = atob(padded);
-    const payload = JSON.parse(json) as { exp?: number };
-    return typeof payload.exp === 'number' ? payload.exp : null;
-  } catch {
-    return null;
-  }
-}
-
-async function getIdToken(forceRefresh: boolean): Promise<string> {
-  const user = auth.currentUser;
-  if (!user) {
+async function getAccessToken(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) {
     throw new AdminApiClientError(401, 'Not signed in.', 'unauthorized');
   }
-  if (forceRefresh) {
-    return user.getIdToken(true);
-  }
-  // Proactive refresh: peek at the cached token's `exp` and force-refresh when
-  // within TOKEN_REFRESH_THRESHOLD_SECONDS. Avoids the 401-then-retry round-trip
-  // when a request lands on a token that is about to expire.
-  const cached = await user.getIdToken(false);
-  const exp = readExpFromJwt(cached);
-  if (exp !== null) {
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (exp - nowSec < TOKEN_REFRESH_THRESHOLD_SECONDS) {
-      return user.getIdToken(true);
-    }
-  }
-  return cached;
+  return data.session.access_token;
 }
 
 function parseRetryAfter(headers: Headers): number {
@@ -165,7 +129,7 @@ export async function adminFetch<T>(path: string, options: AdminFetchOptions = {
 
   let token: string;
   try {
-    token = await getIdToken(false);
+    token = await getAccessToken();
   } catch (e) {
     if (e instanceof AdminApiClientError && e.status === 401) {
       redirectFn();
@@ -173,29 +137,10 @@ export async function adminFetch<T>(path: string, options: AdminFetchOptions = {
     throw e;
   }
 
-  let res = await send(token);
-
+  const res = await send(token);
   if (res.status === 401) {
-    let refreshed: string;
-    try {
-      refreshed = await getIdToken(true);
-    } catch {
-      redirectFn();
-      throw new AdminApiClientError(
-        401,
-        'Session expired. Redirecting to sign-in.',
-        'unauthorized',
-      );
-    }
-    res = await send(refreshed);
-    if (res.status === 401) {
-      redirectFn();
-      throw new AdminApiClientError(
-        401,
-        'Session expired after refresh. Redirecting to sign-in.',
-        'unauthorized',
-      );
-    }
+    redirectFn();
+    throw new AdminApiClientError(401, 'Session expired. Redirecting to sign-in.', 'unauthorized');
   }
 
   return handleResponse<T>(res);
