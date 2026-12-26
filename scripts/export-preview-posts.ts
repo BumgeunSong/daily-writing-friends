@@ -13,7 +13,7 @@
  *
  * Requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env (repo root).
  *
- * Design notes (see docs/plans/2026-06-26-showcase-page-design.md §5):
+ * Design notes:
  *   - Bodies are stored RAW (the DB `content` HTML), re-rendered at display time.
  *   - Author IDs are SYNTHETIC (`pv-author-N`); display name + avatar stay real.
  *   - Internal app links inside bodies are rewritten to `/join`.

@@ -58,7 +58,6 @@ Allowed: `apps/**`, `packages/**`.
 - `scripts/seed-perf-fixture.ts`
 - `tests/fixtures/perf-fixture.json`
 - `.perf-harness/**`
-- `docs/plans/2026-05-31-web-vitals-loop-design.md`
 
 ### Step 4: Eval — the gate decides
 

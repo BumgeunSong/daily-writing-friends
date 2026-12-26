@@ -91,7 +91,7 @@ export async function verifyOtpForSignup(email: string, token: string): Promise<
 
 /**
  * Map a Supabase auth error to the canonical errorCode used by `decideVerifySuccessState`.
- * Per spike report (docs/plans/2026-05-05-otp-spike-report.md) Supabase merges expired and
+ * Supabase merges expired and
  * invalid into a single `otp_expired` (HTTP 403) code; we collapse them to `invalid_or_expired`.
  */
 export function classifySupabaseAuthError(

@@ -7,7 +7,7 @@
  * produces byte-identical rows (fixed PRNG seed + fixed timestamps), so score
  * deltas reflect code changes, not data drift.
  *
- * Shape is modelled on production (see docs/plans/2026-05-31-web-vitals-loop-design.md):
+ * Shape is modelled on production:
  *   - active+member test user (e2e@example.com) so `/` deterministically redirects to /boards
  *   - 4 boards (so the /boards grid renders a realistic card grid)
  *   - 50 posts on the primary board with a realistic content_length distribution
