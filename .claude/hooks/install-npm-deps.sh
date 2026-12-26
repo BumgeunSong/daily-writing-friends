@@ -39,21 +39,4 @@ if [ ! -d "node_modules" ]; then
   exit 1
 fi
 
-# Install Firebase Functions dependencies
-echo "Installing Firebase Functions dependencies..."
-cd functions
-if npm install; then
-  echo "Firebase Functions dependencies installed successfully."
-else
-  echo "ERROR: Failed to install Firebase Functions dependencies."
-  exit 1
-fi
-
-# Verify functions/node_modules exists
-if [ ! -d "node_modules" ]; then
-  echo "ERROR: functions/node_modules directory not found after npm install."
-  exit 1
-fi
-cd ..
-
 echo "All npm dependencies installed successfully."

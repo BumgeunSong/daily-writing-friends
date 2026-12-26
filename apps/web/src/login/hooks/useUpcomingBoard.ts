@@ -11,7 +11,7 @@ export const UPCOMING_BOARD_QUERY_KEY = ["upcomingBoard"] as const;
 
 /**
  * 다가오는 보드 정보를 가져오는 훅
- * Remote Config에서 upcoming_board_id를 읽어와 해당 보드 정보를 조회합니다.
+ * Supabase `app_config`에서 upcoming_board_id를 읽어와 해당 보드 정보를 조회합니다.
  * 조회 실패는 에러 상태로 드러나고, 보드가 없으면 data가 null입니다.
  * @returns UseQueryResult<Board | null> 쿼리 결과 (data 속성에 보드 정보 또는 null)
  */

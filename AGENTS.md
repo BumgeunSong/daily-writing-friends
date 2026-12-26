@@ -36,7 +36,7 @@ Daily Writing Friends. 기수(cohort) 기반 커뮤니티에서 매일 글쓰기
 
 - 웹: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FIREBASE_*`
 - 웹(선택): `SENTRY_AUTH_TOKEN`
-- 관리자: `NEXT_PUBLIC_FIREBASE_*`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`(서버 전용), `ADMIN_EMAILS`
+- 관리자: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`(서버 전용), `ADMIN_EMAILS`
 
 ## 스크립트
 

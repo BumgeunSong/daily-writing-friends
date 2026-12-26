@@ -3,7 +3,7 @@
  */
 
 /**
- * Firebase Remote Config 키 상수
+ * Supabase `app_config` 테이블의 키
  */
 export const REMOTE_CONFIG_KEYS = {
   /** 다가오는(신청 가능한) 보드 ID */
