@@ -4,11 +4,12 @@ import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import prettier from 'eslint-config-prettier';
-import testingLibrary from 'eslint-plugin-testing-library';
 import requireSortCompare from './eslint-local-rules/require-sort-compare.js';
 import noNewSharedSupabaseFetch from './eslint-local-rules/no-new-shared-supabase-fetch.js';
 import enforceFeatureBoundaries from './eslint-local-rules/enforce-feature-boundaries.js';
 import noTransitionAll from './eslint-local-rules/no-transition-all.js';
+import { PROJECT_RULES } from './eslint.project-rules.js';
+import { TEST_FILE_GLOBS } from './eslint.test-scope.js';
 
 export default tseslint.config(
   // Global ignores
@@ -21,6 +22,8 @@ export default tseslint.config(
       '*.config.ts',
       // Supabase-generated schema types (regenerated via `pnpm db:types`); never hand-edited.
       'src/shared/external/database.types.ts',
+      // 테스트 영역은 eslint.test.config.js가 따로 본다.
+      ...TEST_FILE_GLOBS,
     ],
   },
 
@@ -78,59 +81,7 @@ export default tseslint.config(
   // Project rules
   {
     rules: {
-      // --- TypeScript ---
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
-      '@typescript-eslint/no-empty-function': 'warn',
-      '@typescript-eslint/ban-ts-comment': 'warn',
-      '@typescript-eslint/consistent-type-imports': ['warn', { prefer: 'type-imports' }],
-
-      // Disable overly strict rules inherited from recommendedTypeChecked
-      '@typescript-eslint/no-unsafe-assignment': 'off',
-      '@typescript-eslint/no-unsafe-member-access': 'off',
-      '@typescript-eslint/no-unsafe-argument': 'off',
-      '@typescript-eslint/no-unsafe-return': 'off',
-      '@typescript-eslint/no-unsafe-call': 'off',
-      '@typescript-eslint/no-unsafe-enum-comparison': 'off',
-      '@typescript-eslint/restrict-template-expressions': 'off',
-      '@typescript-eslint/require-await': 'off',
-      '@typescript-eslint/only-throw-error': 'off',
-      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
-
-      // Tier 1: Promise safety (catches real bugs)
-      '@typescript-eslint/no-floating-promises': 'warn',
-      '@typescript-eslint/no-misused-promises': ['warn', { checksVoidReturn: { attributes: false } }],
-
-      // Tier 2: Type discipline
-      '@typescript-eslint/consistent-type-definitions': ['warn', 'interface'],
-      '@typescript-eslint/no-non-null-assertion': 'warn',
-
-      // --- React ---
-      'react/prop-types': 'off',
-      'react/no-array-index-key': 'warn',
-      'react/jsx-no-useless-fragment': 'warn',
-      'react/self-closing-comp': 'warn',
-
-      // React Hooks
-      'react-hooks/exhaustive-deps': 'warn',
-
-      // --- Code quality: catches SonarQube issues at dev time ---
-      'no-nested-ternary': 'warn',
-      'no-lonely-if': 'warn',
-      eqeqeq: ['warn', 'always'],
-      'no-console': ['warn', { allow: ['warn', 'error'] }],
-      'no-duplicate-imports': 'warn',
-      'no-var': 'error',
-      'prefer-const': 'warn',
-
-      // Tier 1: AI code guardrails
-      complexity: ['warn', { max: 10 }],
-      'max-lines-per-function': ['warn', { max: 50, skipBlankLines: true, skipComments: true }],
-      'no-param-reassign': ['warn', { props: false }],
-
-      // Tier 2: Readability
-      'no-else-return': 'warn',
-      'prefer-template': 'warn',
+      ...PROJECT_RULES,
 
       // Tier 3: Sorting safety
       'local/require-sort-compare': 'warn',
@@ -230,24 +181,13 @@ export default tseslint.config(
   // guard, don't cast). JSON.parse of untrusted strings is confined to that module.
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/shared/lib/parseJson.ts', 'src/**/*.test.{ts,tsx}'],
+    ignores: ['src/shared/lib/parseJson.ts'],
     rules: {
       'no-restricted-syntax': ['error', {
         selector: "CallExpression[callee.object.name='JSON'][callee.property.name='parse']",
         message:
           '신뢰할 수 없는 문자열의 JSON.parse는 shared/lib/parseJson.ts(parseJson/parseJsonUnknown)를 통해 가드로 좁혀 쓰세요.',
       }],
-    },
-  },
-  // Testing Library: fireEvent은 디스패치할 이벤트를 테스트가 직접 고르게 해서, 실제
-  // 조작이라면 함께 일어났을 포커스·키다운·pointer 이벤트를 조용히 빠뜨린다. 컴포넌트가
-  // 실제로는 동작하지 않는데 테스트만 초록인 상태가 이렇게 만들어진다.
-  // 판정이 파일 하나로 끝나고 오탐이 없어 error로 둔다.
-  {
-    files: ['**/*.test.ts', '**/*.test.tsx'],
-    plugins: { 'testing-library': testingLibrary },
-    rules: {
-      'testing-library/prefer-user-event': 'error',
     },
   },
 );

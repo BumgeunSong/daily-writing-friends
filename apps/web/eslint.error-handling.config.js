@@ -5,6 +5,7 @@ import noCaptureInOnError from './eslint-local-rules/no-capture-in-on-error.js';
 import noGenericErrorThrow from './eslint-local-rules/no-generic-error-throw.js';
 import noEnumLiteralClosedValue from './eslint-local-rules/no-enum-literal-closed-value.js';
 import closedValueBypass from './eslint-local-rules/closed-value-bypass.js';
+import { TEST_FILE_GLOBS } from './eslint.test-scope.js';
 
 // 결정 값 타입 이름. 새 결정 값은 여기에 추가한다.
 const CLOSED_VALUE_TYPES = ['PostVisibility', 'BoardPermission', 'BoardAccessDenial'];
@@ -14,7 +15,7 @@ const CLOSED_VALUE_TYPES = ['PostVisibility', 'BoardPermission', 'BoardAccessDen
 // 기존 위반은 scripts/error-handling/baseline.json에 건수로 기록하고 늘면 실패시킨다.
 export default tseslint.config({
   files: ['src/**/*.{ts,tsx}'],
-  ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/setupTest*.ts', 'src/shared/external/database.types.ts'],
+  ignores: [...TEST_FILE_GLOBS, 'src/shared/external/database.types.ts'],
   languageOptions: { parser: tseslint.parser },
   plugins: {
     local: {
