@@ -43,8 +43,6 @@ export default {
         '{{name}}을 분기하는 switch에는 never 검사(assertNever)를 하는 default가 있어야 합니다. 값이 추가될 때 컴파일이 깨져야 합니다.',
       schemaNotClosed:
         '{{name}}을 참조하는 zod 스키마는 .catch(closedCatch(...))로 끝나야 합니다. 그래야 알 수 없는 입력이 닫는 값으로 바뀌고 보고됩니다.',
-      enumForClosedValue:
-        '결정 값은 z.enum 문자열 배열이 아니라 z.nativeEnum으로 만드세요. 값 목록이 타입과 따로 늙지 않습니다.',
     },
     schema: [{ type: 'object', properties: { registeredTypes: { type: 'array', items: { type: 'string' } } }, additionalProperties: false }],
   },
@@ -79,14 +77,6 @@ export default {
       return last;
     }
 
-    function declaredName(node) {
-      let current = node.parent;
-      while (current?.type === 'MemberExpression' || current?.type === 'CallExpression') current = current.parent;
-      if (current?.type === 'VariableDeclarator' && current.id.type === 'Identifier') return current.id.name;
-      if (current?.type === 'Property' && current.key.type === 'Identifier') return current.key.name;
-      return null;
-    }
-
     function isZodMethod(callee, method) {
       return (
         callee.type === 'MemberExpression' &&
@@ -102,12 +92,6 @@ export default {
           const argument = node.arguments[0];
           if (argument?.type === 'Identifier' && registered.has(argument.name) && lastChainedMethod(node) !== 'catch') {
             context.report({ node, messageId: 'schemaNotClosed', data: { name: argument.name } });
-          }
-        }
-        if (isZodMethod(node.callee, 'enum')) {
-          const name = declaredName(node)?.toLowerCase();
-          if (name && [...lowered].some((t) => name.includes(t))) {
-            context.report({ node, messageId: 'enumForClosedValue' });
           }
         }
       },

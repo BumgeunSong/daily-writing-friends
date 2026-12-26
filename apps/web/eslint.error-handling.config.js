@@ -3,6 +3,7 @@ import noSwallowedError from './eslint-local-rules/no-swallowed-error.js';
 import consumeSupabaseError from './eslint-local-rules/consume-supabase-error.js';
 import noCaptureInOnError from './eslint-local-rules/no-capture-in-on-error.js';
 import noGenericErrorThrow from './eslint-local-rules/no-generic-error-throw.js';
+import noEnumLiteralClosedValue from './eslint-local-rules/no-enum-literal-closed-value.js';
 import closedValueBypass from './eslint-local-rules/closed-value-bypass.js';
 
 // 결정 값 타입 이름. 새 결정 값은 여기에 추가한다.
@@ -23,6 +24,7 @@ export default tseslint.config({
         'no-capture-in-on-error': noCaptureInOnError,
         'no-generic-error-throw': noGenericErrorThrow,
         'closed-value-bypass': closedValueBypass,
+        'no-enum-literal-closed-value': noEnumLiteralClosedValue,
       },
     },
   },
@@ -32,5 +34,7 @@ export default tseslint.config({
     'local/no-capture-in-on-error': 'error',
     'local/no-generic-error-throw': 'error',
     'local/closed-value-bypass': ['error', { registeredTypes: CLOSED_VALUE_TYPES }],
+    // 이름 휴리스틱이라 경고만 한다. 기준선에 넣지 않는다.
+    'local/no-enum-literal-closed-value': 'warn',
   },
 });

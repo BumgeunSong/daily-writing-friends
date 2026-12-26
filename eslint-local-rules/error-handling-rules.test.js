@@ -5,6 +5,7 @@ import noSwallowedError from './no-swallowed-error.js';
 import consumeSupabaseError from './consume-supabase-error.js';
 import noCaptureInOnError from './no-capture-in-on-error.js';
 import noGenericErrorThrow from './no-generic-error-throw.js';
+import noEnumLiteralClosedValue from './no-enum-literal-closed-value.js';
 import closedValueBypass from './closed-value-bypass.js';
 
 RuleTester.describe = describe;
@@ -135,11 +136,6 @@ ruleTester.run('closed-value-bypass (규칙 6)', closedValueBypass, {
       options,
       errors: [{ messageId: 'schemaNotClosed' }],
     },
-    {
-      code: 'const postVisibilitySchema = z.enum(["members", "board"]);',
-      options,
-      errors: [{ messageId: 'enumForClosedValue' }],
-    },
     { code: 'const v = raw as PostVisibility;', options, errors: [{ messageId: 'assertion' }] },
     { code: 'const v = <PostVisibility>raw;', options, errors: [{ messageId: 'assertion' }] },
     { code: 'const v = row.visibility ?? PostVisibility.MEMBERS;', options, errors: [{ messageId: 'openDefault' }] },
@@ -155,5 +151,18 @@ ruleTester.run('closed-value-bypass (규칙 6)', closedValueBypass, {
       options,
       errors: [{ messageId: 'switchNotClosed' }],
     },
+  ],
+});
+
+ruleTester.run('no-enum-literal-closed-value (규칙 6 보조)', noEnumLiteralClosedValue, {
+  valid: [
+    'const filter = z.enum(["recent", "best"]);',
+    'const postVisibilitySchema = z.nativeEnum(PostVisibility);',
+    'const roleSchema = z.enum(values);',
+  ],
+  invalid: [
+    { code: 'const postVisibilitySchema = z.enum(["members", "board"]);', errors: [{ messageId: 'enumLiteral' }] },
+    { code: 'const form = { role: z.enum(["admin", "guest"]) };', errors: [{ messageId: 'enumLiteral' }] },
+    { code: 'const consent = z.enum(["yes", "no"]).optional();', errors: [{ messageId: 'enumLiteral' }] },
   ],
 });
