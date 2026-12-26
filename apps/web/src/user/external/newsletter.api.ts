@@ -11,6 +11,8 @@ import {
 } from '@/user/utils/newsletter';
 
 export interface NewsletterState {
+  /** 지금 뉴스레터를 받는 주소(users.email). 없으면 빈 문자열. */
+  email: string;
   hasEmail: boolean;
   status: NewsletterStatus;
 }
@@ -24,8 +26,10 @@ export async function fetchNewsletterState(userId: string): Promise<NewsletterSt
   ]);
   if (subscription.error) throw subscription.error;
   if (profile.error) throw profile.error;
+  const email = (profile.data?.email ?? '').trim();
   return {
-    hasEmail: (profile.data?.email ?? '').trim() !== '',
+    email,
+    hasEmail: email !== '',
     status: parseNewsletterStatus(subscription.data?.status),
   };
 }
@@ -46,13 +50,17 @@ export async function setMyNewsletterSubscription(
 const FUNCTION_NAME = 'newsletter-subscription';
 
 export type NewsletterLinkResult =
-  | { kind: 'ok'; purpose: NewsletterLinkPurpose; status: NewsletterStatus }
+  | { kind: 'ok'; purpose: NewsletterLinkPurpose; status: NewsletterStatus; email?: string }
   | { kind: 'invalid' }
   | { kind: 'no_email' }
   | { kind: 'failed' };
 
 async function readErrorStatus(error: unknown): Promise<number | null> {
   return error instanceof FunctionsHttpError ? error.context.status : null;
+}
+
+function parseLinkPurpose(value: unknown): NewsletterLinkPurpose {
+  return value === 'unsubscribe' || value === 'email_change' ? value : 'consent';
 }
 
 function toResult(data: unknown, errorStatus: number | null, hasError: boolean): NewsletterLinkResult {
@@ -62,8 +70,9 @@ function toResult(data: unknown, errorStatus: number | null, hasError: boolean):
     return errorStatus !== null && errorStatus >= 400 && errorStatus < 500 ? { kind: 'invalid' } : { kind: 'failed' };
   }
   const body = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
-  const purpose: NewsletterLinkPurpose = body.purpose === 'unsubscribe' ? 'unsubscribe' : 'consent';
-  return { kind: 'ok', purpose, status: parseNewsletterStatus(body.status) };
+  const purpose = parseLinkPurpose(body.purpose);
+  const status = parseNewsletterStatus(body.status);
+  return typeof body.email === 'string' ? { kind: 'ok', purpose, status, email: body.email } : { kind: 'ok', purpose, status };
 }
 
 /** 링크를 연 직후의 상태 확인. 서버는 아무것도 바꾸지 않는다. */

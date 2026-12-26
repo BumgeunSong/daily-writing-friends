@@ -555,6 +555,64 @@ export type Database = {
           },
         ]
       }
+      newsletter_email_change_sends: {
+        Row: {
+          created_at: string
+          email: string
+          id: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: never
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: never
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_email_change_sends_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      newsletter_email_changes: {
+        Row: {
+          created_at: string
+          id: string
+          new_email: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          new_email: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          new_email?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_email_changes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       newsletter_subscription_events: {
         Row: {
           action: string

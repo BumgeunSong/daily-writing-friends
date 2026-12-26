@@ -4,12 +4,17 @@ import {
   type NewsletterLinkAction,
   type NewsletterLinkPurpose,
   type NewsletterLinkView,
+  type NewsletterStatus,
   resolveInitialLinkView,
   resolveViewAfterAction,
 } from '@/user/utils/newsletter';
 
 export interface NewsletterLinkState {
   view: NewsletterLinkView;
+  /** 링크를 열었을 때의 구독 상태. 이메일 확인 버튼 문구가 이걸로 정해진다. */
+  status: NewsletterStatus;
+  /** 이메일 확인 링크가 확인하려는 새 주소. */
+  email: string | null;
   isSubmitting: boolean;
   /** 버튼을 눌렀지만 서버가 처리하지 못한 경우. 같은 화면에서 다시 누를 수 있다. */
   hasActionError: boolean;
@@ -24,6 +29,8 @@ export interface NewsletterLinkState {
  */
 export function useNewsletterLink(token: string | null, expectedPurpose: NewsletterLinkPurpose): NewsletterLinkState {
   const [view, setView] = useState<NewsletterLinkView>(token ? 'loading' : 'invalid');
+  const [status, setStatus] = useState<NewsletterStatus>('none');
+  const [email, setEmail] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasActionError, setHasActionError] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
@@ -38,6 +45,8 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
     void inspectNewsletterLink(token).then((result) => {
       if (cancelled) return;
       if (result.kind === 'ok' && result.purpose === expectedPurpose) {
+        setStatus(result.status);
+        setEmail(result.email ?? null);
         setView(resolveInitialLinkView(expectedPurpose, result.status));
       } else {
         setView(result.kind === 'failed' ? 'retry' : 'invalid');
@@ -65,5 +74,5 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
 
   const reload = useCallback(() => setReloadCount((n) => n + 1), []);
 
-  return { view, isSubmitting, hasActionError, submit, reload };
+  return { view, status, email, isSubmitting, hasActionError, submit, reload };
 }
