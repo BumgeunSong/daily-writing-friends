@@ -10,9 +10,7 @@ const storedUserSchema = z.object({
   email: z.string().nullish(),
   displayName: z.string().nullish(),
 });
-type StoredUser = z.infer<typeof storedUserSchema>;
-
-function parseStoredUser(): StoredUser | null {
+function parseStoredUser(): z.infer<typeof storedUserSchema> | null {
   return parseJson(storage.get(STORAGE_KEYS.CURRENT_USER), storedUserSchema) ?? null;
 }
 
@@ -31,19 +29,4 @@ export function getCurrentUserIdFromStorage(): string | null {
 export function getCurrentUserEmailFromStorage(): string | null {
   const user = parseStoredUser();
   return user?.email || null;
-}
-
-/**
- * Get the full current user object from localStorage
- */
-export function getCurrentUserFromStorage(): StoredUser | null {
-  const user = parseStoredUser();
-  if (user?.uid) {
-    return {
-      uid: user.uid,
-      email: user.email,
-      displayName: user.displayName,
-    };
-  }
-  return null;
 }

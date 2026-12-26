@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isAlreadyRegisteredError, mapSetPasswordErrorToKorean } from './authErrors';
+import { classifyAuthError, isAlreadyRegisteredError, mapSetPasswordErrorToKorean } from './authErrors';
 
 describe('mapSetPasswordErrorToKorean', () => {
   it('returns specific message for same_password error code', () => {
@@ -66,5 +66,54 @@ describe('isAlreadyRegisteredError', () => {
     expect(isAlreadyRegisteredError(null)).toBe(false);
     expect(isAlreadyRegisteredError(undefined)).toBe(false);
     expect(isAlreadyRegisteredError('boom')).toBe(false);
+  });
+});
+
+describe('classifyAuthError', () => {
+  it('classifies HTTP 429 as rate_limit', () => {
+    expect(classifyAuthError({ status: 429, message: 'too many requests' })).toBe('rate_limit');
+  });
+
+  it('classifies over_email_send_rate_limit code as rate_limit', () => {
+    expect(classifyAuthError({ status: 400, code: 'over_email_send_rate_limit', message: 'limit' })).toBe('rate_limit');
+  });
+
+  it('classifies over_request_rate_limit code as rate_limit', () => {
+    expect(classifyAuthError({ status: 429, code: 'over_request_rate_limit' })).toBe('rate_limit');
+  });
+
+  it('classifies otp_expired code as invalid_or_expired (Supabase merges expired and invalid)', () => {
+    expect(classifyAuthError({ status: 403, code: 'otp_expired', message: 'Token has expired or is invalid' })).toBe('invalid_or_expired');
+  });
+
+  it('classifies 403 + token-expired message as invalid_or_expired', () => {
+    expect(classifyAuthError({ status: 403, message: 'Token has expired or is invalid' })).toBe('invalid_or_expired');
+  });
+
+  it('classifies 403 + token-invalid message as invalid_or_expired', () => {
+    expect(classifyAuthError({ status: 403, message: 'Token is invalid' })).toBe('invalid_or_expired');
+  });
+
+  it('does NOT misclassify "Invalid login credentials" (signInWithPassword) as invalid_or_expired', () => {
+    expect(classifyAuthError({ status: 400, message: 'Invalid login credentials' })).toBe('unknown');
+  });
+
+  it('falls back to unknown for everything else', () => {
+    expect(classifyAuthError({ status: 500, message: 'server error' })).toBe('unknown');
+    expect(classifyAuthError({})).toBe('unknown');
+    expect(classifyAuthError(null)).toBe('unknown');
+  });
+});
+
+describe('classifyAuthError (non-OTP kinds)', () => {
+  it('classifies already-registered by code and by message', () => {
+    expect(classifyAuthError({ code: 'user_already_exists' })).toBe('already_registered');
+    expect(classifyAuthError(new Error('User already registered'))).toBe('already_registered');
+  });
+
+  it('classifies set-password failures', () => {
+    expect(classifyAuthError({ code: 'same_password' })).toBe('same_password');
+    expect(classifyAuthError(new Error('New password should be different from the old password.'))).toBe('same_password');
+    expect(classifyAuthError({ code: 'weak_password' })).toBe('weak_password');
   });
 });

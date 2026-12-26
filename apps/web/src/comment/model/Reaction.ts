@@ -1,6 +1,5 @@
 import type { UserSummary } from '@/shared/model/UserSummary';
 
-export type ReactionUser = UserSummary;
 
 /**
  * 반응(Reaction) 데이터 모델 인터페이스
