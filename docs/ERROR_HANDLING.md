@@ -34,9 +34,9 @@
 
 ## 에러를 삼키지 않는다
 
-### catch는 던지거나, 값으로 바꾸거나, 이유를 남긴다
+### catch는 던지거나, 값으로 바꾸거나, 이유를 코드로 남긴다
 
-이유 없이 `null`, `[]`, `false`, 문자열을 반환하지 않는다. 호출처가 받을 값(Result, 상태)으로 바꾸거나, 던지거나, 삼키는 이유를 주석으로 단다.
+이유 없이 `null`, `[]`, `false`, 문자열을 반환하지 않는다. 호출처가 받을 값(Result, 상태)으로 바꾸거나, 던지거나, 삼키는 이유를 `swallowError`/`swallowSync`의 필수 인자로 남긴다.
 
 - 이유: 실패가 정상 값으로 둔갑하면 호출처마다 "이 값이 진짜인가"를 따로 알아야 한다. 실패를 값으로 드러내면 그 지식이 타입 하나로 모인다.
 - 판정: 후보 추출. catch 본문에 throw가 없고 리터럴을 반환하는 곳을 ast-grep으로 뽑는다.
@@ -51,9 +51,9 @@ catch (error) { throw error; }
 
 ### 빈 catch를 쓰지 않는다
 
-빈 `catch {}`와 `.catch(() => undefined)`, `.catch(() => null)`을 금지한다. 의도한 삼킴은 이유가 필수인 `swallowError(promise, reason)`으로 쓴다.
+빈 `catch {}`와 `.catch(() => undefined)`, `.catch(() => null)`을 금지한다. 의도한 삼킴은 이유가 필수인 `swallowError(promise, reason)`(비동기)과 `swallowSync(fn, reason)`(동기)로 쓴다. 이유를 주석으로 다는 방식은 허용하지 않는다.
 
-- 이유: 의도한 삼킴과 실수로 삼킨 코드가 겉모습이 같으면 읽는 사람이 매번 의도를 추측해야 한다. 이유 인자가 필수인 헬퍼 하나로 모으면 삼킴이 전부 검색되고 이유가 코드에 남는다.
+- 이유: 의도한 삼킴과 실수로 삼킨 코드가 겉모습이 같으면 읽는 사람이 매번 의도를 추측해야 한다. 이유 인자가 필수인 헬퍼로 모으면 삼킴이 전부 검색되고, 이유가 없거나 빈 문자열인 호출은 린트가 막는다. 주석은 컴파일도 린트도 되지 않아 이유를 빠뜨려도 아무도 모른다.
 - 판정: 기계 판정. 린트 `local/no-swallowed-error`.
 
 ```ts
@@ -61,6 +61,7 @@ catch (error) { throw error; }
 manualSave().catch(() => null);
 // ✅
 await swallowError(manualSave(), '자동 저장 실패는 작성 흐름을 막지 않는다');
+swallowSync(() => localStorage.clear(), '스토리지 정리는 최선 노력이다');
 ```
 
 ### 쓰기 실패를 console.error로만 끝내지 않는다
@@ -145,6 +146,7 @@ const schema = z.nativeEnum(PostVisibility).catch(closedCatch('PostVisibility', 
 
 - 이유: 도메인 실패, 환경 실패, 결함은 대응이 다르다. 분류를 던지는 자리에서 한 번 하면, 보고 필터는 클래스만 보고 대응을 정하고 이후 코드는 종류를 다시 알아내지 않는다.
 - 판정: 기계 판정. 린트 `local/no-generic-error-throw`. 던지는 클래스가 세 베이스를 상속하는지는 타입 검사가 맡는다.
+- 범위: 앱 코드만 본다. `setupTest*`와 `src/test/**` 같은 테스트 부트스트랩은 제외한다. 사용자에게 가지 않고 보고 필터도 거치지 않는 환경 설정 실패라서 분류할 이유가 없다.
 - 분류 기준: 실행 환경이 완벽해도 재현되는가. 재현되면 `Defect`다. 아니면 우리 제품이 약속한 규칙의 거절은 `DomainFailure`, 그 밖은 `EnvironmentFailure`다.
 - 보고: `DomainFailure`는 Sentry로 보내지 않는다. `EnvironmentFailure`는 경고 수준으로 보낸다. 나머지는 오류 수준이다. 전역 `QueryCache`와 `MutationCache`가 클래스만 보고 정한다.
 

@@ -22,6 +22,8 @@ ruleTester.run('no-swallowed-error (규칙 2)', noSwallowedError, {
     'promise.catch((e) => report(e));',
     'promise.catch(() => { notify(); });',
     'swallowError(promise, "초안 삭제 실패는 저장 흐름과 무관하다");',
+    'swallowSync(() => localStorage.clear(), "스토리지 정리는 최선 노력이다");',
+    'swallowSync(() => JSON.parse(raw), "손상된 값은 기본값으로 충분하다", null);',
   ],
   invalid: [
     { code: 'try { run(); } catch {}', errors: [{ messageId: 'emptyCatch' }] },
@@ -31,6 +33,11 @@ ruleTester.run('no-swallowed-error (규칙 2)', noSwallowedError, {
     { code: 'promise.catch(() => void 0);', errors: [{ messageId: 'emptyPromiseCatch' }] },
     { code: 'promise.catch(() => {});', errors: [{ messageId: 'emptyPromiseCatch' }] },
     { code: 'promise.catch(function () { return null; });', errors: [{ messageId: 'emptyPromiseCatch' }] },
+    { code: 'swallowError(promise);', errors: [{ messageId: 'missingReason' }] },
+    { code: 'swallowError(promise, "");', errors: [{ messageId: 'missingReason' }] },
+    { code: 'swallowSync(() => localStorage.clear());', errors: [{ messageId: 'missingReason' }] },
+    { code: 'swallowSync(() => localStorage.clear(), "  ");', errors: [{ messageId: 'missingReason' }] },
+    { code: 'try { run(); } catch { /* best-effort: 이유를 주석으로 달아도 막는다 */ }', errors: [{ messageId: 'emptyCatch' }] },
   ],
 });
 
