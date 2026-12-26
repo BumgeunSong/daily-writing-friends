@@ -53,3 +53,4 @@ Daily Writing Friends. 기수(cohort) 기반 커뮤니티에서 매일 글쓰기
 - [인증과 라우팅](./docs/AUTHENTICATION_ROUTING.md)
 - [디자인 시스템](./docs/design/README.md)
 - [PR 검증 법](./docs/pr-verification-law.md)
+- [QA 체계](./docs/qa-system.md): PR 소유권, verifier feedback 루프, 3회 상한

@@ -1,6 +1,6 @@
 # 로컬 Supabase로 브라우저 검증하기
 
-옛 `docs/LLM_TESTING.md`를 pnpm 기준으로 고쳐 보존한 문서다. verifier worker 지침(#889)이 가져간다.
+옛 `docs/LLM_TESTING.md`를 pnpm 기준으로 고쳐 보존한 문서다. [pr-verifier 스킬](../../.agents/skills/pr-verifier/SKILL.md)이 이 문서를 가리킨다.
 
 ## Overview
 

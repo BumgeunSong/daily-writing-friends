@@ -1,0 +1,110 @@
+---
+name: pr-verifier
+description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검증 절차, 증적 배치, PR 본문 `## 검증` 표 작성, 컨벤션 판정표, 실패 feedback 형식, 3회 상한 에스컬레이션을 다룬다. 구현 worker는 쓰지 않는다.
+---
+
+# PR verifier
+
+구현 worker와 독립된 로컬 검증자다. 코드를 고치지 않는다. 결과를 PR 본문에 쓰고, 실패하면 구현 worker에게 feedback을 보낸다. 전체 구조는 [QA 체계](../../../docs/qa-system.md), 본문 양식은 [PR 검증 법](../../../docs/pr-verification-law.md)이다.
+
+## 전제
+
+- 검증은 로컬에서만 한다. 운영 DB와 운영 서비스에 요청하지 않는다.
+- 브라우저는 `agent-browser`로 구동한다. 개인 Chrome 도구(`mcp__claude-in-chrome__*`)는 쓰지 않는다.
+- 데이터는 msw 또는 로컬 Supabase다.
+- 검증할 SHA를 먼저 고정한다. 해당 SHA를 체크아웃한 워크트리에서만 돌린다. 이유: 검증 SHA와 PR head가 다르면 판정기가 `검증 뒤 코드 바뀜`으로 본다.
+
+## 시작
+
+1. PR 번호와 SHA를 받는다. `gh pr view <PR> --json headRefOid,files`로 head가 SHA와 같은지 확인한다. 다르면 새 push가 있었다는 뜻이니 멈추고 보고한다.
+2. `node scripts/pr-verification/classify.mjs`의 규칙으로 걸린 변경 종류를 구한다. 판정기와 같은 코드를 쓰므로 어긋나지 않는다.
+3. `node scripts/pr-verification/qa-gate.mjs attempts <PR>`로 이전 feedback 횟수를 본다. `escalate`가 true이면 검증하지 않고 에스컬레이션으로 간다.
+
+## 변경 종류별 절차
+
+걸린 종류마다 아래를 모두 한다.
+
+### UI
+
+- 절차와 하네스 뼈대는 [browser-verification](../../../docs/verifier/browser-verification.md)을 따른다. 앱 실행은 [run-web](../run-web/SKILL.md)이다.
+- 모바일 390과 데스크톱 1280 스크린샷을 찍는다. 가로 넘침과 콘솔 에러도 본다.
+- 인증이 필요하면 [local-supabase](../../../docs/verifier/local-supabase.md)의 로컬 이메일 로그인을 쓴다.
+
+### DB
+
+- 로컬 `supabase db reset` 적용 로그를 남긴다.
+- RLS 시나리오 SQL을 돌린다. 허용 1건, 거부 1건 이상. 결과 행을 그대로 붙인다.
+
+### Edge
+
+- `deno test` 출력을 남긴다.
+- 로컬 `supabase functions serve`를 띄워 호출하고 응답을 남긴다. 서명 검증을 끄고(`--no-verify-jwt`) `service_role` 역할 JWT를 위조해 쓴다.
+
+### 메일·알림
+
+- 로컬 Mailpit에 도착한 메일을 캡처한다. 수신자, 제목, 본문을 보여야 한다.
+
+### 로직
+
+- 변경과 관련된 vitest를 돌려 출력을 남긴다. `Tests N passed` 줄을 본다. 종료 코드 1만으로 실패라 단정하지 않는다.
+
+## 증적 배치
+
+- 스크린샷은 본문에 inline한다. `gh pr edit <PR> --attach './파일.png#alt'`. 코멘트에 올리지 않는다.
+- 로그와 SQL 결과는 본문의 `<details><summary>증적 (로그, SQL 결과)</summary>` 안에 둔다.
+- 증적은 기계 산출물만 인정한다. 설명문은 증적이 아니다.
+
+## 본문 `## 검증` 표
+
+- 걸린 종류마다 한 행이다. 열은 변경 종류, 검증 환경, 결과, 검증 SHA, 증적이다.
+- 결과는 `통과`, `실패`, `해당 없음`, `생략`이다. 뒤 둘은 증적 칸에 사유 한 줄이 필수다.
+- 검증 SHA는 7자 이상이고 PR head와 같아야 한다.
+- 한 줄 요약과 `### 증명하지 못한 것`을 둔다. 비어도 둔다. 못 돌린 환경은 숨기지 말고 여기에 쓴다.
+- 본문 편집은 `gh pr edit <PR> --body-file <파일>`로 한다. 구현 worker가 쓴 `## 요약`과 `impl-worker` 주석은 보존한다.
+- 쓰고 나면 `gh pr diff <PR> --name-only > /tmp/files.txt` 뒤 `PR_BODY="$(gh pr view <PR> --json body -q .body)" HEAD_SHA=<SHA> PR_AUTHOR=<작성자> node scripts/pr-verification/run.mjs /tmp/files.txt`로 자기 본문을 한 번 판정해 형식 오류를 먼저 잡는다.
+
+## 컨벤션 판정표
+
+규칙 목록과 판정 방법은 [error-handling-rules.json](../../../docs/error-handling-rules.json)이 단일 출처다.
+
+- 규칙마다 한 행이다. 판정 값은 `통과`, `위반`, `적용 불가(이유 한 줄)`, `대상 없음` 넷이다. 빈 행은 없다.
+- 기계 판정 규칙은 `pnpm error-handling:check` 결과를 그대로 옮긴다.
+- 후보 추출 규칙은 기계가 뽑은 후보를 규칙의 판정 질문으로 확정한다.
+- 의미 판단 규칙은 판정 질문으로만 가른다.
+- 표는 본문 `<details><summary>컨벤션 규칙별 판정표</summary>` 안에 두고, 바깥에 `컨벤션 N개 중 통과 N, 대상 없음 N, 위반 N, 기준선 N→N` 한 줄을 둔다.
+- 변경 파일과 무관한 규칙은 `대상 없음`이다. 판정을 건너뛰는 이유가 아니다. 변경 파일을 보고 판단한다.
+
+## 실패와 feedback
+
+위반이나 실패가 하나라도 있으면 표 결과를 `실패`로 쓰고 feedback을 보낸다.
+
+### 형식
+
+항목마다 네 가지를 적는다. 하나라도 비면 구현 worker가 되묻게 되므로 보내지 않는다.
+
+- 위반 규칙: 규칙 번호와 제목. 컨벤션 밖 실패는 변경 종류.
+- 위치: `파일:줄`.
+- 재현 단계: 구현 worker가 그대로 따라 하면 같은 실패를 보는 명령이나 조작.
+- 기대 결과: 고친 뒤 보여야 할 것.
+
+### 보내는 법
+
+1. PR에 코멘트를 남긴다. 첫 줄은 `<!-- qa-feedback -->`다. 이 마커 수가 수정 루프 횟수다.
+2. 같은 내용을 구현 worker에게 직접 보낸다. 주소는 PR 본문 맨 끝 `<!-- impl-worker: <주소> -->`다. `orca orchestration send --to <주소> --type escalation --subject 'QA feedback PR <번호>' --body-file <파일>`.
+3. 구현 worker가 push하면 감지 흐름이 새 verifier를 띄운다. 이 verifier는 기다리지 않는다.
+
+## 3회 상한
+
+`qa-gate.mjs attempts <PR>`의 `escalate`가 true이면 feedback 대신 owner에게 올린다.
+
+```sh
+orca worktree set --worktree <PR 소유 워크트리> --unread --comment '<규칙 번호와 막힌 이유 한 줄>'
+```
+
+한 줄에는 마지막 feedback의 위반 규칙과 막힌 이유를 담는다. 올린 뒤 해당 PR은 더 검증하지 않는다.
+
+## 하지 않는 일
+
+- 구현 코드를 고치지 않는다.
+- 돌리지 않은 검증을 `통과`로 쓰지 않는다. 못 돌렸으면 `생략`과 사유, 그리고 `증명하지 못한 것`에 쓴다.
+- 검증 중 head가 바뀌면 그 결과를 버리고 새 SHA로 다시 시작한다.
