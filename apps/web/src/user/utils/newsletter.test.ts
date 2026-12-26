@@ -78,3 +78,16 @@ describe('링크 페이지 화면', () => {
     expect(resolveViewAfterAction('consent', 'blocked')).toBe('blocked');
   });
 });
+
+describe('이메일 확인 링크', () => {
+  it('이전 주소가 차단돼 있어도 확인 화면이 열린다', () => {
+    expect(resolveInitialLinkView('email_change', 'blocked')).toBe('confirm');
+    expect(resolveInitialLinkView('email_change', 'none')).toBe('confirm');
+    expect(resolveInitialLinkView('email_change', 'subscribed')).toBe('confirm');
+  });
+  it('확인 버튼 뒤에는 구독된 상태만 완료로 본다', () => {
+    expect(resolveViewAfterAction('confirm_email', 'subscribed')).toBe('done');
+    expect(resolveViewAfterAction('confirm_email', 'none')).toBe('confirm');
+    expect(resolveViewAfterAction('confirm_email', 'blocked')).toBe('confirm');
+  });
+});

@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { cn } from '@/shared/utils/cn';
+import type { EmailChangeCommand } from '@/user/external/newsletterEmail.api';
 import { useEmailChangeCommand, usePendingEmailChange } from '@/user/hooks/useNewsletterEmailChange';
 import { useNewsletterState } from '@/user/hooks/useNewsletterSubscription';
 import {
@@ -143,12 +144,12 @@ export default function NewsletterEmailPage() {
   const { email: currentEmail, hasEmail, status } = state.data;
   const pendingEmail = pending.data;
   const kind = resolveAddressRow({ currentEmail, status });
-  const isLoginAddress = hasEmail && Boolean(currentUser?.email) && isSameEmail(currentUser?.email ?? '', currentEmail);
+  const isLoginAddress = Boolean(currentUser?.email) && isSameEmail(currentUser?.email ?? '', currentEmail);
 
-  const run = (input: Parameters<typeof command.mutate>[0], onSent: () => void) =>
+  const run = (input: EmailChangeCommand, onSuccess: () => void) =>
     command.mutate(input, {
       onSuccess: (outcome) => {
-        if (outcome === 'sent' || outcome === 'canceled') onSent();
+        if (outcome === 'sent' || outcome === 'canceled') onSuccess();
         else toast.error(requestFailureMessage(outcome), TOAST);
       },
       onError: () => toast.error('메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요', TOAST),

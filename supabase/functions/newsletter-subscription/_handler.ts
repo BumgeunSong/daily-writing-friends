@@ -63,7 +63,7 @@ async function checkToken(token: string | null | undefined, deps: HandlerDeps, p
   if (!token) return { ok: false as const, response: json(400, { error: 'missing_token' }) };
   const result = await verifyToken(token, deps.secret, deps.nowSeconds(), purpose);
   if (!result.ok) return { ok: false as const, response: json(400, { error: result.reason }) };
-  return { ok: true as const, userId: result.userId, purpose: result.purpose, requestId: result.requestId };
+  return result;
 }
 
 function respondApplied(result: ApplyResult): Response {
@@ -107,7 +107,8 @@ export async function handleRequest(req: Request, deps: HandlerDeps): Promise<Re
     const checked = await checkToken(typeof token === 'string' ? token : null, deps, rule.purpose);
     if (!checked.ok) return checked.response;
     if (rule.apply === 'confirm_email') {
-      const confirmed = await deps.confirmEmailChange(checked.userId, checked.requestId as string);
+      if (checked.purpose !== 'email_change') return json(400, { error: 'wrong_purpose' });
+      const confirmed = await deps.confirmEmailChange(checked.userId, checked.requestId);
       return confirmed === 'confirmed' ? json(200, { status: 'subscribed' }) : json(410, { error: 'stale' });
     }
     return respondApplied(await deps.apply(checked.userId, rule.apply, 'mail_link'));

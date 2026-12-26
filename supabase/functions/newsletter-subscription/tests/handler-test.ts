@@ -249,3 +249,13 @@ Deno.test('email change: other tokens cannot confirm an address', async () => {
   const unsubscribe = await signUnsubscribeToken(USER, SECRET);
   assertEquals((await handleRequest(pageRequest(unsubscribe, 'confirm_email'), deps)).status, 400);
 });
+
+Deno.test('email change token cannot change the subscription through other actions', async () => {
+  const { deps, calls } = makeDeps();
+  const token = await signEmailChangeToken(USER, REQUEST_ID, SECRET, NOW);
+  for (const action of ['consent', 'unsubscribe', 'resubscribe']) {
+    assertEquals((await handleRequest(pageRequest(token, action), deps)).status, 400, action);
+  }
+  assertEquals((await handleRequest(oneClick(token), deps)).status, 400);
+  assertEquals(calls.length, 0);
+});

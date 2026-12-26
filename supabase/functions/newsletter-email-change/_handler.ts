@@ -5,13 +5,12 @@
 //   POST JSON {action: 'cancel'}           대기 중인 변경을 지운다
 // 주소는 확인 링크를 눌러야 바뀐다. 이 함수는 users.email 을 건드리지 않는다.
 
-export type RequestOutcome = 'sent' | 'throttled' | 'unchanged' | 'invalid_email' | 'no_pending';
+export const REJECTED_OUTCOMES = ['throttled', 'unchanged', 'invalid_email', 'no_pending'] as const;
+export type RejectedOutcome = (typeof REJECTED_OUTCOMES)[number];
 
-export interface RequestResult {
-  outcome: RequestOutcome;
-  requestId: string | null;
-  newEmail: string | null;
-}
+export type RequestResult =
+  | { outcome: 'sent'; requestId: string; newEmail: string }
+  | { outcome: RejectedOutcome };
 
 export interface HandlerDeps {
   /** 로그인한 일반 사용자의 id. OAuth 클라이언트 토큰이나 로그인 없음이면 null. */
@@ -37,7 +36,7 @@ export function json(status: number, body: Record<string, unknown>): Response {
   });
 }
 
-const REJECTED: Record<Exclude<RequestOutcome, 'sent'>, { status: number; error: string }> = {
+const REJECTED: Record<RejectedOutcome, { status: number; error: string }> = {
   throttled: { status: 429, error: 'throttled' },
   unchanged: { status: 422, error: 'unchanged' },
   invalid_email: { status: 422, error: 'invalid_email' },
@@ -59,7 +58,8 @@ export async function handleRequest(req: Request, deps: HandlerDeps): Promise<Re
   } catch {
     return json(400, { error: 'bad_request' });
   }
-  const { action, email } = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as Record<string, unknown>;
+  const body: Record<string, unknown> = typeof parsed === 'object' && parsed !== null ? { ...parsed } : {};
+  const { action, email } = body;
 
   if (action === 'cancel') {
     await deps.cancelChange(userId);
@@ -68,9 +68,9 @@ export async function handleRequest(req: Request, deps: HandlerDeps): Promise<Re
   if (action !== 'request' && action !== 'resend') return json(400, { error: 'bad_action' });
   if (action === 'request' && typeof email !== 'string') return json(400, { error: 'bad_request' });
 
-  const result = await deps.requestChange(userId, action === 'request' ? (email as string) : null);
-  if (result.outcome !== 'sent' || !result.requestId || !result.newEmail) {
-    const rejected = REJECTED[result.outcome === 'sent' ? 'no_pending' : result.outcome];
+  const result = await deps.requestChange(userId, typeof email === 'string' && action === 'request' ? email : null);
+  if (result.outcome !== 'sent') {
+    const rejected = REJECTED[result.outcome];
     return json(rejected.status, { error: rejected.error });
   }
 

@@ -2,13 +2,13 @@ import { assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
 import { buildEmailChangeMail } from '../../_shared/emailChangeMessage.ts';
 import type { MessageConfig } from '../../_shared/newsletterMessage.ts';
 import { verifyToken } from '../../newsletter-subscription/_token.ts';
-import { handleRequest, type HandlerDeps, type RequestResult } from '../_handler.ts';
+import { handleRequest, type HandlerDeps, type RejectedOutcome, type RequestResult } from '../_handler.ts';
 
 const USER = 'f0000000-0000-0000-0000-00000000000a';
 const REQUEST_ID = 'a0000000-0000-0000-0000-0000000000a1';
 const URL_BASE = 'https://example.test/functions/v1/newsletter-email-change';
 
-function makeDeps(overrides: Partial<HandlerDeps> = {}, result?: Partial<RequestResult>) {
+function makeDeps(overrides: Partial<HandlerDeps> = {}, result?: RequestResult) {
   const requested: Array<[string, string | null]> = [];
   const sent: Array<{ to: string; userId: string; requestId: string }> = [];
   const canceled: string[] = [];
@@ -16,7 +16,7 @@ function makeDeps(overrides: Partial<HandlerDeps> = {}, result?: Partial<Request
     authenticate: () => Promise.resolve(USER),
     requestChange: (userId, email) => {
       requested.push([userId, email]);
-      return Promise.resolve({ outcome: 'sent', requestId: REQUEST_ID, newEmail: email ?? 'pending@example.com', ...result });
+      return Promise.resolve(result ?? { outcome: 'sent', requestId: REQUEST_ID, newEmail: email ?? 'pending@example.com' });
     },
     cancelChange: (userId) => {
       canceled.push(userId);
@@ -51,14 +51,14 @@ Deno.test('resend reuses the pending address', async () => {
 });
 
 Deno.test('rejected outcomes send nothing', async () => {
-  const cases: Array<[RequestResult['outcome'], number]> = [
+  const cases: Array<[RejectedOutcome, number]> = [
     ['throttled', 429],
     ['unchanged', 422],
     ['invalid_email', 422],
     ['no_pending', 409],
   ];
   for (const [outcome, status] of cases) {
-    const { deps, sent } = makeDeps({}, { outcome, requestId: null, newEmail: null });
+    const { deps, sent } = makeDeps({}, { outcome });
     const res = await handleRequest(post({ action: 'request', email: 'x@example.com' }), deps);
     assertEquals(res.status, status, outcome);
     assertEquals(sent.length, 0, outcome);
@@ -67,7 +67,9 @@ Deno.test('rejected outcomes send nothing', async () => {
 
 Deno.test('cancel clears the pending change without mailing', async () => {
   const { deps, canceled, sent } = makeDeps();
-  assertEquals((await handleRequest(post({ action: 'cancel' }), deps)).status, 200);
+  const res = await handleRequest(post({ action: 'cancel' }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { outcome: 'canceled' });
   assertEquals(canceled, [USER]);
   assertEquals(sent.length, 0);
 });
@@ -98,12 +100,15 @@ Deno.test('confirmation mail is transactional: link only, no unsubscribe link or
     tokenSecret: 'secret',
   };
   const now = 1_800_000_000;
-  const mail = await buildEmailChangeMail({ to: 'n<b>@example.com', userId: USER, requestId: REQUEST_ID }, config, now);
+  const mail = await buildEmailChangeMail({ to: 'n@example.com', userId: USER, requestId: REQUEST_ID }, config, now);
 
   assertEquals(mail.headers, {});
-  assertEquals(mail.html.includes('unsubscribe'), false);
-  assertEquals(mail.text.includes('unsubscribe'), false);
-  assertStringIncludes(mail.html, 'n&lt;b&gt;@example.com');
+  for (const marker of ['unsubscribe', '수신 거부', '구독 취소']) {
+    assertEquals(mail.html.includes(marker), false, marker);
+    assertEquals(mail.text.includes(marker), false, marker);
+  }
+  const escaped = await buildEmailChangeMail({ to: 'a&b"c<d>@example.com', userId: USER, requestId: REQUEST_ID }, config, now);
+  assertStringIncludes(escaped.html, 'a&amp;b&quot;c&lt;d&gt;@example.com');
 
   const token = new URL(mail.text.split('\n').find((line) => line.startsWith('https://')) as string).searchParams.get('token');
   assertEquals(await verifyToken(token as string, 'secret', now, 'email_change'), {

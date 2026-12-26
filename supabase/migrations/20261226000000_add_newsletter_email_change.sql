@@ -27,6 +27,9 @@ CREATE TABLE public.newsletter_email_change_sends (
 );
 CREATE INDEX newsletter_email_change_sends_user_idx
   ON public.newsletter_email_change_sends (user_id, created_at);
+-- 한 수신자 주소가 여러 계정에서 받는 확인 메일을 세는 제한이 쓴다.
+CREATE INDEX newsletter_email_change_sends_address_idx
+  ON public.newsletter_email_change_sends (lower(email), created_at);
 
 ALTER TABLE public.newsletter_email_changes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.newsletter_email_change_sends ENABLE ROW LEVEL SECURITY;
@@ -74,7 +77,8 @@ BEGIN
     v_email := v_pending.new_email;
   END IF;
 
-  IF length(v_email) > 254 OR v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' OR v_email ~ '[\r\n]' THEN
+  -- 메일 라이브러리가 수신자 문자열을 이름과 주소로, 또는 쉼표로 여러 수신자로 쪼갤 수 있는 문자를 막는다.
+  IF length(v_email) > 254 OR v_email !~ '^[^@\s<>,;:"''()\[\]\\]+@[^@\s<>,;:"''()\[\]\\]+\.[^@\s<>,;:"''()\[\]\\]+$' THEN
     RETURN QUERY SELECT 'invalid_email'::text, NULL::uuid, NULL::text;
     RETURN;
   END IF;
@@ -93,6 +97,15 @@ BEGIN
        SELECT count(*) FROM public.newsletter_email_change_sends s
        WHERE s.user_id = p_user_id AND s.created_at > now() - interval '24 hours'
      ) >= 10
+     -- 계정을 여러 개 만들어 한 사람의 주소로 확인 메일을 퍼붓는 일을 주소 단위로 막는다.
+     OR (
+       SELECT count(*) FROM public.newsletter_email_change_sends s
+       WHERE lower(s.email) = lower(v_email) AND s.created_at > now() - interval '1 hour'
+     ) >= 3
+     OR (
+       SELECT count(*) FROM public.newsletter_email_change_sends s
+       WHERE lower(s.email) = lower(v_email) AND s.created_at > now() - interval '24 hours'
+     ) >= 5
   THEN
     RETURN QUERY SELECT 'throttled'::text, NULL::uuid, NULL::text;
     RETURN;

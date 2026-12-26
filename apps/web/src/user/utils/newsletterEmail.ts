@@ -1,7 +1,7 @@
 import type { NewsletterStatus } from '@/user/utils/newsletter';
 
 /** DB 함수(newsletter_email_change_request)와 같은 기준이다. 서버가 최종으로 다시 확인한다. */
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const EMAIL_PATTERN = /^[^@\s<>,;:"'()[\]\\]+@[^@\s<>,;:"'()[\]\\]+\.[^@\s<>,;:"'()[\]\\]+$/;
 const MAX_EMAIL_LENGTH = 254;
 
 export function isPlausibleEmail(value: string): boolean {
@@ -13,7 +13,8 @@ export function isSameEmail(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
-export type EmailChangeOutcome = 'sent' | 'throttled' | 'unchanged' | 'invalid_email' | 'no_pending';
+export const REJECTED_OUTCOMES = ['throttled', 'unchanged', 'invalid_email', 'no_pending'] as const;
+export type EmailChangeRejection = (typeof REJECTED_OUTCOMES)[number];
 
 export interface AddressRowInput {
   currentEmail: string;
@@ -38,7 +39,7 @@ export function confirmButtonLabel(status: NewsletterStatus): string {
   return status === 'subscribed' ? '이 주소로 받기' : '확인하고 구독하기';
 }
 
-export function requestFailureMessage(outcome: Exclude<EmailChangeOutcome, 'sent'>): string {
+export function requestFailureMessage(outcome: EmailChangeRejection): string {
   switch (outcome) {
     case 'throttled':
       return '잠시 뒤에 다시 시도해 주세요';

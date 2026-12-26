@@ -14,7 +14,8 @@ export const CONSENT_TOKEN_TTL_SECONDS = 365 * 24 * 60 * 60;
 export const EMAIL_CHANGE_TOKEN_TTL_SECONDS = 3 * 24 * 60 * 60;
 
 export type VerifyResult =
-  | { ok: true; userId: string; purpose: TokenPurpose; requestId?: string }
+  | { ok: true; userId: string; purpose: 'consent' | 'unsubscribe' }
+  | { ok: true; userId: string; purpose: 'email_change'; requestId: string }
   | { ok: false; reason: 'malformed' | 'bad_signature' | 'expired' | 'wrong_purpose' };
 
 /** 사용자 id는 uuid다. 서명된 값이라도 형식이 다르면 DB에 넘기지 않는다. */

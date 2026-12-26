@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { buildEmailChangeMail } from '../_shared/emailChangeMessage.ts';
 import { createMailer, smtpConfigFromEnv } from '../_shared/mailer.ts';
 import { messageConfigFromEnv } from '../_shared/newsletterMessage.ts';
-import { handleRequest, json, type RequestOutcome } from './_handler.ts';
+import { handleRequest, json, REJECTED_OUTCOMES, type RequestResult } from './_handler.ts';
 
 // 로그인한 사용자가 부른다. 게이트웨이가 JWT 서명을 확인하고, 이 함수가 사용자 id 를 다시 읽는다.
 // OAuth 클라이언트 토큰(client_id 클레임)은 자기 주소가 아닌 계정의 메일 설정을 바꾸지 못하게 거부한다.
@@ -18,6 +18,17 @@ function isOAuthClientToken(token: string): boolean {
   } catch {
     return true;
   }
+}
+
+/** RPC 가 돌려준 행을 검증한다. 알 수 없는 결과를 거절 사유로 위장하지 않고 던져서 500 으로 드러낸다. */
+function parseRequestRow(data: unknown): RequestResult {
+  const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
+  if (row?.outcome === 'sent' && typeof row.request_id === 'string' && typeof row.new_email === 'string') {
+    return { outcome: 'sent', requestId: row.request_id, newEmail: row.new_email };
+  }
+  const rejected = REJECTED_OUTCOMES.find((outcome) => outcome === row?.outcome);
+  if (rejected) return { outcome: rejected };
+  throw new TypeError('unexpected newsletter_email_change_request result');
 }
 
 serve(async (req) => {
@@ -36,18 +47,13 @@ serve(async (req) => {
         const { data, error } = await supabase.auth.getUser(token);
         return error || !data.user ? null : data.user.id;
       },
-      requestChange: async (userId, email) => {
+      requestChange: async (userId, email): Promise<RequestResult> => {
         const { data, error } = await supabase.rpc('newsletter_email_change_request', {
           p_user_id: userId,
           p_email: email,
         });
         if (error) throw error;
-        const row = (data as Array<Record<string, unknown>>)[0];
-        return {
-          outcome: row.outcome as RequestOutcome,
-          requestId: (row.request_id as string | null) ?? null,
-          newEmail: (row.new_email as string | null) ?? null,
-        };
+        return parseRequestRow(data);
       },
       cancelChange: async (userId) => {
         const { error } = await supabase.rpc('newsletter_email_change_cancel', { p_user_id: userId });
@@ -60,7 +66,8 @@ serve(async (req) => {
     });
   } catch (err) {
     // 받는 사람 주소가 섞일 수 있어 오류 이름만 남긴다.
-    console.error('newsletter-email-change: failed', err instanceof Error ? err.name : typeof err);
+    const code = (err as { code?: unknown } | null)?.code;
+    console.error('newsletter-email-change: failed', err instanceof Error ? err.name : typeof err, typeof code === 'string' ? code : '');
     return json(500, { error: 'internal_error' });
   } finally {
     mailer?.close();

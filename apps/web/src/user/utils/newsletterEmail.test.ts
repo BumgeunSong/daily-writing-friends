@@ -13,6 +13,9 @@ describe('isPlausibleEmail', () => {
     expect(isPlausibleEmail('a@b')).toBe(false);
     expect(isPlausibleEmail('a b@c.co')).toBe(false);
     expect(isPlausibleEmail('')).toBe(false);
+    expect(isPlausibleEmail('evil<victim@b.co>')).toBe(false);
+    expect(isPlausibleEmail('a,b@c.co')).toBe(false);
+    expect(isPlausibleEmail('a@b.co\nBcc: x@y.co')).toBe(false);
     expect(isPlausibleEmail(`${'a'.repeat(250)}@b.co`)).toBe(false);
   });
 });
@@ -49,7 +52,9 @@ describe('confirmButtonLabel', () => {
 
 describe('requestFailureMessage', () => {
   it('거절 사유마다 안내가 있다', () => {
-    expect(requestFailureMessage('throttled')).toContain('잠시');
-    expect(requestFailureMessage('invalid_email')).toContain('확인');
+    expect(requestFailureMessage('throttled')).toBe('잠시 뒤에 다시 시도해 주세요');
+    expect(requestFailureMessage('unchanged')).toBe('지금 받는 주소와 같아요');
+    expect(requestFailureMessage('invalid_email')).toBe('이메일 주소를 확인해 주세요');
+    expect(requestFailureMessage('no_pending')).toBe('확인을 기다리는 주소가 없어요');
   });
 });

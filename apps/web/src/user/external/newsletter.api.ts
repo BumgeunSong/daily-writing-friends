@@ -59,8 +59,8 @@ async function readErrorStatus(error: unknown): Promise<number | null> {
   return error instanceof FunctionsHttpError ? error.context.status : null;
 }
 
-function parseLinkPurpose(value: unknown): NewsletterLinkPurpose {
-  return value === 'unsubscribe' || value === 'email_change' ? value : 'consent';
+function parseLinkPurpose(value: unknown): NewsletterLinkPurpose | null {
+  return value === 'consent' || value === 'unsubscribe' || value === 'email_change' ? value : null;
 }
 
 function toResult(data: unknown, errorStatus: number | null, hasError: boolean): NewsletterLinkResult {
@@ -71,6 +71,7 @@ function toResult(data: unknown, errorStatus: number | null, hasError: boolean):
   }
   const body = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
   const purpose = parseLinkPurpose(body.purpose);
+  if (purpose === null) return { kind: 'invalid' };
   const status = parseNewsletterStatus(body.status);
   return typeof body.email === 'string' ? { kind: 'ok', purpose, status, email: body.email } : { kind: 'ok', purpose, status };
 }

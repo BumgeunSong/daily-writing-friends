@@ -67,11 +67,42 @@ BEGIN
   IF (SELECT outcome FROM public.newsletter_email_change_request(a, E'x@example.com\nBcc: y@example.com')) <> 'invalid_email' THEN
     RAISE EXCEPTION 'header injection must be invalid';
   END IF;
+  IF (SELECT outcome FROM public.newsletter_email_change_request(a, 'evil<victim@example.com>')) <> 'invalid_email' THEN
+    RAISE EXCEPTION 'display-name form must be invalid';
+  END IF;
+  IF (SELECT outcome FROM public.newsletter_email_change_request(a, 'a,b@example.com')) <> 'invalid_email' THEN
+    RAISE EXCEPTION 'multiple recipients must be invalid';
+  END IF;
+  -- 거절된 요청은 발송 기록을 남기지 않는다
+  IF (SELECT count(*) FROM public.newsletter_email_change_sends WHERE user_id = a AND email IN ('not-an-email', 'EC-A@example.com')) <> 0 THEN
+    RAISE EXCEPTION 'rejected requests must not be logged as sends';
+  END IF;
 
-  -- 하루 상한 10통
+  -- 같은 주소로 계정을 바꿔 가며 요청해도 주소 단위로 막힌다(1시간 3통)
+  INSERT INTO public.newsletter_email_change_sends (user_id, email, created_at)
+  SELECT 'f1000000-0000-0000-0000-00000000000b', 'victim@example.com', now() - interval '2 minutes' FROM generate_series(1, 3);
+  IF (SELECT outcome FROM public.newsletter_email_change_request(a, 'VICTIM@example.com')) <> 'throttled' THEN
+    RAISE EXCEPTION 'per-address hourly cap must throttle across accounts';
+  END IF;
+  DELETE FROM public.newsletter_email_change_sends WHERE email = 'victim@example.com';
+  INSERT INTO public.newsletter_email_change_sends (user_id, email, created_at)
+  SELECT 'f1000000-0000-0000-0000-00000000000b', 'victim@example.com', now() - interval '3 hours' FROM generate_series(1, 5);
+  IF (SELECT outcome FROM public.newsletter_email_change_request(a, 'victim@example.com')) <> 'throttled' THEN
+    RAISE EXCEPTION 'per-address daily cap must throttle across accounts';
+  END IF;
+  DELETE FROM public.newsletter_email_change_sends WHERE email = 'victim@example.com';
+  DELETE FROM public.newsletter_email_changes WHERE user_id = a;
+
+  -- 하루 상한 10통: 9통까지는 허용, 10통이면 거절
   DELETE FROM public.newsletter_email_change_sends WHERE user_id = a;
   INSERT INTO public.newsletter_email_change_sends (user_id, email, created_at)
-  SELECT a, 'x@example.com', now() - interval '2 minutes' FROM generate_series(1, 10);
+  SELECT a, 'x' || g || '@example.com', now() - interval '2 minutes' FROM generate_series(1, 9) AS g;
+  IF (SELECT outcome FROM public.newsletter_email_change_request(a, 'cap-ok@example.com')) <> 'sent' THEN
+    RAISE EXCEPTION 'ninth-to-tenth send must still be allowed';
+  END IF;
+  UPDATE public.newsletter_email_change_sends SET created_at = now() - interval '2 minutes' WHERE user_id = a;
+  INSERT INTO public.newsletter_email_change_sends (user_id, email, created_at)
+  SELECT a, 'y' || g || '@example.com', now() - interval '2 minutes' FROM generate_series(1, 1) AS g;
   IF (SELECT outcome FROM public.newsletter_email_change_request(a, 'cap@example.com')) <> 'throttled' THEN
     RAISE EXCEPTION 'daily cap must throttle';
   END IF;
@@ -81,9 +112,13 @@ BEGIN
     RAISE EXCEPTION 'resend without pending must be no_pending';
   END IF;
 
-  -- 취소
+  -- 취소하면 대기 행이 사라지고, 취소 전 요청 id 로는 확인되지 않는다
+  v_first := (SELECT id FROM public.newsletter_email_changes WHERE user_id = a);
   PERFORM public.newsletter_email_change_cancel(a);
   IF EXISTS (SELECT 1 FROM public.newsletter_email_changes WHERE user_id = a) THEN RAISE EXCEPTION 'cancel failed'; END IF;
+  IF v_first IS NULL OR public.newsletter_email_change_confirm(a, v_first) <> 'stale' THEN
+    RAISE EXCEPTION 'canceled request id must be stale';
+  END IF;
 END $$;
 
 -- 2) 확인
@@ -120,10 +155,14 @@ BEGIN
   IF (SELECT status FROM public.newsletter_subscriptions WHERE user_id = b) <> 'subscribed' THEN
     RAISE EXCEPTION 'unsubscribed user must be subscribed by confirm';
   END IF;
+  IF (SELECT unsubscribed_at FROM public.newsletter_subscriptions WHERE user_id = b) IS NOT NULL THEN
+    RAISE EXCEPTION 'confirm must clear unsubscribed_at';
+  END IF;
 
   -- 이미 구독 중: 동의 시각을 지키고 주소만 바뀐다
+  -- 한 트랜잭션 안이라 now() 가 고정이다. 동의 시각을 과거로 돌려 두어야 덮어쓰기를 잡는다.
+  UPDATE public.newsletter_subscriptions SET consented_at = now() - interval '1 day' WHERE user_id = b;
   SELECT consented_at INTO v_consented FROM public.newsletter_subscriptions WHERE user_id = b;
-  PERFORM pg_sleep(0.01);
   DELETE FROM public.newsletter_email_change_sends WHERE user_id = b;
   SELECT request_id INTO v_id FROM public.newsletter_email_change_request(b, 'newer-b@example.com');
   PERFORM public.newsletter_email_change_confirm(b, v_id);
@@ -160,6 +199,9 @@ BEGIN
 END $$;
 
 -- 3) 직접 공격
+-- 다른 사용자의 대기 행이 있어야 본인 행만 보이는지 가려진다.
+INSERT INTO public.newsletter_email_changes (user_id, new_email)
+VALUES ('f1000000-0000-0000-0000-00000000000b', 'b-pending@example.com');
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claims = '{"sub":"f1000000-0000-0000-0000-00000000000a","role":"authenticated"}';
 DO $$
