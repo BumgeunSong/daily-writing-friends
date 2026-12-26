@@ -1,15 +1,21 @@
 // 기준선 비교 로직. 순수 함수만 둔다.
 // 기준선 형식: { "<ruleId>": { "<apps/web 기준 파일 경로>": 건수 } }
 
-/** ESLint JSON 결과를 { ruleId: { file: count } }로 모은다. 키는 정렬해 같은 입력이 같은 출력을 낸다. */
+/**
+ * ESLint JSON 결과를 { ruleId: { file: count } }로 모은다. 키는 정렬해 같은 입력이 같은 출력을 낸다.
+ * ruleIds가 null이면 모든 메시지를 센다. 규칙 없는 메시지(파싱 오류, 미사용 disable)는 NO_RULE_KEY로 모은다.
+ */
+export const NO_RULE_KEY = '(no-rule)';
+
 export function countViolations(eslintResults, ruleIds, cwd) {
   const counts = {};
   for (const result of eslintResults) {
     const file = result.filePath.startsWith(`${cwd}/`) ? result.filePath.slice(cwd.length + 1) : result.filePath;
     for (const message of result.messages) {
-      if (!ruleIds.includes(message.ruleId)) continue;
-      counts[message.ruleId] ??= {};
-      counts[message.ruleId][file] = (counts[message.ruleId][file] ?? 0) + 1;
+      const rule = message.ruleId ?? NO_RULE_KEY;
+      if (ruleIds && !ruleIds.includes(rule)) continue;
+      counts[rule] ??= {};
+      counts[rule][file] = (counts[rule][file] ?? 0) + 1;
     }
   }
   return sortCounts(counts);
