@@ -55,12 +55,6 @@ function applyCustomFingerprinting(event: Sentry.Event, error: Error): void {
     return;
   }
 
-  // Group Firebase permission errors
-  if (error.message?.includes('Missing or insufficient permissions')) {
-    event.fingerprint = ['firebase', 'permission-denied'];
-    return;
-  }
-
   // Group network timeout errors
   const isNetworkTimeout =
     error.message?.includes('timeout') ||

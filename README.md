@@ -16,7 +16,7 @@
 - **Routing (web):** React Router v6
 - **Editor:** Tiptap v3
 - **Backend / DB / Auth:** Supabase (Postgres, Auth, RLS)
-- **BaaS 연동:** Firebase (Storage, Remote Config, Analytics, Performance)
+- **BaaS 연동:** Firebase Storage(레거시 이미지 읽기 전용)
 - **Server Functions:** Supabase Edge Functions (Deno)
 - **Monitoring:** Sentry
 - **Testing:** Vitest, Playwright
@@ -68,17 +68,6 @@
    VITE_FIREBASE_APP_ID=your_app_id
    VITE_FIREBASE_MESSAGING_VAPID_KEY=your_vapid_key
    VITE_FIREBASE_MEASUREMENT_ID=G-XXXXXXXXXX
-
-   NEXT_PUBLIC_FIREBASE_API_KEY=your_api_key_here
-   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project_id.firebaseapp.com
-   NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
-   NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project_id.appspot.com
-   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-   NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
-   NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=G-XXXXXXXXXX
-
-   FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your_project_id.iam.gserviceaccount.com
-   FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nyour_private_key_here\n-----END PRIVATE KEY-----\n"
 
    SUPABASE_URL=https://your-project-ref.supabase.co
    SUPABASE_SERVICE_ROLE_KEY=your_service_role_key_here
