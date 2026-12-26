@@ -12,7 +12,7 @@ export const postVisibility = defineClosedValue({
   name: 'PostVisibility',
   schema: z.nativeEnum(PostVisibility),
   closedValue: PostVisibility.PRIVATE,
-  validInputs: [
+  acceptedInputs: [
     ['members', PostVisibility.MEMBERS],
     ['board', PostVisibility.BOARD],
     ['private', PostVisibility.PRIVATE],

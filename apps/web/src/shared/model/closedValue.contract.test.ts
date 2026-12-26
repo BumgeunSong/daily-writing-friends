@@ -5,11 +5,11 @@ import type { ClosedValueEntry } from './closedValue';
 
 vi.mock('@sentry/react', () => ({ captureMessage: vi.fn() }));
 
-// 레지스트리는 `*.closedValues.ts` 파일 이름 규칙으로 모은다. 새 파일도 자동으로 계약에 들어온다.
-const modules = import.meta.glob<{ closedValues: ClosedValueEntry[] }>('/src/**/*.closedValues.ts', {
-  eager: true,
-});
-const entries = Object.values(modules).flatMap((m) => m.closedValues);
+const closedValueModules = import.meta.glob<{ closedValues: ClosedValueEntry[] }>(
+  '/src/**/*.closedValues.ts',
+  { eager: true },
+);
+const entries = Object.values(closedValueModules).flatMap((module) => module.closedValues);
 
 const UNKNOWN_INPUTS: unknown[] = [
   'leaked-by-bug',
@@ -35,7 +35,7 @@ describe('결정 값 레지스트리 계약', () => {
 
   describe.each(entries.map((e) => [e.name, e] as const))('%s', (_name, entry) => {
     it.each(UNKNOWN_INPUTS.map((input) => [input]))('알 수 없는 입력 %j는 닫힌 값이 된다', (input) => {
-      if (entry.validInputs.some(([valid]) => valid === input)) return;
+      if (entry.acceptedInputs.some(([accepted]) => accepted === input)) return;
       expect(entry.parse(input)).toBe(entry.closedValue);
     });
 
@@ -47,14 +47,14 @@ describe('결정 값 레지스트리 계약', () => {
 
     it('유효한 입력은 그대로 통과하고 보고하지 않는다', () => {
       vi.mocked(Sentry.captureMessage).mockClear();
-      for (const [input, expected] of entry.validInputs) {
+      for (const [input, expected] of entry.acceptedInputs) {
         expect(entry.parse(input)).toBe(expected);
       }
       expect(Sentry.captureMessage).not.toHaveBeenCalled();
     });
 
     it('닫힌 값은 유효한 값 중 하나다', () => {
-      expect(entry.validInputs.map(([, v]) => v)).toContain(entry.closedValue);
+      expect(entry.acceptedInputs.map(([, v]) => v)).toContain(entry.closedValue);
     });
   });
 });

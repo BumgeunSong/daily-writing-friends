@@ -1,21 +1,18 @@
 import { resolveRegistered } from './lib/registered-closed-values.js';
 
-/**
- * 에러 핸들링 규칙 6: 등록된 결정 값은 `parseClosed`로만 만든다.
- * 막는 것: 등록 타입으로 `as` 단언, 열린 쪽 기본값 대체(`?? Registered.X`, `?? 'literal'`),
- * `default`나 `never` 검사가 없는 `switch`.
- * 한계: 타입 정보 없이 이름으로 판정한다. 등록 타입의 필드 이름이 타입 이름을 포함하는 경우만 문자열 기본값을 잡는다.
- */
-function typeName(node) {
+// 타입 정보 없이 이름으로 판정한다. 문자열 기본값은 필드 이름이 등록 타입 이름에 포함될 때만 잡는다.
+const MIN_FIELD_NAME_LENGTH = 4;
+
+function referencedTypeName(node) {
   return node?.type === 'TSTypeReference' && node.typeName.type === 'Identifier' ? node.typeName.name : null;
 }
 
-function leftName(node) {
+function accessedName(node) {
   if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier') return node.property.name;
   return node.type === 'Identifier' ? node.name : null;
 }
 
-function mentionsNever(node) {
+function assertsExhaustiveness(node) {
   let found = false;
   const visit = (current) => {
     if (found || !current || typeof current.type !== 'string') return;
@@ -56,7 +53,7 @@ export default {
     const lowered = [...registered].map((n) => n.toLowerCase());
 
     function checkAssertion(node) {
-      const name = typeName(node.typeAnnotation);
+      const name = referencedTypeName(node.typeAnnotation);
       if (name && registered.has(name)) context.report({ node, messageId: 'assertion', data: { name } });
     }
 
@@ -78,8 +75,8 @@ export default {
           return;
         }
         if (node.right.type !== 'Literal' || typeof node.right.value !== 'string') return;
-        const name = leftName(node.left)?.toLowerCase();
-        if (name && name.length >= 4 && lowered.some((t) => t.includes(name))) {
+        const name = accessedName(node.left)?.toLowerCase();
+        if (name && name.length >= MIN_FIELD_NAME_LENGTH && lowered.some((t) => t.includes(name))) {
           context.report({ node, messageId: 'openDefault' });
         }
       },
@@ -90,7 +87,7 @@ export default {
         }
         if (used.size === 0) return;
         const fallback = node.cases.find((c) => c.test === null);
-        if (!fallback || !mentionsNever(fallback)) {
+        if (!fallback || !assertsExhaustiveness(fallback)) {
           context.report({ node, messageId: 'switchNotClosed', data: { name: [...used].join(', ') } });
         }
       },

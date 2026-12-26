@@ -12,7 +12,6 @@ export function classifyFailure(error: unknown): FailureKind {
   return 'defect';
 }
 
-/** 도메인 실패는 제품 규칙의 정상 거절이라 Sentry 이슈로 만들지 않는다. */
 export function shouldReportFailure(error: unknown): boolean {
   return classifyFailure(error) !== 'domain';
 }

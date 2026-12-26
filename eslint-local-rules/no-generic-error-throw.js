@@ -1,9 +1,4 @@
-/**
- * 에러 핸들링 규칙 8: 분류 없는 에러를 던지지 않는다.
- * `throw new Error(...)`처럼 내장 에러를 바로 던지면 보고 필터가 종류를 알 수 없다.
- * DomainFailure, EnvironmentFailure, Defect 중 하나를 던진다.
- * 한계: 던지는 클래스가 세 베이스 중 하나를 상속하는지는 타입 검사(tsc)의 몫이다.
- */
+// 던지는 클래스가 세 베이스 중 하나를 상속하는지는 이 규칙이 아니라 타입 검사의 몫이다.
 const BUILTIN_ERRORS = new Set([
   'Error',
   'TypeError',
