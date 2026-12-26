@@ -19,6 +19,7 @@
     "validate": "pnpm --filter web validate",
     "error-handling:check": "node scripts/error-handling/check-baseline.mjs",
     "error-handling:update": "node scripts/error-handling/check-baseline.mjs --update",
+    "lint-rules:test": "node --test eslint-local-rules/*.test.js",
     "error-handling:test": "node --test scripts/error-handling/*.test.mjs eslint-local-rules/error-handling-rules.test.js",
     "gate:check": "node visual-gate/check.mjs",
     "gate:test": "node --test visual-gate/*.test.mjs",
