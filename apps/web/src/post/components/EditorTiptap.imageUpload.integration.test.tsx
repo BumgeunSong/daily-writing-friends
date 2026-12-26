@@ -79,8 +79,9 @@ function renderEditor() {
     (ref.current?.getCurrentContent()?.json.content ?? [])
       .filter((node) => node.type === 'image')
       .map((node) => node.attrs?.alt);
+  const blockTypes = () => ref.current?.getCurrentContent()?.json.content?.map((node) => node.type);
   const editorDom = () => document.querySelector('.ProseMirror') as HTMLElement;
-  return { imageAlts, editorDom };
+  return { imageAlts, blockTypes, editorDom };
 }
 
 const clickImageButton = (user: ReturnType<typeof userEvent.setup>) =>
@@ -112,19 +113,22 @@ describe('이미지 버튼 파일 선택기', () => {
     expect(await screen.findAllByText('이미지 3장이 업로드되었습니다.')).toHaveLength(1);
   });
 
-  it('1장을 고르면 이미지 뒤에 빈 문단을 만들지 않는다', async () => {
+  it('1장을 고르면 이전과 같이 이미지 하나와 끝 문단 하나만 남는다', async () => {
     storageAnswers();
     const user = userEvent.setup({ delay: null });
-    const { imageAlts, editorDom } = renderEditor();
+    const { imageAlts, blockTypes } = renderEditor();
 
     await clickImageButton(user);
     await user.upload(pickedInput(), png('solo.png'));
 
     await waitFor(() => expect(imageAlts()).toEqual(['solo.png']));
-    expect(editorDom().querySelectorAll('p:not(:has(*))')).toHaveLength(0);
+    expect(blockTypes()).toEqual(['image', 'paragraph']);
     expect(await screen.findByText('이미지가 업로드되었습니다.')).toBeInTheDocument();
   });
 
+});
+
+describe('이미지 버튼 파일 선택기: 실패, 진행 중, 취소', () => {
   it('중간 한 장이 실패해도 나머지는 삽입하고 실패 한 건만 알린다', async () => {
     storageAnswers({ failAt: [1] });
     const user = userEvent.setup({ delay: null });
@@ -136,6 +140,33 @@ describe('이미지 버튼 파일 선택기', () => {
     await waitFor(() => expect(imageAlts()).toEqual(['a.png', 'c.png']));
     expect(await screen.findByText('이미지 2장이 업로드되었습니다.')).toBeInTheDocument();
     expect(sentryReports() - sentryBefore).toBe(1);
+  });
+
+  it('전부 실패하면 성공 알림 없이 실패만 알린다', async () => {
+    storageAnswers({ failAt: [0, 1] });
+    const user = userEvent.setup({ delay: null });
+    const { imageAlts } = renderEditor();
+
+    await clickImageButton(user);
+    await user.upload(pickedInput(), [png('a.png'), png('b.png')]);
+
+    await waitFor(() => expect(sentryReports() - sentryBefore).toBe(2));
+    expect(imageAlts()).toEqual([]);
+    expect(screen.queryByText(/업로드되었습니다/)).not.toBeInTheDocument();
+  });
+
+  it('지원하지 않는 형식은 업로드하지 않고 Sentry에도 보내지 않는다', async () => {
+    storageAnswers();
+    const user = userEvent.setup({ delay: null, applyAccept: false });
+    const { imageAlts } = renderEditor();
+
+    await clickImageButton(user);
+    await user.upload(pickedInput(), new File(['x'], 'notes.txt', { type: 'text/plain' }));
+
+    await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="error"]')).not.toBeNull());
+    expect(uploadedPaths).toHaveLength(0);
+    expect(sentryReports() - sentryBefore).toBe(0);
+    expect(imageAlts()).toEqual([]);
   });
 
   it('앞 장 응답이 늦어도 삽입 순서는 선택 순서를 따른다', async () => {
