@@ -1,0 +1,31 @@
+name: Test Quality Gate
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+concurrency:
+  group: test-quality-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-quality-gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.23.1
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Config tests
+        run: pnpm test-quality:test
+      - name: Baseline (violations may only shrink)
+        run: pnpm test-quality:check
