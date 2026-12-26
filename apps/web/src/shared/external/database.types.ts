@@ -1484,6 +1484,22 @@ export type Database = {
         Returns: string
       }
       newsletter_consent_reminder_interval: { Args: never; Returns: string }
+      newsletter_email_change_cancel: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      newsletter_email_change_confirm: {
+        Args: { p_request_id: string; p_user_id: string }
+        Returns: string
+      }
+      newsletter_email_change_request: {
+        Args: { p_email: string; p_user_id: string }
+        Returns: {
+          new_email: string
+          outcome: string
+          request_id: string
+        }[]
+      }
       newsletter_enqueue: {
         Args: {
           p_campaign_key: string
