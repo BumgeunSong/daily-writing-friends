@@ -1,6 +1,6 @@
 # 브라우저 검증 절차 (verifier 지침 소재)
 
-옛 `verify-browser` 스킬에서 보존한 절차다. verifier worker 지침(#889)이 가져간다. 산출물은 `docs/pr-verification-law.md`의 UI 증적(모바일 390, 데스크톱 1280 스크린샷)으로 쓴다.
+옛 `verify-browser` 스킬에서 보존한 절차다. [pr-verifier 스킬](../../.agents/skills/pr-verifier/SKILL.md)이 이 문서를 가리킨다. 산출물은 `docs/pr-verification-law.md`의 UI 증적(모바일 390, 데스크톱 1280 스크린샷)으로 쓴다.
 
 UI correctness is not provable by type-check or unit tests alone. A component can compile, pass jsdom tests, and still be misaligned, overflow, throw at runtime, or navigate to the wrong place. This pillar drives a **real Chromium** against the running app and asserts what the user would see.
 

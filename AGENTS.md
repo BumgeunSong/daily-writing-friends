@@ -135,3 +135,5 @@ Project skills live in `.agents/skills/<name>/SKILL.md` (Agent Skills format; `.
 - [Authentication & Routing](./docs/AUTHENTICATION_ROUTING.md)
 - [Design System](./docs/design/README.md)
 - [Migration Progress](./docs/plan_and_review/migration_progress.md)
+- [PR 검증 법](./docs/pr-verification-law.md)
+- [QA 체계](./docs/qa-system.md): PR 소유권, verifier feedback 루프, 3회 상한
