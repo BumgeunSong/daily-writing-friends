@@ -2,7 +2,8 @@
  * Firestore 데이터베이스의 타입 정의
  */
 
-import { Timestamp } from 'firebase/firestore'
+/** Firestore 시절 문서 모양을 유지하는 구조 타입. firebase SDK 의존을 끊으려고 직접 정의한다. */
+type Timestamp = { seconds: number; nanoseconds: number; toDate(): Date }
 
 /**
  * Recovery status enum

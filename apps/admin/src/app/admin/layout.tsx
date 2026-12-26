@@ -91,18 +91,18 @@ export default function AdminLayout({
   // to a different user after logout/login within the same browser session.
   useEffect(() => {
     queryClient.removeQueries({ queryKey: ['admin'] })
-  }, [user?.uid, queryClient])
+  }, [user?.id, queryClient])
 
   // Verify admin status server-side. The ADMIN_EMAILS allowlist lives only on
   // the server — this query is the authoritative check for all admin sub-pages.
-  // Scoped to user.uid so cached results never cross user sessions.
+  // Scoped to user.id so cached results never cross user sessions.
   const {
     data: meData,
     isLoading: meLoading,
     isError: meError,
     refetch: refetchMe,
   } = useQuery({
-    queryKey: adminQueryKeys.me(user?.uid ?? ''),
+    queryKey: adminQueryKeys.me(user?.id ?? ''),
     queryFn: getMe,
     enabled: isSignedIn,
     staleTime: 5 * 60 * 1000,
@@ -121,7 +121,7 @@ export default function AdminLayout({
     setSidebarOpen(!sidebarOpen)
   }
 
-  // Show skeleton while Firebase auth state or admin check is in flight.
+  // Show skeleton while Supabase auth state or admin check is in flight.
   // Never render admin content (or even the layout shell) until we know the
   // viewer is an authenticated admin.
   if (authLoading || (isSignedIn && meLoading)) {
