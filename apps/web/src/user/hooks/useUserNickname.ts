@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchUser } from '../external/user.api';
 
@@ -18,7 +17,6 @@ export function useUserNickname(uid: string | null) {
       enabled: uid != null,
       onError: (error) => {
         console.error('닉네임을 불러오던 중 에러가 발생했습니다:', error);
-        Sentry.captureException(error);
       },
       staleTime: 1000 * 60 * 5,
       cacheTime: 1000 * 60 * 10,

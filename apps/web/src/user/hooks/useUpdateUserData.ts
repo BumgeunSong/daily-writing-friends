@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { RESERVED_NAME_MESSAGE, isMaegeulPoodleName, isReservedNameError } from '@/post/utils/noticeRules';
@@ -70,7 +69,6 @@ export function useUpdateUserData() {
         toast.error(RESERVED_NAME_MESSAGE, { position: 'bottom-center' });
         return;
       }
-      Sentry.captureException(err);
       toast.error('프로필 업데이트 중 문제가 발생했습니다.', {
         position: 'bottom-center',
       });

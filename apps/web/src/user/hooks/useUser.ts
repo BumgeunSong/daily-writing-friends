@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/react';
 import { useQuery } from '@tanstack/react-query';
 import { userQueryKey } from '@/user/utils/userQueryKeys';
 import { fetchUser } from '@/user/external/user.api';
@@ -21,7 +20,6 @@ export function useUser(uid: string | null | undefined) {
       enabled: isEnabled,
       onError: (error) => {
         console.error('유저 데이터를 불러오던 중 에러가 발생했습니다:', error);
-        Sentry.captureException(error);
       },
       // Other users' profile data changes rarely; own-profile edits
       // invalidate this key explicitly via useUpdateUserData.
