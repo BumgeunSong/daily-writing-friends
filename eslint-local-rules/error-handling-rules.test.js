@@ -6,7 +6,6 @@ import consumeSupabaseError from './consume-supabase-error.js';
 import noCaptureInOnError from './no-capture-in-on-error.js';
 import noGenericErrorThrow from './no-generic-error-throw.js';
 import closedValueBypass from './closed-value-bypass.js';
-import unregisteredClosedValue from './unregistered-closed-value.js';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -138,17 +137,5 @@ ruleTester.run('closed-value-bypass (규칙 6)', closedValueBypass, {
       options,
       errors: [{ messageId: 'switchNotClosed' }],
     },
-  ],
-});
-
-ruleTester.run('unregistered-closed-value (규칙 6 보조)', unregisteredClosedValue, {
-  valid: [
-    { code: 'enum PostVisibility { A = "a" }', options },
-    { code: 'type Account = { id: string };', options },
-  ],
-  invalid: [
-    { code: 'type BoardPermission = "read" | "write";', options, errors: [{ messageId: 'unregistered' }] },
-    { code: 'interface UserRole { id: string }', options, errors: [{ messageId: 'unregistered' }] },
-    { code: 'enum ConsentState { A }', options, errors: [{ messageId: 'unregistered' }] },
   ],
 });

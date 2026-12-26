@@ -44,3 +44,6 @@ export enum PostVisibility {
   /** 나만: 작성자만 본문을 읽는다. */
   PRIVATE = 'private',
 }
+
+// 보여야 할 글이 숨는 것은 복구되지만, 숨겨야 할 글이 공개되는 것은 되돌릴 수 없다.
+export const CLOSED_POST_VISIBILITY = PostVisibility.PRIVATE;

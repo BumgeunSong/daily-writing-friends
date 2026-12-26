@@ -1,3 +1,10 @@
-import { postVisibility } from '@/post/model/post.closedValues';
+import { z } from 'zod';
 
-export const parsePostVisibility = postVisibility.parse;
+import { CLOSED_POST_VISIBILITY, PostVisibility } from '@/post/model/Post';
+import { parseClosed } from '@/shared/model/closedValue';
+
+export const parsePostVisibility = parseClosed(
+  'PostVisibility',
+  z.nativeEnum(PostVisibility),
+  CLOSED_POST_VISIBILITY,
+);

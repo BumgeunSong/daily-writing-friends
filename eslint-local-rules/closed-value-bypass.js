@@ -1,5 +1,3 @@
-import { resolveRegistered } from './lib/registered-closed-values.js';
-
 // 타입 정보 없이 이름으로 판정한다. 문자열 기본값은 필드 이름이 등록 타입 이름에 포함될 때만 잡는다.
 const MIN_FIELD_NAME_LENGTH = 4;
 
@@ -48,7 +46,7 @@ export default {
   },
 
   create(context) {
-    const registered = resolveRegistered(context);
+    const registered = new Set(context.options[0]?.registeredTypes ?? []);
     if (registered.size === 0) return {};
     const lowered = [...registered].map((n) => n.toLowerCase());
 

@@ -116,31 +116,25 @@ const account = accountSchema.parse(raw);
 
 ### 결정 값은 fail-closed로 대체한다
 
-권한, 가시성, 동의처럼 결정에 쓰이는 값은 결정 값 레지스트리에 등록하고, 공용 `parseClosed`로만 만든다. 알 수 없는 입력은 닫는 쪽 값으로 바꾸고 보고한다. 표시 전용 값만 기본값으로 대체한다.
+권한, 가시성, 동의처럼 결정에 쓰이는 값은 공용 `parseClosed`로만 만든다. 알 수 없는 입력은 이름 붙은 닫는 값 상수로 바꾸고 Sentry에 보고한다. 표시 전용 값만 기본값으로 대체한다.
 
-- 이유: 기본값으로 숨길 수 있는 것은 틀려도 화면이 어색해지는 데서 끝나는 값뿐이다. 결정 값을 열린 쪽 기본값으로 숨기면 에러가 보안 사고로 바뀌고, 그 사실은 어디에도 남지 않는다. 판단이 일어나는 자리를 등록 순간 한 곳으로 모으면, 호출처는 값이 틀렸을 때를 따로 알 필요가 없다.
-- 판정: 기계 판정. 린트 `local/closed-value-bypass`. 등록 타입에 `as` 단언, `?? 기본값` 대체, `never` 검사 없는 `switch`를 막는다.
-- 계약 테스트: 레지스트리의 모든 항목에 "알 수 없는 입력은 닫힌 값이 되고 보고된다"를 같은 테스트로 돌린다. 항목을 추가하면 계약에 자동으로 들어온다.
-- 경고: 이름에 `permission`, `visibility`, `role`, `consent`, `access`가 든 타입이 미등록이면 `local/unregistered-closed-value`가 경고한다. 이름 휴리스틱이라 완전하지 않다. 표시 전용이면 이유와 함께 끈다.
-- 한계: 린트는 타입 정보 없이 이름으로 판정한다. 새 결정 값을 등록했는지는 경고와 리뷰가 본다.
+- 이유: 기본값으로 숨길 수 있는 것은 틀려도 화면이 어색해지는 데서 끝나는 값뿐이다. 결정 값을 열린 쪽 기본값으로 숨기면 에러가 보안 사고로 바뀌고, 그 사실은 어디에도 남지 않는다. 판단이 일어나는 자리를 닫는 값 상수 한 곳으로 모으면, 호출처는 값이 틀렸을 때를 따로 알 필요가 없다.
+- 판정: 기계 판정. 린트 `local/closed-value-bypass`. 린트 설정의 결정 값 타입 이름 배열에 든 타입에 `as` 단언, `?? 기본값` 대체, `assertNever`나 `never` 검사 없는 `switch`를 막는다.
+- 한계: 타입 정보 없이 이름으로 판정한다. 새 결정 값을 배열에 올렸는지는 리뷰가 본다.
+
+새 결정 값을 추가하는 법은 세 줄이다.
+
+1. 닫는 값 상수를 정의한다.
+2. 린트 설정의 결정 값 타입 이름 배열에 타입 이름을 추가한다.
+3. `parseClosed(이름, 스키마, 닫는 값)`로 파서를 만들어 쓴다.
 
 ```ts
 // ❌ 모르는 값이 그대로 들어오거나 열린 쪽으로 대체된다
 const visibility = row.visibility as PostVisibility;
 const visibility = row.visibility ?? PostVisibility.MEMBERS;
-// ✅ 등록한 parse가 닫는다
-const visibility = parsePostVisibility(row.visibility);
+// ✅ 닫는 값 상수로 닫는다
+const parsePostVisibility = parseClosed('PostVisibility', z.nativeEnum(PostVisibility), CLOSED_POST_VISIBILITY);
 ```
-
-## 재시도와 분류
-
-### 재시도는 react-query 한 층에서만 한다
-
-queryFn과 mutation 안에 자체 재시도 루프를 두지 않는다. 4xx와 RLS 거부는 재시도하지 않는다.
-
-- 이유: 재시도가 두 층에 있으면 호출 횟수가 곱해지고, 어느 층이 몇 번 시도했는지 추적하는 지식이 필요해진다. 한 층에 두면 재시도 정책을 설정 한 곳에서만 알면 된다.
-- 판정: 후보 추출. `setTimeout` 재시도 루프와 `retry` 옵션을 뽑는다. 4xx 제외는 쿼리 클라이언트 설정에서 본다.
-- 판정 질문: 재시도가 react-query 밖에도 있는가, 4xx를 재시도하는가.
 
 ### 실패는 세 종류 중 하나로 분류한다
 
@@ -188,7 +182,6 @@ useQuery({ queryKey, queryFn, onError: () => toast.error('불러오지 못했어
 
 - 쓰기 보조: `throwOnError`와 `executeTrackedWrite`가 Supabase 쓰기의 실패를 에러 클래스로 바꿔 던진다. 네트워크 실패는 `SupabaseNetworkError`, 그 밖의 Postgres 에러는 `SupabaseWriteError`다. RLS 거부(코드 `42501`)는 별도 fingerprint로 묶인다.
 - 전역 추적: `QueryCache`와 `MutationCache`의 `onError`가 실패한 쿼리와 mutation을 실패 종류에 따라 Sentry로 보고한다. 추가 맥락은 쿼리의 `meta`로 붙인다.
-- 결정 값 레지스트리: `*.closedValues.ts` 파일이 `defineClosedValue`로 항목을 등록한다. 계약 테스트와 린트가 이 파일 이름 규칙으로 항목을 모은다.
 - 컴포넌트 트리 에러: 클래스형 `ErrorBoundary`가 받는다. 라우트 에러는 `PermissionErrorBoundary`가 `errorElement`로 받고, 로더는 `throw new Response(message, { status })`로 403과 503을 구분해 던진다.
 
 ## 디버깅
