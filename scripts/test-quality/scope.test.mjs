@@ -37,7 +37,7 @@ test('이유 없는 off는 던지고 이유 있는 off는 off로 바꾼다', asy
 });
 
 test('src의 모든 린트 대상 파일은 프로덕션과 테스트 린트 중 정확히 한 곳에만 걸린다', async () => {
-  const files = execFileSync('git', ['ls-files', 'src/**/*.ts', 'src/**/*.tsx'], { cwd: webDir, encoding: 'utf8' })
+  const files = execFileSync('git', ['ls-files', 'src/**/*.ts', 'src/**/*.tsx', 'src/**/*.js', 'src/**/*.jsx'], { cwd: webDir, encoding: 'utf8' })
     .split('\n')
     .filter(Boolean)
     .filter((file) => !file.endsWith('database.types.ts'));

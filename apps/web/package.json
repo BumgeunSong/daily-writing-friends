@@ -12,6 +12,7 @@
     "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx,json,css,scss}\"",
     "format:check": "prettier --check \"src/**/*.{js,jsx,ts,tsx,json,css,scss}\"",
     "lint": "eslint \"src/**/*.{js,jsx,ts,tsx}\"",
+    "lint:test": "eslint -c eslint.test.config.js src",
     "lint:fix": "eslint --fix \"src/**/*.{js,jsx,ts,tsx}\"",
     "test": "vitest",
     "test:run": "vitest run",

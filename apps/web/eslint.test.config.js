@@ -7,6 +7,7 @@ import prettier from 'eslint-config-prettier';
 import testingLibrary from 'eslint-plugin-testing-library';
 import vitest from '@vitest/eslint-plugin';
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments';
+import { PROJECT_BOUNDARY_CONFIGS } from './eslint.project-boundaries.js';
 import { PROJECT_RULES } from './eslint.project-rules.js';
 import { TEST_FILE_GLOBS } from './eslint.test-scope.js';
 import { turnOffWithReasons } from './eslint.turn-off-with-reasons.js';
@@ -44,6 +45,7 @@ const configs = [
     },
   },
   { rules: { ...PROJECT_RULES, ...EXTRA_TEST_RULES } },
+  ...PROJECT_BOUNDARY_CONFIGS,
   { rules: turnOffWithReasons(RULES_TURNED_OFF_IN_TESTS) },
 ];
 
