@@ -1,6 +1,5 @@
 /**
  * Firestore 데이터베이스의 타입 정의
- * @firestore_schema.md 기반으로 생성됨
  */
 
 import { Timestamp } from 'firebase/firestore'

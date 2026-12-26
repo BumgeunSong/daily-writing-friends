@@ -13,7 +13,6 @@ export const LOCKED_PREFIXES = [
   'scripts/seed-perf-fixture.ts', // the frozen fixture seed
   'tests/fixtures/perf-fixture.json', // the generated fixture manifest
   '.perf-harness/', // baseline, reports, ledger (loop state)
-  'docs/plans/2026-05-31-web-vitals-loop-design.md', // the locked design
 ];
 
 function git(args) {

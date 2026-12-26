@@ -20,7 +20,7 @@ const eslintConfig = [
             {
               name: "@/lib/supabase",
               message:
-                "Do not import @/lib/supabase. Admin Supabase access must go through Next.js Route Handlers under /api/admin/** (server) or @/apis/admin-api (client). See openspec/changes/admin-supabase-server-routes/.",
+                "Do not import @/lib/supabase. Admin Supabase access must go through Next.js Route Handlers under /api/admin/** (server) or @/apis/admin-api (client). 이유는 docs/adr/0002-admin-supabase-server-routes.md.",
             },
             {
               name: "@/apis/supabase-reads",

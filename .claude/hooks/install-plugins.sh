@@ -31,15 +31,11 @@ else
   echo "Warning: Failed to add superpowers-marketplace"
 fi
 
-# Install plugins from official marketplace
-install_plugin "feature-dev@claude-plugins-official"
-install_plugin "supabase@claude-plugins-official"
-install_plugin "pr-review-toolkit@claude-plugins-official"
-install_plugin "greptile@claude-plugins-official"
-install_plugin "code-simplifier@claude-plugins-official"
-
-# Install plugins from third-party marketplaces
-install_plugin "superpowers@superpowers-marketplace"
+# enabledPlugins in settings.json is the single list; a hand-kept copy here drifted before.
+SETTINGS="${CLAUDE_PROJECT_DIR:-.}/.claude/settings.json"
+while IFS= read -r plugin; do
+  install_plugin "$plugin"
+done < <(jq -r '.enabledPlugins | to_entries[] | select(.value) | .key' "$SETTINGS")
 
 # Summary
 echo ""
