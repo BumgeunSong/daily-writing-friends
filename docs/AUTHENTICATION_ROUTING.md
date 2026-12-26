@@ -1,353 +1,48 @@
-# Authentication & Routing Architecture
+# 인증과 라우팅
 
-This document explains the authentication and routing logic for the DailyWritingFriends application. Use this as a reference when adding new routes or implementing features that require user authentication.
+웹 앱의 인증 흐름과 라우트 보호 방식을 설명한다. 함수 시그니처와 라우트 표는 코드가 진실이므로 적지 않는다. 코드에서 읽히지 않는 판단과 이유만 남긴다.
 
-## Overview
+## 구조
 
-The app uses **React Router v6.4 Data API** with custom authentication guards to protect routes and manage user sessions. Authentication is handled by **Supabase Auth** (Google OAuth + email/password) with session persistence, and data fetching uses a hybrid approach of **React Router loaders** for initial page loads and **React Query** for dynamic data.
+- 라우팅은 React Router 데이터 API를 쓴다.
+- 인증은 Supabase Auth(Google OAuth, 이메일과 비밀번호)다.
+- 데이터는 두 방식을 섞는다.
+  - 로더: 첫 렌더에 꼭 필요한 데이터.
+  - React Query: 무한 스크롤, 실시간성 데이터, 낙관적 업데이트.
 
-## AuthUser Type
+## 인증 상태
 
-**Location**: `apps/web/src/shared/hooks/useAuth.tsx`
+- `AuthProvider`는 `onAuthStateChange`만 구독한다. 마운트 때 `INITIAL_SESSION`이 오므로 `getSession()`을 따로 부르지 않는다.
+- 마지막 `currentUser`를 `localStorage`에 두고 첫 렌더에 동기로 복원한다. 이유는 세션 확인이 끝날 때까지 첫 페인트가 막히지 않게 하려는 것이다.
+- `createUserIfNotExists`는 `SIGNED_IN`과 `INITIAL_SESSION`에서 호출한다. 멱등이라 중복 호출돼도 안전하다.
 
-`AuthUser` is a project-local interface that wraps Supabase's `User` type. It maps Supabase fields to a stable interface so consumer components can use `currentUser.uid` without depending on Supabase internals.
+## 라우트 보호
 
-```typescript
-export interface AuthUser {
-  uid: string;          // Supabase user.id (UUID)
-  email: string | null;
-  displayName: string | null;
-  photoURL: string | null;
-}
-```
+- 비공개 라우트는 `PrivateRoutes`, 공개 라우트는 `PublicRoutes` 아래에 둔다. 새 라우트는 둘 중 하나의 children에 추가한다.
+- 가드는 인증 로딩 중 `null`을 렌더한다. 이유는 리다이렉트나 잘못된 화면이 깜빡이지 않게 하려는 것이다.
+- 판정 로직은 순수 함수(`resolvePrivateRoute`, `resolveRootRedirect`)로 분리돼 있다. 분기를 바꿀 때는 그 함수와 테스트를 고친다.
 
-`mapToAuthUser(user)` (in `apps/web/src/shared/auth/supabaseAuth.ts`) converts a Supabase `User` to `AuthUser`.
+## 로그인 후 복귀 경로
 
-## Authentication Flow
+- 비로그인으로 비공개 라우트에 오면 원래 경로를 `sessionStorage['returnTo']`에 쓰고 `/login`으로 보낸다.
+- Google 로그인은 페이지를 떠났다 돌아오므로 React 상태로는 경로를 보존할 수 없다. 그래서 `sessionStorage`를 쓴다.
+- 로그인 뒤 `RootRedirect`가 `returnTo`를 읽어 이동하고 키를 지운다. 읽기는 판정 함수를 부르기 전에 한다.
 
-```mermaid
-graph TD
-    A[User visits any URL] --> B{Supabase Auth Loading?}
-    B -->|Yes| C[Show nothing/wait]
-    B -->|No| D{User Authenticated?}
+## 로더
 
-    D -->|Yes, visiting public route| E[PublicRoutes: Allow access]
-    D -->|Yes, visiting private route| F[PrivateRoutes: Allow access]
-    D -->|No, visiting private route| G[PrivateRoutes: Store path in sessionStorage returnTo & redirect to /login]
-    D -->|No, visiting public route| H[PublicRoutes: Allow access]
+- 로더는 `getCurrentUser()`로 세션을 비동기로 확인한다.
+- 사용자가 없으면 인증 에러를 던지지 않고 빈 값을 돌려준다. 리다이렉트는 가드의 몫이다. 이유는 로더와 가드가 서로 리다이렉트하면 무한 루프가 생기기 때문이다.
+- HTTP 에러 상황은 `Response`를 던져 `PermissionErrorBoundary`가 잡게 한다.
 
-    E --> I[Render public component]
-    F --> J[Render protected component]
-    G --> K[LoginPage]
-    H --> L[Render public component]
+## 캐시 무효화
 
-    K --> M[User completes login]
-    M --> N[RootRedirect reads sessionStorage returnTo → navigate there]
-```
+- 라우터 액션은 라우터 로더만 재검증한다. React Query 캐시는 건드리지 않는다.
+- 액션이 React Query로 보여 주는 데이터를 바꾸면 액션 안에서 `queryClient.invalidateQueries`를 직접 부른다. 무효화는 좁은 query key로 한다.
 
-### Post-Login Redirect Flow
+## 자주 겪는 문제
 
-The app uses `sessionStorage['returnTo']` (not a React state field) to remember where a user was trying to go before being redirected to `/login`.
-
-1. `PrivateRoutes` calls `resolvePrivateRoute` (pure fn in `apps/web/src/shared/utils/routingDecisions.ts`). On redirect, it writes `sessionStorage.setItem('returnTo', pathname)`.
-2. After login, `RootRedirect` reads `sessionStorage.getItem('returnTo')` and navigates there, then clears the key.
-3. `useGoogleLoginWithRedirect` can also write `sessionStorage['returnTo']` before triggering the OAuth redirect.
-
-### Google OAuth Flow
-
-```mermaid
-graph TD
-    A[User clicks Google Login] --> B[useGoogleLoginWithRedirect]
-    B --> C[sessionStorage.setItem returnTo if provided]
-    C --> D[signInWithGoogle — supabaseAuth.ts]
-    D --> E[supabase.auth.signInWithOAuth provider=google]
-    E --> F[Browser redirects to Google]
-    F --> G[User authenticates with Google]
-    G --> H[Browser redirects back to app origin]
-    H --> I[onAuthStateChange fires SIGNED_IN]
-    I --> J[AuthProvider maps session to AuthUser]
-    J --> K[RootRedirect reads returnTo from sessionStorage]
-    K --> L[Navigate to returnTo or /boards]
-```
-
-## Supabase Auth Functions
-
-**Location**: `apps/web/src/shared/auth/supabaseAuth.ts`
-
-| Function | Description |
-|---|---|
-| `signInWithGoogle()` | Triggers Supabase OAuth redirect to Google |
-| `signOutUser()` | Signs out the current session |
-| `signInWithEmail(email, password)` | Email + password sign-in |
-| `signUpWithEmail(email, password)` | Email + password registration (triggers OTP email) |
-| `verifyOtpForSignup(email, token)` | Verifies 6-digit OTP from confirmation email |
-| `sendPasswordResetEmail(email)` | Sends password reset link |
-| `setPasswordForCurrentUser(password)` | Updates password for the active session |
-| `mapToAuthUser(user)` | Converts Supabase `User` → `AuthUser` |
-
-## Authentication Components
-
-### 1. AuthProvider (`apps/web/src/shared/hooks/useAuth.tsx`)
-
-**Purpose**: Manages global authentication state using Supabase Auth.
-
-**Key Features**:
-- Subscribes to `supabase.auth.onAuthStateChange`, which fires `INITIAL_SESSION` on mount (no separate `getSession()` call needed).
-- Persists `AuthUser` in `localStorage['currentUser']` for synchronous initial render.
-- Calls `createUserIfNotExists` on `SIGNED_IN` and `INITIAL_SESSION` events (idempotent — once per session).
-- Syncs user state to Sentry on each change.
-
-**Context shape** (`AuthContextType`):
-
-```typescript
-interface AuthContextType {
-  currentUser: AuthUser | null;
-  loading: boolean;
-}
-```
-
-**Usage**:
-
-```typescript
-const { currentUser, loading } = useAuth();
-```
-
-### 2. PrivateRoutes (`apps/web/src/shared/components/auth/RouteGuards.tsx`)
-
-**Purpose**: Protects routes that require authentication.
-
-**Logic** (delegated to `resolvePrivateRoute` in `apps/web/src/shared/utils/routingDecisions.ts`):
-1. If auth is still loading → render `null` (prevents flash)
-2. If auth loaded and no user → write `sessionStorage['returnTo']` and `<Navigate to="/login" replace />`
-3. If auth loaded and user exists → render `<Outlet />`
-
-**Usage**:
-
-```typescript
-// In router.tsx
-{
-  path: '',
-  element: <PrivateRoutes />,
-  children: [
-    // All protected routes go here
-  ]
-}
-```
-
-### 3. PublicRoutes (`apps/web/src/shared/components/auth/RouteGuards.tsx`)
-
-**Purpose**: Passes through to public routes without any auth checks.
-
-**Logic**: Always renders `<Outlet />` — no redirects.
-
-**Usage**: Wrap routes like `/login`, `/join` that should be accessible to everyone.
-
-### 4. RootRedirect (`apps/web/src/shared/components/auth/RootRedirect.tsx`)
-
-**Purpose**: Handles the root path (`/`) redirection.
-
-**Logic** (delegated to `resolveRootRedirect` in `apps/web/src/shared/utils/routingDecisions.ts`):
-- While any loading flag is true → render `null`
-- Not authenticated → `/join`
-- Has a valid `sessionStorage['returnTo']` path → navigate there (then clear the key)
-- Active cohort member → `/boards`
-- In waiting list → `/boards`
-- Onboarding not complete → `/join/onboarding`
-- Otherwise → `/join`
-
-## Data Fetching Architecture
-
-### Router Loaders vs React Query
-
-The app uses a **hybrid approach**:
-
-#### Router Loaders
-- **When**: Initial page data that's essential for rendering
-- **Examples**: `boardsLoader`, `postDetailLoader`
-- **Benefits**: Automatic revalidation after actions, integrated with routing
-- **Auth Handling**: Use `getCurrentUser()` from `apps/web/src/shared/utils/authUtils.ts`
-
-```typescript
-export async function boardsLoader() {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) {
-    return { boards: [] }; // Let route guards handle auth redirect
-  }
-  // ... fetch data
-}
-```
-
-`getCurrentUser()` calls `supabase.auth.getSession()` and maps the result to `AuthUser | null`. It signs out sessions with a non-UUID user id (legacy Firebase UIDs) to force re-login.
-
-#### React Query
-- **When**: Dynamic data, infinite scrolling, real-time updates
-- **Examples**: Posts list with infinite scroll, comments, reactions
-- **Benefits**: Advanced caching, background updates, optimistic updates
-- **Auth Handling**: Use `useAuth()` hook in components
-
-### Cache Invalidation Strategy
-
-When using React Router actions that modify data displayed via React Query:
-
-```typescript
-// In router actions
-import { queryClient } from '@/shared/lib/queryClient';
-
-export async function createPostAction({ request, params }: ActionFunctionArgs) {
-  // ... create post logic
-
-  // Manually invalidate React Query cache
-  queryClient.invalidateQueries({
-    queryKey: ['posts', boardId],
-  });
-
-  return redirect('/success');
-}
-```
-
-## Custom Authentication Hooks
-
-### useGoogleLoginWithRedirect
-
-**Purpose**: Initiates Google OAuth sign-in, optionally storing a `returnTo` path.
-
-**Location**: `apps/web/src/login/hooks/useGoogleLoginWithRedirect.ts`
-
-**Signature**:
-
-```typescript
-function useGoogleLoginWithRedirect(): {
-  handleLogin: (returnTo?: string) => Promise<void>;
-  isLoading: boolean;
-  error: Error | null;
-}
-```
-
-**Behavior**:
-1. If `returnTo` is provided, writes it to `sessionStorage['returnTo']`.
-2. Calls `signInWithGoogle()` — this triggers an OAuth redirect; the page unloads.
-3. On return from Google, `onAuthStateChange` fires `SIGNED_IN`; `RootRedirect` reads `sessionStorage['returnTo']` and navigates.
-
-### useIsCurrentUserActive
-
-**Purpose**: Checks if the current user has access to the active cohort's board.
-
-**Location**: `apps/web/src/login/hooks/useIsCurrentUserActive.ts`
-
-**Returns**: `{ isCurrentUserActive: boolean; isLoading: boolean }`
-
-## Adding New Routes
-
-### 1. Public Route (No auth required)
-
-```typescript
-// In router.tsx under PublicRoutes children
-{
-  path: 'new-public-page',
-  element: <NewPublicPage />,
-}
-```
-
-### 2. Private Route (Auth required)
-
-```typescript
-// In router.tsx under PrivateRoutes children
-{
-  path: 'new-private-page',
-  element: <NewPrivatePage />,
-  loader: newPrivatePageLoader, // Optional
-}
-```
-
-### 3. Route with Data Loading
-
-```typescript
-// Create loader function
-export async function newPrivatePageLoader({ params }: LoaderFunctionArgs) {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) {
-    return { data: null }; // Route guards handle auth redirect
-  }
-
-  const data = await fetchSomeData(currentUser.uid);
-  return { data };
-}
-
-// In component
-export default function NewPrivatePage() {
-  const { data } = useLoaderData();
-  // Component logic
-}
-```
-
-### 4. Route with Form Actions
-
-```typescript
-// Create action function
-export async function newPageAction({ request, params }: ActionFunctionArgs) {
-  const formData = await request.formData();
-
-  // Process form data
-  await createSomething(formData);
-
-  // Invalidate relevant caches
-  queryClient.invalidateQueries({
-    queryKey: ['relevant-data'],
-  });
-
-  return redirect('/success-page');
-}
-
-// In component
-export default function NewPageWithForm() {
-  return (
-    <Form method="post">
-      {/* Form fields */}
-    </Form>
-  );
-}
-```
-
-## Best Practices
-
-### 1. Authentication in Loaders
-- Always use `getCurrentUser()` (from `apps/web/src/shared/utils/authUtils.ts`) which resolves the Supabase session asynchronously.
-- Return empty/default data instead of throwing auth errors from loaders.
-- Let route guards (`PrivateRoutes`) handle authentication redirects.
-
-### 2. Cache Management
-- Router actions only revalidate router loaders, not React Query.
-- Manually invalidate React Query cache when actions modify data.
-- Use specific query keys for targeted invalidation.
-
-### 3. Route Protection
-- Use `PrivateRoutes` for authenticated-only pages.
-- Use `PublicRoutes` for pages that should be accessible to everyone (e.g., login, join, marketing pages).
-- The redirect destination is stored in `sessionStorage['returnTo']`, not in React state.
-
-### 4. Error Handling
-- Loaders should throw `Response` objects for HTTP errors (caught by `PermissionErrorBoundary`).
-- Use `ErrorBoundary` for component tree errors.
-- Provide `null` fallback during auth loading to prevent flashing.
-
-### 5. Performance
-- Route guards return `null` during loading to prevent flashing.
-- React Query provides background refetching and stale-while-revalidate.
-- `AuthProvider` hydrates `currentUser` synchronously from `localStorage` on first render so the initial paint is not blocked.
-
-## Debugging Auth Issues
-
-Common issues and solutions:
-
-1. **Infinite redirects**: Check if route guards are conflicting with loaders.
-2. **Flash of wrong content**: Ensure loading states return `null`, not redirects.
-3. **Stale data after mutations**: Add manual React Query cache invalidation.
-4. **Auth state not updating**: Check `supabase.auth.onAuthStateChange` subscription and Supabase project settings.
-5. **returnTo not consumed**: Verify `RootRedirect` reads `sessionStorage.getItem('returnTo')` before calling `resolveRootRedirect` and clears it after navigation.
-
-Use browser dev tools to inspect:
-- Network tab for Supabase Auth requests (POST `/auth/v1/token`)
-- Application → Session Storage for `returnTo`
-- Application → Local Storage for `currentUser`
-- React Query dev tools for cache state
-- Console for auth state change logs
+- 무한 리다이렉트: 가드와 로더가 서로 리다이렉트하는지 본다.
+- 깜빡임: 로딩 상태가 `null`이 아니라 리다이렉트를 렌더하는지 본다.
+- 변이 뒤 오래된 데이터: 액션에서 React Query 무효화를 빠뜨렸는지 본다.
+- `returnTo`가 소비되지 않음: `RootRedirect`가 판정 전에 읽고 이동 뒤에 지우는지 본다.
+- 확인 위치: Session Storage의 `returnTo`, Local Storage의 `currentUser`, Network의 Supabase Auth 요청.

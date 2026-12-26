@@ -1,137 +1,55 @@
 # AGENTS.md
 
-Project-wide context for AI coding agents. Facts only — no instructions or how-to guides. Domain glossary: [CONTEXT.md](./CONTEXT.md). Architecture decisions: [docs/adr/](./docs/adr/).
+프로젝트 전반의 에이전트 컨텍스트다. 사실만 적는다. 코드, 린트, 스크립트가 이미 보여 주는 내용은 적지 않는다.
+도메인 용어는 [CONTEXT.md](./CONTEXT.md), 아키텍처 결정은 [docs/adr/](./docs/adr/)에 있다.
 
-## Project Overview
+## 프로젝트
 
-**Daily Writing Friends** — A React web app for daily writing habits in a cohort-based community.
+Daily Writing Friends. 기수(cohort) 기반 커뮤니티에서 매일 글쓰기 습관을 만드는 서비스다.
 
-| Component | Technology | Location |
-|-----------|------------|----------|
-| Web App | React 18, Vite, TypeScript | `apps/web/` |
-| Admin App | Next.js, TypeScript | `apps/admin/` |
-| Edge Functions | Deno, TypeScript | `supabase/functions/` |
-| Cloud Functions (legacy) | Node 22, TypeScript | `functions/` |
-| Database | Supabase (Postgres) | — |
-| Auth | Supabase Auth (Google OAuth) | — |
-| Storage | Firebase Storage | — |
-| Styling | Tailwind CSS 3.x | — |
-| State | React Query (web: v4, admin: v5) | — |
-| Testing | Vitest (web), Jest (functions) | — |
-| Package Manager | pnpm 9.x (monorepo) | `pnpm-workspace.yaml` |
+- 웹 앱: React, Vite, TypeScript (`apps/web`)
+- 관리자 앱: Next.js (`apps/admin`). 자체 지침은 `apps/admin/CLAUDE.md`
+- MCP 서버: `apps/mcp`
+- 서버리스 로직: Supabase Edge Functions (Deno)
+- DB, 인증: Supabase (Postgres, Google OAuth)
+- 파일 저장: Firebase Storage. 호스팅 배포도 Firebase Hosting이다
+- 패키지 매니저: pnpm 워크스페이스. 명령은 루트 `package.json`에서 실행한다
 
-## Monorepo Structure
+## 웹 앱 구조 규칙
 
-```
-apps/
-├── web/                # Main user-facing app (Vite + React)
-│   └── src/
-│       ├── <feature>/  # board, comment, draft, login, notification, post, stats, user
-│       │   ├── api/
-│       │   ├── components/
-│       │   ├── hooks/
-│       │   ├── model/
-│       │   └── utils/
-│       ├── shared/     # Cross-feature code
-│       │   ├── api/    # Supabase client, reads, writes
-│       │   ├── components/
-│       │   ├── contexts/
-│       │   ├── hooks/
-│       │   ├── lib/    # queryClient
-│       │   ├── model/  # Shared types (Timestamp, etc.)
-│       │   ├── ui/     # shadcn/ui components
-│       │   └── utils/
-│       ├── firebase/   # Firebase config (Storage only)
-│       └── firebase.ts # Firebase init (Storage only)
-├── admin/              # Admin dashboard (Next.js)
-└── mcp/                # MCP server tools
-supabase/
-├── functions/          # Deno edge functions (notifications, etc.)
-├── migrations/         # SQL migrations
-└── config.toml
-functions/              # Legacy Firebase Cloud Functions (mostly removed)
-```
+- 기능(feature) 디렉터리는 계층 규칙을 따른다. 규칙은 린트가 집행하고 이유는 ADR-0001에 있다.
+  - shared는 어떤 기능도 import하지 않는다.
+  - core 기능(donator, user, post, comment)끼리는 서로 import해도 된다.
+  - app 기능(board, draft, stats, notification, login, preview)은 shared와 core만 import한다. app끼리는 import하지 않는다.
+  - `import type`은 방향과 무관하게 허용된다.
+- 기존 위반은 `apps/web/eslint.config.js`의 baseline에 있다. 줄이기만 하고 늘리지 않는다.
+- 커스텀 ESLint 규칙의 구현과 테스트는 루트 `eslint-local-rules/`에 있다. `apps/web/eslint-local-rules/`는 re-export만 한다. 이유는 web 린트가 그 디렉터리를 기준으로 규칙을 찾기 때문이다.
 
-## Path Aliases (apps/web)
+## 데이터와 인증
 
-```typescript
-import { Component } from '@/shared/components/Component';
-import { useHook } from '@board/hooks/useHook';
-import { Post } from '@post/model/Post';
-// Available: @/, @board/, @post/, @comment/, @draft/, @notification/, @user/, @shared/, @login/, @stats/
-```
+- 사용자 ID는 Supabase Auth UUID다. RLS 정책은 `auth.uid()`로 판정한다.
+- 클라이언트는 anon 키와 로그인 세션으로 접근한다.
+- 웹 앱에 Firebase Auth 의존성은 없다. 관리자 앱만 Firebase Auth로 로그인한다. 이유는 [ADR-0002](./docs/adr/0002-admin-supabase-server-routes.md)에 있다.
+- 스키마는 `supabase/migrations`가 유일한 출처다.
 
-## Feature Tiers (apps/web)
+## 환경변수
 
-Enforced by `local/enforce-feature-boundaries` (see `docs/adr/0001-feature-dependency-layers.md`). `import type` is exempt in all directions.
+- 웹: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FIREBASE_*`
+- 웹(선택): `SENTRY_AUTH_TOKEN`
+- 관리자: `NEXT_PUBLIC_FIREBASE_*`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`(서버 전용), `ADMIN_EMAILS`
 
-| Tier | Features | May import |
-|------|----------|------------|
-| shared | `shared/` | nothing (infra only) |
-| core | donator, user, post, comment | shared + each other |
-| app | board, draft, stats, notification, login, preview | shared + core (not each other) |
+## 스크립트
 
-core features form the cohesive domain model and may import one another; app features are peers and may not. The rule reports three smells: `shared → feature`, `core → app` (inversion), and `app → app` (lateral coupling). Known violations live in a shrink-only `baseline` in `apps/web/eslint.config.js` — removed as fixed, never added.
+- 루트 스크립트는 ESM이다. `ts-node` 대신 `npx tsx`로 실행한다.
+- 에러 핸들링 규칙은 [docs/ERROR_HANDLING.md](./docs/ERROR_HANDLING.md)를 따르고, `pnpm error-handling:check`로 기준선을 검사한다.
 
-## Code Conventions (apps/web)
+## 스킬
 
-- Custom ESLint rules: implementation + tests in root `eslint-local-rules/`, re-exported in `apps/web/eslint-local-rules/`, wired in `apps/web/eslint.config.js`.
+- 프로젝트 스킬은 `.agents/skills/<name>/SKILL.md`에 있다. `.claude/skills`는 그 디렉터리의 심볼릭 링크다.
+- 로드 시점은 각 스킬 frontmatter의 `description`이 정한다.
 
-## Database
+## 관련 문서
 
-Supabase Postgres with RLS. Key tables: `users`, `boards`, `posts`, `comments`, `replies`, `likes`, `reactions`, `blocks`, `notifications`, `drafts`, `user_board_permissions`, `board_waiting_users`.
-
-User IDs are Supabase Auth UUIDs. RLS policies use `auth.uid()`.
-
-## Auth
-
-Supabase Auth with Google OAuth. No Firebase Auth dependency remains. Client uses anon key with auth session.
-
-## Environment Variables
-
-Web app requires:
-- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` — Supabase connection
-- `VITE_FIREBASE_*` — Firebase Storage config
-- `SENTRY_AUTH_TOKEN` (optional) — Error tracking
-
-Admin app requires:
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Supabase connection
-- `SUPABASE_SERVICE_ROLE_KEY` — Server-only admin access
-
-## Commands
-
-All commands run from repository root.
-
-| Command | What it does |
-|---------|-------------|
-| `pnpm install` | Install all workspace dependencies |
-| `pnpm --filter web dev` | Start web dev server |
-| `pnpm --filter web build` | Production build (web) |
-| `pnpm --filter web type-check` | TypeScript check (web) |
-| `pnpm --filter web lint` | Lint (web) |
-| `pnpm --filter web test:run` | Run tests once (web, Vitest) |
-| `pnpm error-handling:check` | 에러 핸들링 기계 판정 규칙 기준선 검사 (docs/ERROR_HANDLING.md) |
-| `pnpm --filter web test` | Run tests in watch mode (web) |
-| `pnpm --filter admin build` | Production build (admin) |
-| `cd functions && npm test` | Run legacy Cloud Functions tests (Jest) |
-| `npx tsx scripts/...` | Run TypeScript scripts (ESM — use `tsx`, not `ts-node`) |
-
-## Configuration Files
-
-| File | Purpose |
-|------|---------|
-| `pnpm-workspace.yaml` | Monorepo workspace definition |
-| `tsconfig.json` | TypeScript config with path aliases (apps/web) |
-| `vite.config.ts` | Vite build config, path aliases, Vitest (apps/web) |
-| `tailwind.config.js` | Tailwind CSS configuration |
-| `supabase/config.toml` | Supabase local dev config |
-
-## Skills
-
-Project skills live in `.agents/skills/<name>/SKILL.md` (Agent Skills format; `.claude/skills` is a symlink to it). Each skill's frontmatter `description` states when to load it.
-
-## Related Docs
-
-- [Authentication & Routing](./docs/AUTHENTICATION_ROUTING.md)
-- [Design System](./docs/design/README.md)
-- [Migration Progress](./docs/plan_and_review/migration_progress.md)
+- [인증과 라우팅](./docs/AUTHENTICATION_ROUTING.md)
+- [디자인 시스템](./docs/design/README.md)
+- [PR 검증 법](./docs/pr-verification-law.md)
