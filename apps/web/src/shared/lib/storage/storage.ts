@@ -5,6 +5,8 @@
  * cookies). Reads fall back to null; writes log a warning so quota bugs stay
  * visible to oncall and Sentry breadcrumbs.
  */
+import { swallowSync } from '@/shared/utils/swallowError';
+
 export interface KeyValueStorage {
   get(key: string): string | null;
   set(key: string, value: string): void;
@@ -28,18 +30,10 @@ export const storage: KeyValueStorage = {
     }
   },
   remove(key) {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // best-effort
-    }
+    swallowSync(() => window.localStorage.removeItem(key), '스토리지 정리는 최선 노력이고 실패해도 흐름을 막지 않는다');
   },
   clear() {
-    try {
-      window.localStorage.clear();
-    } catch {
-      // best-effort
-    }
+    swallowSync(() => window.localStorage.clear(), '스토리지 정리는 최선 노력이고 실패해도 흐름을 막지 않는다');
   },
 };
 
@@ -59,17 +53,9 @@ export const sessionStore: KeyValueStorage = {
     }
   },
   remove(key) {
-    try {
-      window.sessionStorage.removeItem(key);
-    } catch {
-      // best-effort
-    }
+    swallowSync(() => window.sessionStorage.removeItem(key), '스토리지 정리는 최선 노력이고 실패해도 흐름을 막지 않는다');
   },
   clear() {
-    try {
-      window.sessionStorage.clear();
-    } catch {
-      // best-effort
-    }
+    swallowSync(() => window.sessionStorage.clear(), '스토리지 정리는 최선 노력이고 실패해도 흐름을 막지 않는다');
   },
 };

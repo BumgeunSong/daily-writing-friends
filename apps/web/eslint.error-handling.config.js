@@ -14,7 +14,7 @@ const CLOSED_VALUE_TYPES = ['PostVisibility', 'BoardPermission', 'BoardAccessDen
 // 기존 위반은 scripts/error-handling/baseline.json에 건수로 기록하고 늘면 실패시킨다.
 export default tseslint.config({
   files: ['src/**/*.{ts,tsx}'],
-  ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/shared/external/database.types.ts'],
+  ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/setupTest*.ts', 'src/shared/external/database.types.ts'],
   languageOptions: { parser: tseslint.parser },
   plugins: {
     local: {
