@@ -13,9 +13,7 @@ import JoinFormPageForActiveUser from './JoinFormPageForActiveUser';
 const ALICE = { uid: 'alice', email: 'alice@test.local', displayName: 'Alice', photoURL: null };
 
 vi.mock('@/shared/hooks/useAuth', async () => {
-  const actual = await vi.importActual<typeof import('@/shared/hooks/useAuth')>(
-    '@/shared/hooks/useAuth',
-  );
+  const actual = await vi.importActual('@/shared/hooks/useAuth');
   return {
     ...actual,
     useAuth: () => ({
@@ -24,7 +22,7 @@ vi.mock('@/shared/hooks/useAuth', async () => {
       verifiedUser: ALICE,
       loading: false,
     }),
-    AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    AuthProvider: ({ children }: { children: React.ReactNode }) => children,
   };
 });
 vi.mock('@/user/hooks/useUserNickname', () => ({
