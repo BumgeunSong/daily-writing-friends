@@ -1,0 +1,82 @@
+name: Deploy web to Vercel
+'on':
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+# Same ordering rule as the Firebase deploy: a slow earlier run must not finish
+# after a later merge and replace newer code. Queue instead of cancel.
+concurrency:
+  group: vercel-web-deploy
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  # Pinned to the version the preview deploys were verified with.
+  VERCEL_CLI: vercel@69.1.0
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      # Missing secrets must not turn every main push red. Secrets cannot be read in
+      # `if:`, so the presence check runs in a step and later steps key off its output.
+      - name: Check Vercel secrets
+        id: gate
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::notice::Skipping Vercel deploy: VERCEL_TOKEN, VERCEL_ORG_ID or VERCEL_PROJECT_ID is not set."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.gate.outputs.enabled == 'true'
+        with:
+          # Full history so the tip-of-main check and the Sentry release commit
+          # association both see the real history.
+          fetch-depth: 0
+      - name: Skip if a newer commit is on main
+        id: tip
+        if: steps.gate.outputs.enabled == 'true' && github.event_name == 'push'
+        run: |
+          git fetch --quiet origin main
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            echo "::warning::Skipping Vercel deploy: $GITHUB_SHA is no longer the tip of main."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install pnpm
+        if: steps.gate.outputs.enabled == 'true' && steps.tip.outputs.stale != 'true'
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - name: Set up Node.js
+        if: steps.gate.outputs.enabled == 'true' && steps.tip.outputs.stale != 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22.23.1'
+          cache: 'pnpm'
+      - name: Pull Vercel project settings
+        if: steps.gate.outputs.enabled == 'true' && steps.tip.outputs.stale != 'true'
+        run: npx --yes "$VERCEL_CLI" pull --yes --environment=production --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # Built here, not on Vercel: vite.config.ts uploads source maps only when
+      # CI=true, and Vercel's own builds set CI=1. Building in Actions keeps the
+      # uploaded maps and the deployed bundle from the same build.
+      - name: Build
+        if: steps.gate.outputs.enabled == 'true' && steps.tip.outputs.stale != 'true'
+        run: npx --yes "$VERCEL_CLI" build --prod --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          CI: 'true'
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_RELEASE_SHA: ${{ github.sha }}
+      - name: Deploy
+        if: steps.gate.outputs.enabled == 'true' && steps.tip.outputs.stale != 'true'
+        run: npx --yes "$VERCEL_CLI" deploy --prebuilt --prod --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
