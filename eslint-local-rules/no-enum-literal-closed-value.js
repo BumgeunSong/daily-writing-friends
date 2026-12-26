@@ -15,7 +15,7 @@ export default {
     docs: { description: 'Warn when a decision-like name is built from a z.enum string-literal array.' },
     messages: {
       enumLiteral:
-        '결정 값처럼 보이는 이름({{name}})을 z.enum 문자열 배열로 만들었습니다. 별도 type(TS enum 또는 as const 객체)을 먼저 정의하고 z.nativeEnum으로 참조하세요. 표시 전용이면 이유와 함께 끄세요.',
+        '결정 값처럼 보이는 이름({{name}})을 z.enum 문자열 배열로 만들었습니다. 별도 TS enum을 먼저 정의하고 z.nativeEnum으로 참조하세요. 표시 전용이면 이유와 함께 끄세요.',
     },
     schema: [],
   },
