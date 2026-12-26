@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '@/shared/external/supabaseClient';
+import { BoardPermission } from '@/user/model/User';
 
 export interface ConsentRequest {
   authorizationId: string;
@@ -40,7 +41,7 @@ export async function fetchIsBoardMember(userId: string): Promise<boolean> {
     .from('user_board_permissions')
     .select('board_id')
     .eq('user_id', userId)
-    .in('permission', ['read', 'write'])
+    .in('permission', [BoardPermission.READ, BoardPermission.WRITE])
     .limit(1);
   if (error) throw error;
   return data.length > 0;

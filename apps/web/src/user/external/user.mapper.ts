@@ -1,7 +1,8 @@
-import * as Sentry from '@sentry/react';
+import { z } from 'zod';
 
 import type { Database } from '@/shared/external/database.types';
-import type { User } from '@/user/model/User';
+import { closedCatch } from '@/shared/model/closedValue';
+import { BoardPermission, CLOSED_BOARD_PERMISSION, type User } from '@/user/model/User';
 
 /**
  * The `users` columns the boundary reads. Derived from the generated schema so a
@@ -23,20 +24,13 @@ export type UserRow = Pick<
   | 'timezone'
 >;
 
-export type BoardPermission = 'read' | 'write';
+const boardPermissionSchema = z
+  .nativeEnum(BoardPermission)
+  .catch(closedCatch('BoardPermission', CLOSED_BOARD_PERMISSION));
 
-/**
- * Parse an untrusted `permission` text column into a BoardPermission.
- * Degrade-closed: an unknown value falls back to 'read' (least privilege) and is
- * reported to Sentry, so a corrupt row can never silently grant write access.
- */
+/** Parse an untrusted `permission` text column. Unknown values close to NONE, which denies read too. */
 export function parseBoardPermission(raw: string): BoardPermission {
-  if (raw === 'read' || raw === 'write') return raw;
-  Sentry.captureMessage('Unknown board permission value', {
-    level: 'warning',
-    extra: { raw },
-  });
-  return 'read';
+  return boardPermissionSchema.parse(raw);
 }
 
 /** Pure projection of a `users` row onto the User domain model. */
