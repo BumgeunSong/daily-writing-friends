@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import { ESLint } from 'eslint';
 import { resolve } from 'node:path';
 import { webDir } from './lint-probe.mjs';
@@ -33,4 +34,26 @@ test('이유 없는 off는 던지고 이유 있는 off는 off로 바꾼다', asy
   assert.throws(() => turnOffWithReasons({ 'a/b': '' }), /이유/);
   assert.throws(() => turnOffWithReasons({ 'a/b': '   ' }), /이유/);
   assert.throws(() => turnOffWithReasons({ 'a/b': true }), /이유/);
+});
+
+test('src의 모든 린트 대상 파일은 프로덕션과 테스트 린트 중 정확히 한 곳에만 걸린다', async () => {
+  const files = execFileSync('git', ['ls-files', 'src/**/*.ts', 'src/**/*.tsx'], { cwd: webDir, encoding: 'utf8' })
+    .split('\n')
+    .filter(Boolean)
+    .filter((file) => !file.endsWith('database.types.ts'));
+  const production = new ESLint({ cwd: webDir, overrideConfigFile: resolve(webDir, 'eslint.config.js') });
+  const test = new ESLint({ cwd: webDir, overrideConfigFile: resolve(webDir, 'eslint.test.config.js') });
+  const isLinted = async (eslint, file) =>
+    !(await eslint.isPathIgnored(resolve(webDir, file))) &&
+    (await eslint.calculateConfigForFile(resolve(webDir, file))) !== undefined;
+
+  const unlinted = [];
+  const doubled = [];
+  for (const file of files) {
+    const count = Number(await isLinted(production, file)) + Number(await isLinted(test, file));
+    if (count === 0) unlinted.push(file);
+    if (count === 2) doubled.push(file);
+  }
+  assert.deepEqual(unlinted, []);
+  assert.deepEqual(doubled, []);
 });

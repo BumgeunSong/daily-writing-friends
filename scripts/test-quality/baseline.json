@@ -1,4 +1,8 @@
 {
+  "@eslint-community/eslint-comments/require-description": {
+    "src/board/components/test/BoardListPage.test.tsx": 1,
+    "src/comment/hooks/useCommentEditor.integration.test.tsx": 1
+  },
   "@typescript-eslint/consistent-type-imports": {
     "src/board/components/RecentPostCardList.integration.test.tsx": 1,
     "src/board/components/test/BoardListPage.test.tsx": 3,
@@ -37,7 +41,11 @@
     "src/post/hooks/__tests__/useLinkEditor.test.ts": 1,
     "src/post/hooks/__tests__/useTiptapEditor.test.ts": 3,
     "src/shared/content/contentUtils.test.ts": 1,
-    "src/stats/utils/test/mergeStatsUtils.test.ts": 5
+    "src/stats/utils/test/mergeStatsUtils.test.ts": 5,
+    "src/test/msw/handlers/authorPosts.ts": 1
+  },
+  "complexity": {
+    "src/test/msw/handlers/authorPosts.ts": 1
   },
   "max-lines-per-function": {
     "src/board/components/RecentPostCardList.integration.test.tsx": 1,
