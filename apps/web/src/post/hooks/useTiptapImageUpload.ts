@@ -122,53 +122,29 @@ export function useTiptapImageUpload({ editor }: UseTiptapImageUploadProps) {
   const insertImageIntoEditor = useCallback(
     (downloadURL: string, alt: string) => {
       if (!editor) return;
-      editor.chain().focus().setImage({ src: downloadURL, alt }).run();
+      // setImage leaves the new block image selected, so the next insert would replace it.
+      // The trailing paragraph moves the cursor below the image and keeps earlier images.
+      editor
+        .chain()
+        .focus()
+        .insertContent([
+          { type: 'image', attrs: { src: downloadURL, alt } },
+          { type: 'paragraph' },
+        ])
+        .run();
     },
     [editor],
   );
 
-  const openFilePicker = useCallback(async () => {
-    const input = document.createElement('input');
-    input.setAttribute('type', 'file');
-    input.setAttribute('accept', SUPPORTED_ACCEPT_ATTRIBUTE);
-    input.click();
-
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-
-      try {
-        const downloadURL = await uploadFile(file);
-        insertImageIntoEditor(downloadURL, file.name);
-        toast.success('이미지가 업로드되었습니다.', { position: 'bottom-center' });
-      } catch (error) {
-        handleUploadError(error, 'file_picker', file);
-      }
-    };
-  }, [insertImageIntoEditor, uploadFile]);
-
-  // Shell: claims the event, uploads the planned files one by one, reports the outcome.
-  // The decision of *what* to take lives in planFileTransfer (pure, unit-tested).
-  const handleFileTransfer = useCallback(
+  // Sequential on purpose: uploadFile rejects concurrent calls.
+  // A failed file is reported on its own and never stops the files after it.
+  const uploadAndInsertFiles = useCallback(
     async (
-      event: Event,
-      items: DataTransferItemList | undefined,
+      files: File[],
       source: { operation: string; altFor: (file: File) => string },
-    ): Promise<boolean> => {
-      if (!items) return false;
-
-      // Must read files synchronously: the item list is invalidated once we `await`.
-      const plan = planFileTransfer(
-        Array.from(items, (item) => ({ kind: item.kind, file: item.getAsFile() })),
-      );
-      if (!plan.shouldClaimEvent) return false;
-
-      event.preventDefault();
-      event.stopPropagation();
-
-      // Sequential on purpose: uploadFile rejects concurrent calls.
+    ) => {
       const outcomes: Array<{ success: boolean }> = [];
-      for (const file of plan.files) {
+      for (const file of files) {
         try {
           const downloadURL = await uploadFile(file);
           insertImageIntoEditor(downloadURL, source.altFor(file));
@@ -188,9 +164,49 @@ export function useTiptapImageUpload({ editor }: UseTiptapImageUploadProps) {
           { position: 'bottom-center' },
         );
       }
-      return true;
     },
     [insertImageIntoEditor, uploadFile],
+  );
+
+  const openFilePicker = useCallback(async () => {
+    const input = document.createElement('input');
+    input.setAttribute('type', 'file');
+    input.setAttribute('accept', SUPPORTED_ACCEPT_ATTRIBUTE);
+    input.multiple = true;
+    input.click();
+
+    input.onchange = async () => {
+      const files = Array.from(input.files ?? []);
+      await uploadAndInsertFiles(files, {
+        operation: 'file_picker',
+        altFor: (file) => file.name,
+      });
+    };
+  }, [uploadAndInsertFiles]);
+
+  // Shell: claims the event, then hands the planned files to the shared upload loop.
+  // The decision of *what* to take lives in planFileTransfer (pure, unit-tested).
+  const handleFileTransfer = useCallback(
+    async (
+      event: Event,
+      items: DataTransferItemList | undefined,
+      source: { operation: string; altFor: (file: File) => string },
+    ): Promise<boolean> => {
+      if (!items) return false;
+
+      // Must read files synchronously: the item list is invalidated once we `await`.
+      const plan = planFileTransfer(
+        Array.from(items, (item) => ({ kind: item.kind, file: item.getAsFile() })),
+      );
+      if (!plan.shouldClaimEvent) return false;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      await uploadAndInsertFiles(plan.files, source);
+      return true;
+    },
+    [uploadAndInsertFiles],
   );
 
   const handlePaste = useCallback(
