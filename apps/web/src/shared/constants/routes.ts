@@ -34,10 +34,12 @@ export const ROUTES = {
   CHANGE_PASSWORD: '/settings/change-password',
   /** 설정 - 카카오톡 오픈채팅 참여 안내 페이지 */
   OPENCHAT: '/settings/openchat',
-  /** 설정 - 뉴스레터 수신 이메일 등록·변경 화면 (화면이 생기기 전까지는 임시 안내) */
+  /** 설정 - 뉴스레터 수신 이메일 등록·변경 화면 */
   NEWSLETTER_EMAIL: '/settings/newsletter',
   /** 메일의 동의 링크가 여는 공개 페이지 (로그인 없음) */
   NEWSLETTER_CONSENT: '/newsletter/consent',
+  /** 확인 메일의 링크가 여는 공개 페이지 (로그인 없음) */
+  NEWSLETTER_EMAIL_CONFIRM: '/newsletter/email',
   /** 메일의 수신 거부 링크가 여는 공개 페이지 (로그인 없음) */
   NEWSLETTER_UNSUBSCRIBE: '/newsletter/unsubscribe',
 } as const;

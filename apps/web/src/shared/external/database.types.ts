@@ -555,6 +555,64 @@ export type Database = {
           },
         ]
       }
+      newsletter_email_change_sends: {
+        Row: {
+          created_at: string
+          email: string
+          id: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: never
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: never
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_email_change_sends_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      newsletter_email_changes: {
+        Row: {
+          created_at: string
+          id: string
+          new_email: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          new_email: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          new_email?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "newsletter_email_changes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       newsletter_subscription_events: {
         Row: {
           action: string
@@ -1426,6 +1484,22 @@ export type Database = {
         Returns: string
       }
       newsletter_consent_reminder_interval: { Args: never; Returns: string }
+      newsletter_email_change_cancel: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      newsletter_email_change_confirm: {
+        Args: { p_request_id: string; p_user_id: string }
+        Returns: string
+      }
+      newsletter_email_change_request: {
+        Args: { p_email: string; p_user_id: string }
+        Returns: {
+          new_email: string
+          outcome: string
+          request_id: string
+        }[]
+      }
       newsletter_enqueue: {
         Args: {
           p_campaign_key: string

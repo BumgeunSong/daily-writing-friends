@@ -86,6 +86,13 @@ const publicRoutes = {
       },
     },
     {
+      path: 'newsletter/email',
+      lazy: async () => {
+        const { default: NewsletterEmailConfirmPage } = await import('@/user/components/NewsletterEmailConfirmPage');
+        return { Component: NewsletterEmailConfirmPage };
+      },
+    },
+    {
       path: 'newsletter/unsubscribe',
       lazy: async () => {
         const { default: NewsletterUnsubscribePage } = await import('@/user/components/NewsletterUnsubscribePage');
