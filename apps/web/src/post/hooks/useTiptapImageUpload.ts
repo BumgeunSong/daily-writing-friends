@@ -30,6 +30,7 @@ export function useTiptapImageUpload({ editor }: UseTiptapImageUploadProps) {
   const [stage, setStage] = useState<UploadStage>('idle');
   const [uploadProgress, setUploadProgress] = useState(0);
   const isUploadingRef = useRef(false);
+  const isBatchRunningRef = useRef(false);
   const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -122,32 +123,87 @@ export function useTiptapImageUpload({ editor }: UseTiptapImageUploadProps) {
   const insertImageIntoEditor = useCallback(
     (downloadURL: string, alt: string) => {
       if (!editor) return;
-      editor.chain().focus().setImage({ src: downloadURL, alt }).run();
+      // A fresh image stays selected, and a plain insert would replace it with the next one.
+      // Inserting at the selection end keeps every image of a multi-file batch.
+      editor
+        .chain()
+        .focus()
+        .command(({ state, commands }) =>
+          commands.insertContentAt(state.selection.to, {
+            type: 'image',
+            attrs: { src: downloadURL, alt },
+          }),
+        )
+        .run();
     },
     [editor],
+  );
+
+  // Sequential on purpose: uploadFile rejects concurrent calls.
+  // A failed file is reported on its own and never stops the files after it.
+  // The batch lock keeps a second selection from interleaving with, or erroring once per file on, a running batch.
+  const uploadAndInsertFiles = useCallback(
+    async (
+      files: File[],
+      source: { operation: string; altFor: (file: File) => string },
+    ) => {
+      if (isBatchRunningRef.current) {
+        toast.error(UPLOAD_IN_PROGRESS_MESSAGE, { position: 'bottom-center' });
+        return;
+      }
+      isBatchRunningRef.current = true;
+
+      const outcomes: Array<{ success: boolean }> = [];
+      try {
+        for (const file of files) {
+          try {
+            const downloadURL = await uploadFile(file);
+            insertImageIntoEditor(downloadURL, source.altFor(file));
+            outcomes.push({ success: true });
+          } catch (error) {
+            handleUploadError(error, source.operation, file);
+            outcomes.push({ success: false });
+          }
+        }
+      } finally {
+        isBatchRunningRef.current = false;
+      }
+
+      const { succeeded } = aggregateResults(outcomes);
+      if (succeeded > 0) {
+        toast.success(
+          succeeded === 1
+            ? '이미지가 업로드되었습니다.'
+            : `이미지 ${succeeded}장이 업로드되었습니다.`,
+          { position: 'bottom-center' },
+        );
+      }
+    },
+    [insertImageIntoEditor, uploadFile],
   );
 
   const openFilePicker = useCallback(async () => {
     const input = document.createElement('input');
     input.setAttribute('type', 'file');
     input.setAttribute('accept', SUPPORTED_ACCEPT_ATTRIBUTE);
+    input.multiple = true;
+    input.hidden = true;
+    // Attached so the browser keeps the element (and its change event) alive until the user decides.
+    document.body.appendChild(input);
+    input.addEventListener('cancel', () => input.remove());
     input.click();
 
     input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-
-      try {
-        const downloadURL = await uploadFile(file);
-        insertImageIntoEditor(downloadURL, file.name);
-        toast.success('이미지가 업로드되었습니다.', { position: 'bottom-center' });
-      } catch (error) {
-        handleUploadError(error, 'file_picker', file);
-      }
+      const files = Array.from(input.files ?? []);
+      input.remove();
+      await uploadAndInsertFiles(files, {
+        operation: 'file_picker',
+        altFor: (file) => file.name,
+      });
     };
-  }, [insertImageIntoEditor, uploadFile]);
+  }, [uploadAndInsertFiles]);
 
-  // Shell: claims the event, uploads the planned files one by one, reports the outcome.
+  // Shell: claims the event, then hands the planned files to the shared upload loop.
   // The decision of *what* to take lives in planFileTransfer (pure, unit-tested).
   const handleFileTransfer = useCallback(
     async (
@@ -166,31 +222,10 @@ export function useTiptapImageUpload({ editor }: UseTiptapImageUploadProps) {
       event.preventDefault();
       event.stopPropagation();
 
-      // Sequential on purpose: uploadFile rejects concurrent calls.
-      const outcomes: Array<{ success: boolean }> = [];
-      for (const file of plan.files) {
-        try {
-          const downloadURL = await uploadFile(file);
-          insertImageIntoEditor(downloadURL, source.altFor(file));
-          outcomes.push({ success: true });
-        } catch (error) {
-          handleUploadError(error, source.operation, file);
-          outcomes.push({ success: false });
-        }
-      }
-
-      const { succeeded } = aggregateResults(outcomes);
-      if (succeeded > 0) {
-        toast.success(
-          succeeded === 1
-            ? '이미지가 업로드되었습니다.'
-            : `이미지 ${succeeded}장이 업로드되었습니다.`,
-          { position: 'bottom-center' },
-        );
-      }
+      await uploadAndInsertFiles(plan.files, source);
       return true;
     },
-    [insertImageIntoEditor, uploadFile],
+    [uploadAndInsertFiles],
   );
 
   const handlePaste = useCallback(
