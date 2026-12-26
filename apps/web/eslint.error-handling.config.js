@@ -7,7 +7,7 @@ import noEnumLiteralClosedValue from './eslint-local-rules/no-enum-literal-close
 import closedValueBypass from './eslint-local-rules/closed-value-bypass.js';
 
 // 결정 값 타입 이름. 새 결정 값은 여기에 추가한다.
-const CLOSED_VALUE_TYPES = ['PostVisibility'];
+const CLOSED_VALUE_TYPES = ['PostVisibility', 'BoardPermission', 'BoardAccessDenial'];
 
 // 에러 핸들링 컨벤션(docs/ERROR_HANDLING.md)의 기계 판정 규칙 전용 설정.
 // 타입 정보가 필요 없어 빠르고, 같은 입력에 같은 결과를 낸다.

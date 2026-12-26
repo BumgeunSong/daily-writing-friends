@@ -6,9 +6,9 @@ import {
   SupabaseNetworkError,
 } from '@/shared/external/supabaseClient';
 import type { Database } from '@/shared/external/database.types';
-import type { User } from '@/user/model/User';
+import { BoardPermission, type User } from '@/user/model/User';
 
-import { type BoardPermission, mapToUser, parseBoardPermission } from './user.mapper';
+import { mapToUser, parseBoardPermission } from './user.mapper';
 
 const USER_SELECT =
   'id, real_name, nickname, email, profile_photo_url, bio, phone_number, kakao_id, referrer, onboarding_complete, timezone';
@@ -99,7 +99,7 @@ export async function fetchUsersWithBoardPermissionFromSupabase(
     .from('user_board_permissions')
     .select(`user_id, board_id, permission, users!inner (${USER_SELECT})`)
     .in('board_id', boardIds)
-    .eq('permission', 'write');
+    .eq('permission', BoardPermission.WRITE);
 
   if (error) throw error;
 

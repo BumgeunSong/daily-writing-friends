@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mapUserToSupabaseUpdate } from './userMappers';
+import { BoardPermission } from '@/user/model/User';
 
 describe('mapUserToSupabaseUpdate — full mapping', () => {
   it('maps all user fields to snake_case columns', () => {
@@ -54,7 +55,7 @@ describe('mapUserToSupabaseUpdate — partial / negative cases', () => {
   it('ignores fields not in the mapping (e.g. uid, boardPermissions)', () => {
     const result = mapUserToSupabaseUpdate({
       uid: 'user-1',
-      boardPermissions: { 'board-1': 'read' },
+      boardPermissions: { 'board-1': BoardPermission.NONE },
     });
 
     expect(result).toEqual({});

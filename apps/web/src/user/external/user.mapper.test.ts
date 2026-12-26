@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { BoardPermission } from '@/user/model/User';
 import { type UserRow, mapToUser, parseBoardPermission } from './user.mapper';
 
 function makeUserRow(overrides: Partial<UserRow> = {}): UserRow {
@@ -26,18 +27,18 @@ describe('보드 권한 값을 파싱할 때', () => {
   });
 
   it("'read'를 그대로 통과시킨다", () => {
-    expect(parseBoardPermission('read')).toBe('read');
+    expect(parseBoardPermission('read')).toBe(BoardPermission.READ);
   });
 
   it("'write'를 그대로 통과시킨다", () => {
-    expect(parseBoardPermission('write')).toBe('write');
+    expect(parseBoardPermission('write')).toBe(BoardPermission.WRITE);
   });
 
   // 권한은 접근 제어 값이라, 알 수 없는 값이 write로 새면 권한이 상승한다.
-  it('알 수 없는 값은 write로 승격되지 않고 최소 권한 read로 닫혀야 한다', () => {
+  it('알 수 없는 값은 write로 승격되지 않고 읽기도 막는 NONE으로 닫혀야 한다', () => {
     vi.spyOn(Sentry, 'captureMessage').mockReturnValue('');
-    expect(parseBoardPermission('admin')).toBe('read');
-    expect(parseBoardPermission('')).toBe('read');
+    expect(parseBoardPermission('admin')).toBe(BoardPermission.NONE);
+    expect(parseBoardPermission('')).toBe(BoardPermission.NONE);
   });
 
   it('알 수 없는 값을 Sentry로 보고해 저하가 조용하지 않게 한다', () => {
@@ -45,7 +46,7 @@ describe('보드 권한 값을 파싱할 때', () => {
 
     parseBoardPermission('admin');
 
-    expect(captureMessage).toHaveBeenCalledWith('Unknown board permission value', {
+    expect(captureMessage).toHaveBeenCalledWith('Unknown BoardPermission value', {
       level: 'warning',
       extra: { raw: 'admin' },
     });
@@ -69,10 +70,10 @@ describe('users 행을 User 모델로 매핑할 때', () => {
   it('전달한 boardPermissions와 knownBuddy를 그대로 싣는다', () => {
     const knownBuddy = { uid: 'b1', nickname: 'buddy', profilePhotoURL: null };
     const user = mapToUser(makeUserRow(), {
-      boardPermissions: { board1: 'write' },
+      boardPermissions: { board1: BoardPermission.WRITE },
       knownBuddy,
     });
-    expect(user.boardPermissions).toEqual({ board1: 'write' });
+    expect(user.boardPermissions).toEqual({ board1: BoardPermission.WRITE });
     expect(user.knownBuddy).toEqual(knownBuddy);
   });
 

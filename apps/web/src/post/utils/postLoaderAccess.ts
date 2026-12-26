@@ -1,13 +1,19 @@
 import type { Post } from '@/post/model/Post';
 import { isReadableWithoutBoardAccess } from '@/post/utils/postVisibility';
 import { SupabaseNetworkError } from '@/shared/external/supabaseClient';
-import type { User } from '@/user/model/User';
+import { BoardPermission, type User } from '@/user/model/User';
 
-export type BoardAccessDenial = 'user-not-found' | 'no-permission';
+export enum BoardAccessDenial {
+  USER_NOT_FOUND = 'user-not-found',
+  NO_PERMISSION = 'no-permission',
+}
+
+// 모르는 거절 사유는 권한 없음으로 본다. 둘 다 403이라 열리는 쪽으로 새지 않는다.
+export const CLOSED_BOARD_ACCESS_DENIAL = BoardAccessDenial.NO_PERMISSION;
 
 const DENIAL_MESSAGES: Record<BoardAccessDenial, string> = {
-  'user-not-found': 'User data not found',
-  'no-permission': 'Access denied - insufficient board permissions',
+  [BoardAccessDenial.USER_NOT_FOUND]: 'User data not found',
+  [BoardAccessDenial.NO_PERMISSION]: 'Access denied - insufficient board permissions',
 };
 
 const NETWORK_ERROR_MESSAGE = '네트워크 연결을 확인하고 다시 시도해주세요.';
@@ -26,9 +32,11 @@ export function checkBoardAccess(
   userData: User | null,
   boardId: string,
 ): BoardAccessDenial | null {
-  if (!userData) return 'user-not-found';
+  if (!userData) return BoardAccessDenial.USER_NOT_FOUND;
   const permission = userData.boardPermissions?.[boardId];
-  if (permission !== 'read' && permission !== 'write') return 'no-permission';
+  if (permission !== BoardPermission.READ && permission !== BoardPermission.WRITE) {
+    return BoardAccessDenial.NO_PERMISSION;
+  }
   return null;
 }
 
@@ -43,7 +51,7 @@ export function resolveAccessDenial(
   post: Pick<Post, 'visibility'> | null,
 ): BoardAccessDenial | null {
   if (denial === null) return null;
-  if (denial === 'no-permission' && post && isReadableWithoutBoardAccess(post.visibility)) return null;
+  if (denial === BoardAccessDenial.NO_PERMISSION && post && isReadableWithoutBoardAccess(post.visibility)) return null;
   return denial;
 }
 
