@@ -117,3 +117,15 @@ describe('classifyAuthError (non-OTP kinds)', () => {
     expect(classifyAuthError({ code: 'weak_password' })).toBe('weak_password');
   });
 });
+
+describe('겹치는 입력에서도 호출처별 기존 우선순위를 유지한다', () => {
+  it('set-password mapping ignores rate-limit status', () => {
+    expect(mapSetPasswordErrorToKorean({ status: 429, code: 'weak_password' })).toBe(
+      '비밀번호가 너무 약해요. 더 복잡한 비밀번호를 사용해주세요.',
+    );
+  });
+
+  it('already-registered detection ignores a weak_password code', () => {
+    expect(isAlreadyRegisteredError({ code: 'weak_password', message: 'User already registered' })).toBe(true);
+  });
+});

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { mapToAuthUser } from './supabaseAuth';
+import { describe, it, expect, vi } from 'vitest';
+import { mapToAuthUser, toVerifyErrorCode } from './supabaseAuth';
 
 describe('mapToAuthUser', () => {
   it('maps standard Supabase user to AuthUser', () => {
@@ -81,5 +81,31 @@ describe('mapToAuthUser', () => {
   it('returns null for empty-string full_name (treated as missing)', () => {
     const user = { id: 'abc-123', user_metadata: { full_name: '' } };
     expect(mapToAuthUser(user).displayName).toBeNull();
+  });
+});
+
+describe('toVerifyErrorCode', () => {
+  it('maps rate limit and invalid/expired kinds through', () => {
+    expect(toVerifyErrorCode({ status: 429 })).toBe('rate_limit');
+    expect(toVerifyErrorCode({ status: 403, code: 'otp_expired' })).toBe('invalid_or_expired');
+  });
+
+  it('keeps old precedence: rate_limit wins over password kinds', () => {
+    expect(toVerifyErrorCode({ status: 429, code: 'weak_password' })).toBe('rate_limit');
+  });
+
+  it('sends non-OTP kinds such as already_registered to unknown, warning on the unmapped code', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(toVerifyErrorCode({ code: 'user_already_exists', message: 'User already registered' })).toBe('unknown');
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it('returns unknown without warning for code-less and null errors', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(toVerifyErrorCode(new TypeError('Failed to fetch'))).toBe('unknown');
+    expect(toVerifyErrorCode(null)).toBe('unknown');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

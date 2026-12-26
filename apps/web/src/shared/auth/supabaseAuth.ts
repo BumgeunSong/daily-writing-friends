@@ -1,7 +1,7 @@
 // eslint-disable-next-line no-restricted-imports -- 기존 위반: external/ 레이어로 이관 예정인 raw 접근
 import { getSupabaseClient } from '@/shared/external/supabaseClient';
 import { ROUTES } from '@/shared/constants/routes';
-import { classifyAuthError } from '@/shared/auth/authErrors';
+import { isAuthError } from '@/shared/auth/authErrors';
 import type { AuthUser } from '@/shared/auth/authTypes';
 import type { VerifyOtpOutcome } from '@/login/utils/verifyEmailState';
 
@@ -76,9 +76,9 @@ export async function signUpWithEmail(email: string, password: string): Promise<
 
 type VerifyErrorCode = Extract<VerifyOtpOutcome, { ok: false }>['errorCode'];
 
-function toVerifyErrorCode(error: unknown): VerifyErrorCode {
-  const kind = classifyAuthError(error);
-  if (kind === 'rate_limit' || kind === 'invalid_or_expired') return kind;
+export function toVerifyErrorCode(error: unknown): VerifyErrorCode {
+  if (isAuthError(error, 'rate_limit')) return 'rate_limit';
+  if (isAuthError(error, 'invalid_or_expired')) return 'invalid_or_expired';
   const { code, status, message } = (error ?? {}) as { code?: string; status?: number; message?: string };
   if (code) console.warn('verifyOtpForSignup: unmapped Supabase code', { code, status, message });
   return 'unknown';
