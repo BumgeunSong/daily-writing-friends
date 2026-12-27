@@ -17,12 +17,21 @@ import { turnOffWithReasons } from './eslint.turn-off-with-reasons.js';
 // 위반은 scripts/test-quality/baseline.json에 건수로 기록하고 늘면 실패시킨다.
 
 /** 테스트 영역에서 끄는 규칙. 값은 끄는 이유다. 빈 이유는 config를 로드할 때 던진다. */
-const RULES_TURNED_OFF_IN_TESTS = {};
+const RULES_TURNED_OFF_IN_TESTS = {
+  'testing-library/render-result-naming-convention':
+    '우리 render 헬퍼가 userEvent.setup() 결과를 user로 돌려주는 것을 이름만 보고 오탐하고, 버그를 막는 효과가 없다.',
+};
+
+/** describe 블록은 케이스 수만큼 길어진다. it 하나나 헬퍼가 이 줄 수를 넘으면 잡는다. */
+const MAX_LINES_PER_TEST_FUNCTION = 150;
 
 // fireEvent은 디스패치할 이벤트를 테스트가 직접 고르게 해서, 실제 조작이라면 함께 일어났을
 // 포커스·키다운·pointer 이벤트를 조용히 빠뜨린다. 컴포넌트는 안 돌아가는데 테스트만 초록이 된다.
-// recommended에 없어서 메인 config에서 옮겨 왔다.
-const EXTRA_TEST_RULES = { 'testing-library/prefer-user-event': 'error' };
+// prefer-user-event는 recommended에 없어서 메인 config에서 옮겨 왔다.
+const TEST_RULE_OVERRIDES = {
+  'testing-library/prefer-user-event': 'error',
+  'max-lines-per-function': ['warn', { max: MAX_LINES_PER_TEST_FUNCTION, skipBlankLines: true, skipComments: true }],
+};
 
 const configs = [
   js.configs.recommended,
@@ -44,8 +53,9 @@ const configs = [
       '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
     },
   },
-  { rules: { ...PROJECT_RULES, ...EXTRA_TEST_RULES } },
+  { rules: PROJECT_RULES },
   ...PROJECT_BOUNDARY_CONFIGS,
+  { rules: TEST_RULE_OVERRIDES },
   { rules: turnOffWithReasons(RULES_TURNED_OFF_IN_TESTS) },
 ];
 

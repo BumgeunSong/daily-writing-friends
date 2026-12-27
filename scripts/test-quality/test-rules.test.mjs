@@ -20,3 +20,17 @@ test('이유 없는 eslint-disable은 잡는다', async () => {
   assert.ok((await ruleIdsFor(bare)).includes('@eslint-community/eslint-comments/require-description'));
   assert.ok(!(await ruleIdsFor(described)).includes('@eslint-community/eslint-comments/require-description'));
 });
+
+const bodyOf = (lines) => Array.from({ length: lines }, (_, i) => `  const v${i} = ${i};`).join('\n');
+
+test('긴 헬퍼 함수는 잡고 임계값 안의 함수는 통과시킨다', async () => {
+  const tooLong = `function buildHelper() {\n${bodyOf(160)}\n}`;
+  const withinLimit = `function buildHelper() {\n${bodyOf(100)}\n}`;
+  assert.ok((await ruleIdsFor(tooLong)).includes('max-lines-per-function'));
+  assert.ok(!(await ruleIdsFor(withinLimit)).includes('max-lines-per-function'));
+});
+
+test('이유와 함께 끈 규칙은 실제로 꺼져 있다', async () => {
+  const renderNaming = "import { render } from '@testing-library/react';\nit('a', () => { const user = render(null); expect(user).toBeTruthy(); });";
+  assert.ok(!(await ruleIdsFor(renderNaming)).includes('testing-library/render-result-naming-convention'));
+});

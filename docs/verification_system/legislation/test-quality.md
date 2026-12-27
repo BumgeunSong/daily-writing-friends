@@ -2,8 +2,8 @@
 
 테스트가 실패를 잡는 힘을 지키는 법을 정한다.
 
-- 상태: 구조와 플러그인 recommended 적용은 확정. 끄는 규칙과 테스트 전용 규칙은 `미정`.
-- 열린 질문: recommended 중 DWF에 맞지 않아 끌 규칙, 테스트 전용 규칙 후보(테스트 안 조건문 등).
+- 상태: 구조와 플러그인 recommended 적용은 확정. 테스트 전용 규칙은 `미정`.
+- 열린 질문: 테스트 전용 규칙 후보(테스트 안 조건문 등).
 - 상위 문서: [마스터 플랜](../master-plan.md)
 - 형식: [규칙 형식](./rule-format.md)
 
@@ -37,6 +37,16 @@
 - 이유: 이유 없는 off는 왜 껐는지 아무도 모른 채 남아 규칙이 조용히 죽는다. 주석은 린트도 컴파일도 되지 않아 빠뜨려도 알 수 없다. 이유를 값으로 강제하면 끄는 일이 곧 이유를 쓰는 일이 되고, 목록 하나로 꺼진 규칙 전체를 한눈에 본다.
 - 구현체: `turnOffWithReasons`. 빈 이유가 던지는지는 `test-quality:test`가 확인한다.
 
+## 테스트에서 끄거나 완화한 규칙
+
+켜 둔 규칙이 기본이고, 아래만 다르다.
+
+- `testing-library/render-result-naming-convention`은 끈다. 우리 render 헬퍼가 `userEvent.setup()` 결과를 `user`로 돌려주는 것을 이름만 보고 오탐하고, 이 이름을 지켜서 막히는 버그가 없다. 이유는 config의 `RULES_TURNED_OFF_IN_TESTS`에 같은 문장으로 있다.
+- `max-lines-per-function`은 끄지 않고 임계값을 올린다(`MAX_LINES_PER_TEST_FUNCTION`). 이유: `describe`는 케이스 수만큼 길어지는 게 정상이라 프로덕션 기준을 그대로 대면 오탐이 쌓인다. 반대로 끄면 한 테스트나 헬퍼가 끝없이 커져도 아무도 모른다. 값은 `it` 하나와 모든 헬퍼 함수가 들어가는 선으로 정했고, 넘는 `describe`는 기준선에 담아 늘지 못하게 한다.
+- `no-empty-function`, `no-non-null-assertion`을 포함한 나머지 규칙은 프로덕션과 같은 수준으로 켠다.
+
+끄는 규칙을 더하려면 `RULES_TURNED_OFF_IN_TESTS`에 이유와 함께 적는다. 임계값을 바꾸면 기준선도 같이 갱신한다.
+
 ## eslint-disable는 이유를 적는다
 
 테스트 영역에서 `eslint-disable`을 쓰려면 `-- 이유`를 적어야 하고, 규칙 이름 없는 전체 disable은 막는다. 더 이상 필요 없는 disable은 오류다.
@@ -54,6 +64,5 @@
 
 ## 아직 정하지 않은 것
 
-- 플러그인 recommended 중 끌 규칙. 켠 상태의 규칙별 위반 건수를 보고 정한다.
 - 테스트 전용 규칙 후보. 결정적으로 판정되는 것만 넣는다. 의미 판단이 필요한 규칙은 넣지 않는다.
 - admin, mcp, Edge Functions, 루트 e2e `tests/`의 테스트로 영역을 넓힐지.
