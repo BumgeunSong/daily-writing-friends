@@ -1,4 +1,4 @@
-import { Mail } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAuth } from '@/shared/hooks/useAuth';
@@ -60,7 +60,9 @@ export function NewsletterMenuRow() {
       <Mail className="size-5 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-col items-start gap-1 py-2">
         <span className="break-keep text-base text-foreground">{LABEL}</span>
-        {state === 'check-email' ? <Badge variant="secondary">이메일 확인 필요</Badge> : null}
+        {state === 'check-email' ? (
+          <AlertTriangle className="size-4 text-orange-500" role="img" aria-label="이메일 확인 필요" />
+        ) : null}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {state === 'register-email' ? (
@@ -79,12 +81,23 @@ export function NewsletterMenuRow() {
           </Badge>
         ) : null}
         {state === 'switch-on' || state === 'switch-off' ? (
-          <Switch
-            checked={state === 'switch-on'}
-            disabled={isSaving}
-            onCheckedChange={toggle}
-            aria-label={LABEL}
-          />
+          <>
+            <Switch
+              checked={state === 'switch-on'}
+              disabled={isSaving}
+              onCheckedChange={toggle}
+              aria-label={LABEL}
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 text-muted-foreground"
+              aria-label="받을 이메일 변경"
+              onClick={() => navigate(ROUTES.NEWSLETTER_EMAIL)}
+            >
+              <ChevronRight className="size-5" />
+            </Button>
+          </>
         ) : null}
       </div>
     </div>
