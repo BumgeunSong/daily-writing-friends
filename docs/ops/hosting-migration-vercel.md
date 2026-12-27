@@ -125,3 +125,13 @@ GoDaddy에서 apex `A`와 `www CNAME`의 TTL을 600에서 300으로 낮춘다(Go
 - `firebase-hosting-merge.yml`은 그대로다. 베이킹 기간(최소 1주) 동안 두 곳에 이중 배포한다.
 - Vercel CLI는 프리뷰 검증에 쓴 `69.1.0`으로 고정했다.
 - `vercel build`가 `vercel.json`(rewrite, 헤더)을 따르고 Vite 빌드 안에서 Sentry 플러그인이 도는 것은 로컬에서 확인했다. Actions 러너에서의 첫 실행은 secrets 등록 뒤 `workflow_dispatch`로 확인한다(기본 브랜치에 파일이 있어야 dispatch가 된다).
+
+## 배포 건수 절감 (Hobby 일일 한도)
+
+Hobby 팀은 API 배포가 24시간에 100건으로 제한된다. `daily-writing-friends-admin`과 `daily-writing-friends-mcp`는 Git 연동이라 main 머지와 PR push마다 빌드된다. 취소된 빌드도 건수에 들어간다.
+
+- 두 프로젝트의 "영향받은 프로젝트만 배포" 설정(`enableAffectedProjectsDeployments`)은 이미 켜져 있다. 그래도 문서만 바꾼 main 커밋이 빌드됐다. 그래서 각 앱의 `vercel.json`에 `ignoreCommand`를 둔다.
+- `ignoreCommand`는 직전 커밋과 비교해 앱 디렉터리, 루트 `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package.json`, `.npmrc`, `packages/`에 변경이 없으면 빌드를 건너뛴다(종료 코드 0). 비교가 실패하면(얕은 클론에 `HEAD^`가 없을 때 등) 0이 아니므로 빌드한다. 의존 경로를 늘릴 때는 두 파일을 같이 고친다.
+- `HEAD^`와 `HEAD`만 비교한다. main은 squash 머지만 허용하므로 main에서는 커밋 하나가 변경 전체다. PR 브랜치에서 여러 커밋을 한 번에 push하면 마지막 커밋만 본다. 앞 커밋이 앱을 바꿨고 마지막이 안 바꿨으면 프리뷰가 건너뛰어진다. production에는 영향이 없다.
+- `vercel-web-deploy.yml`은 `apps/web`, `packages`, 루트 의존 파일, 이 workflow 파일이 바뀐 main push에서만 돈다. 걸러진 push는 run이 만들어지지 않아 실패로 보이지 않는다. `workflow_dispatch`는 그대로다.
+- Firebase Hosting 배포(`firebase-hosting-merge.yml`)는 GitHub Actions에서 Firebase로 올리므로 Vercel 배포 건수와 무관하다. 변경하지 않았다.

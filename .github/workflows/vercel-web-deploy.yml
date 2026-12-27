@@ -3,6 +3,16 @@ name: Deploy web to Vercel
   push:
     branches:
       - main
+    # Hobby caps API deployments per day, and most main pushes touch only docs or
+    # other apps. A filtered-out push creates no run at all, so nothing shows red.
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .npmrc
+      - .github/workflows/vercel-web-deploy.yml
   workflow_dispatch:
 # Same ordering rule as the Firebase deploy: a slow earlier run must not finish
 # after a later merge and replace newer code. Queue instead of cancel.
