@@ -8,7 +8,7 @@ PR이 머지 전에 구현 worker와 독립된 verifier에게 검증받고, 실�
 
 - 모니터링봇은 QA가 필요한 PR을 감지해 QA봇에 넘긴다. 검증하지 않는다.
 - QA봇은 넘겨받은 PR마다 verifier worker를 띄운다. 검증하지 않는다.
-- verifier worker는 로컬에서 검증하고 본문 `## 검증` 표를 채운다. 코드를 고치지 않는다.
+- verifier worker는 로컬에서 검증하고 본문 `## 증적` 표를 채운다. 코드를 고치지 않는다.
 - 구현 worker는 PR을 열고 ready to merge까지 소유한다. 검증하지 않는다.
 - owner는 3회 안에 풀리지 않은 PR과 머지를 결정한다.
 
@@ -61,7 +61,7 @@ diff를 받지 못한 PR은 `decide`가 `nativeOsChecked: false`를 돌려준다
 
 verifier 절차는 [pr-verifier 스킬](../.agents/skills/pr-verifier/SKILL.md)이 정한다.
 
-- 통과하면 본문 `## 검증` 표와 컨벤션 판정표를 채우고 끝낸다.
+- 통과하면 본문 `## 증적` 표와 컨벤션 판정표를 채우고 끝낸다.
 - 실패하면 PR에 마커 `<!-- qa-feedback -->`가 붙은 코멘트를 남기고 같은 내용을 구현 worker에게 직접 보낸다. 마커 코멘트 수가 수정 루프 횟수의 단일 출처다. 별도 카운터가 없어 봇이 재시작돼도 횟수가 유지된다.
 - 구현 worker가 고쳐 push하고 모니터링봇에 알리면 감지 단계가 다시 돈다.
 
