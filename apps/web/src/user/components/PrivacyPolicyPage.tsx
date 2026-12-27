@@ -16,9 +16,9 @@ function TransferTable() {
   return (
     <dl className="overflow-hidden rounded-lg border border-border/50 bg-card">
       {TRANSFER_ROWS.map(([label, value]) => (
-        <div key={label} className="flex flex-col gap-1 border-b border-border/30 px-4 py-3 last:border-b-0 sm:flex-row sm:gap-4">
+        <div key={label} className="flex flex-col gap-1 border-b border-border/30 px-4 py-3 last:border-b-0 sm:flex-row sm:items-baseline sm:gap-4">
           <dt className="shrink-0 text-sm font-medium text-muted-foreground sm:w-32">{label}</dt>
-          <dd className="text-base text-foreground">{value}</dd>
+          <dd className="text-pretty text-base text-foreground">{value}</dd>
         </div>
       ))}
     </dl>
