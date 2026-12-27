@@ -1,6 +1,6 @@
 # Sentry 정리 보고 (2026-12-12)
 
-조직 `bumgeun-song`, 프로젝트 `daily-writing-friends`. Sentry에 접근할 수 없어 아래는 오너가 전달한 사실과 repo 기준이다. 그 밖은 "확인 못 함"으로 적는다.
+조직 `bumgeun-song`, 프로젝트 `daily-writing-friends`.
 
 ## 원칙
 
@@ -18,6 +18,7 @@
 | 이슈 | 처리 |
 |---|---|
 | WZ, X7, SQ, WM, X0, X5, X1, X6, XA, X8, X9, WK (12건, 개발 환경 전용) | ignored forever |
+| XB, XC, XD, XF (4건, 2026-12-27 오너 승인) | ignored (until escalating). 2026-12-13 로컬 E2E가 만든 개발 환경 이벤트(localhost, HeadlessChrome, @test.local)이고 production이 아니다 |
 | X4 | resolved |
 | WP (likes RLS) | resolved |
 | XJ (알 수 없는 post visibility 값) | 2026-12-25 다음 릴리스에서 resolved |
@@ -31,6 +32,7 @@ XJ는 공개 범위 마이그레이션 뒤에도 캐시된 옛 클라이언트 �
 - #851: view transition 에러를 무시한다.
 - #852: 개발 환경에서 Sentry를 끄고 environment를 production으로 고정했다.
 - #867: WG/WF 캡처에 이미지 디코드 진단을 추가했다.
+- #919: XB, XC, XD, XF를 살피다 찾은 실제 production 결함을 고쳤다. 이미 대기 명단에 있는 사용자가 다음 기수 폼을 다시 제출하면 에러 토스트가 떴다. upsert가 `onConflict: board_id,user_id` 와 `ignoreDuplicates` 를 쓴다. 개발 환경 전용 이슈도 실제 production 결함을 가리킬 수 있다. 닫기 전에 해당 코드 경로를 먼저 읽는다.
 - #868: Sentry 릴리스를 배포에 연결했다. 세부는 [quality-loop.md](./quality-loop.md) 의 릴리스 절을 따른다.
 
 ## 확인 결과
