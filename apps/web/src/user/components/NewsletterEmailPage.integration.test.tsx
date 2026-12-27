@@ -120,6 +120,20 @@ describe('NewsletterEmailPage', () => {
     expect(screen.getByRole('textbox', { name: '새로 받을 이메일' })).toBeInTheDocument();
   });
 
+  it('메일 발송 실패(502)는 다시 시도 안내를 보이고 폼을 닫지 않는다', async () => {
+    seedReads();
+    server.use(http.post(FUNCTION_URL, () => HttpResponse.json({ error: 'mail_failed' }, { status: 502 })));
+    renderPage();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: /alice@test\.local/ }, FIRST_PAINT));
+    await user.type(screen.getByRole('textbox', { name: '새로 받을 이메일' }), 'new@test.local');
+    await user.click(screen.getByRole('button', { name: '확인 메일 보내기' }));
+
+    expect(await screen.findByText('메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요', undefined, FIRST_PAINT)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '새로 받을 이메일' })).toBeInTheDocument();
+  });
+
   it('이메일이 없으면 등록 안내와 경고 아이콘을 보인다', async () => {
     seedReads({ email: '', status: '' });
     renderPage();

@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { buildEmailChangeMail } from '../_shared/emailChangeMessage.ts';
-import { createMailer, smtpConfigFromEnv } from '../_shared/mailer.ts';
+import { createMailer, describeSendError, smtpConfigFromEnv } from '../_shared/mailer.ts';
 import { messageConfigFromEnv } from '../_shared/newsletterMessage.ts';
 import { handleRequest, json, REJECTED_OUTCOMES, type RequestResult } from './_handler.ts';
 
@@ -60,8 +60,14 @@ serve(async (req) => {
         if (error) throw error;
       },
       sendConfirmation: async (input) => {
-        mailer = createMailer(smtpConfigFromEnv(env));
-        await mailer.send(await buildEmailChangeMail(input, config, Math.floor(Date.now() / 1000)));
+        try {
+          mailer = createMailer(smtpConfigFromEnv(env));
+          await mailer.send(await buildEmailChangeMail(input, config, Math.floor(Date.now() / 1000)));
+          return 'sent';
+        } catch (err) {
+          console.error('newsletter-email-change: mail send failed', describeSendError(err));
+          return 'failed';
+        }
       },
     });
   } catch (err) {

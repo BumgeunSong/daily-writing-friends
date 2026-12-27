@@ -24,7 +24,7 @@ function makeDeps(overrides: Partial<HandlerDeps> = {}, result?: RequestResult) 
     },
     sendConfirmation: (input) => {
       sent.push(input);
-      return Promise.resolve();
+      return Promise.resolve('sent');
     },
     ...overrides,
   };
@@ -41,6 +41,21 @@ Deno.test('request sends one confirmation to the new address', async () => {
   assertEquals(await res.json(), { outcome: 'sent', email: 'new@example.com' });
   assertEquals(requested, [[USER, 'new@example.com']]);
   assertEquals(sent, [{ to: 'new@example.com', userId: USER, requestId: REQUEST_ID }]);
+});
+
+Deno.test('mail delivery failure is a 502, and a failed new request leaves no pending change', async () => {
+  const { deps, sent, canceled } = makeDeps({ sendConfirmation: () => Promise.resolve('failed') });
+  const res = await handleRequest(post({ action: 'request', email: 'new@example.com' }), deps);
+  assertEquals(res.status, 502);
+  assertEquals(await res.json(), { error: 'mail_failed' });
+  assertEquals(sent.length, 0);
+  assertEquals(canceled, [USER]);
+});
+
+Deno.test('a failed resend keeps the pending change', async () => {
+  const { deps, canceled } = makeDeps({ sendConfirmation: () => Promise.resolve('failed') });
+  assertEquals((await handleRequest(post({ action: 'resend' }), deps)).status, 502);
+  assertEquals(canceled, []);
 });
 
 Deno.test('resend reuses the pending address', async () => {
