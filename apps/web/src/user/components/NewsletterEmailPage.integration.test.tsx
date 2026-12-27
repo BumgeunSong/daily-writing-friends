@@ -32,7 +32,7 @@ vi.mock('@/shared/hooks/useAuth', async () => {
 /** 첫 렌더는 지연 import와 조회가 겹쳐 느릴 수 있어 첫 조회 대기는 기본값보다 길게 둔다. */
 const FIRST_PAINT = { timeout: 8000 };
 
-const DEFECT_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해주세요. 그래도 문제가 계속되면 주인장에게 알려주세요';
+const DEFECT_MESSAGE = '잠시 문제가 생겼어요. 문제가 계속되면 운영자에게 알려주세요';
 
 function seedReads({ email = 'alice@test.local', status = 'subscribed', pending = null as string | null } = {}) {
   server.use(

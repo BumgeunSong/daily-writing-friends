@@ -1,5 +1,6 @@
 import { AlertTriangle, ChevronRight, Mail } from 'lucide-react';
 import { toast } from 'sonner';
+import { NO_ACTION_ERROR_MESSAGE } from '@/shared/constants/errorMessages';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { useNavigate } from '@/shared/navigation';
@@ -7,7 +8,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import { useNewsletterState, useSetNewsletterSubscription } from '@/user/hooks/useNewsletterSubscription';
-import { NEWSLETTER_DEFECT_MESSAGE, resolveNewsletterRow } from '@/user/utils/newsletter';
+import { resolveNewsletterRow } from '@/user/utils/newsletter';
 
 const ROW_CLASS = 'flex min-h-14 w-full items-center gap-3 border-b border-border/30 px-4';
 const LABEL = '매글프 뉴스레터 구독하기';
@@ -51,7 +52,7 @@ export function NewsletterMenuRow() {
           if (result === 'blocked') return;
           toast.success(subscribed ? '이제 뉴스레터를 보내 드릴게요' : '수신을 거부했어요', { position: 'bottom-center' });
         },
-        onError: () => toast.error(NEWSLETTER_DEFECT_MESSAGE, { position: 'bottom-center' }),
+        onError: () => toast.error(NO_ACTION_ERROR_MESSAGE, { position: 'bottom-center' }),
       },
     );
 
@@ -65,7 +66,7 @@ export function NewsletterMenuRow() {
         ) : null}
         {state === 'error' ? (
           <p role="alert" className="break-keep text-[13px] leading-relaxed text-muted-foreground">
-            {NEWSLETTER_DEFECT_MESSAGE}
+            {NO_ACTION_ERROR_MESSAGE}
           </p>
         ) : null}
       </div>

@@ -17,7 +17,7 @@ import { withProviders } from '@/test/utils/withProviders';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? 'http://localhost:54321';
 const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/newsletter-subscription`;
-const DEFECT_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해주세요. 그래도 문제가 계속되면 주인장에게 알려주세요';
+const DEFECT_MESSAGE = '잠시 문제가 생겼어요. 문제가 계속되면 운영자에게 알려주세요';
 const FIRST_PAINT = { timeout: 8000 };
 
 function renderPage() {

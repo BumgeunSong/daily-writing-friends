@@ -1,10 +1,10 @@
+import { NO_ACTION_ERROR_MESSAGE } from '@/shared/constants/errorMessages';
 import { ROUTES } from '@/shared/constants/routes';
 import { useNoIndexMeta } from '@/shared/hooks/useNoIndexMeta';
 import { useNavigate, useSearchParams } from '@/shared/navigation';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { NewsletterLinkCard } from '@/user/components/NewsletterLinkCard';
 import { useNewsletterLink } from '@/user/hooks/useNewsletterLink';
-import { NEWSLETTER_DEFECT_MESSAGE } from '@/user/utils/newsletter';
 
 /** 메일 본문의 "수신 거부" 링크가 여는 공개 페이지. 버튼 한 번으로 끝나고, 다시 구독할 수 있다. */
 export default function NewsletterUnsubscribePage() {
@@ -20,7 +20,7 @@ export default function NewsletterUnsubscribePage() {
     busy: isSubmitting,
     onClick: () => void submit('resubscribe'),
   };
-  const retryLine = hasActionError ? NEWSLETTER_DEFECT_MESSAGE : undefined;
+  const retryLine = hasActionError ? NO_ACTION_ERROR_MESSAGE : undefined;
 
   switch (view) {
     case 'loading':
@@ -95,7 +95,7 @@ export default function NewsletterUnsubscribePage() {
         <NewsletterLinkCard
           badge="mail"
           title="링크를 확인하지 못했어요"
-          description={NEWSLETTER_DEFECT_MESSAGE}
+          description={NO_ACTION_ERROR_MESSAGE}
           actions={[{ label: '다시 시도', variant: 'outline', onClick: reload }]}
         />
       );

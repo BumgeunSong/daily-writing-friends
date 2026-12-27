@@ -1,6 +1,7 @@
 import { AlertTriangle, ChevronLeft, Clock, Mail, RotateCw, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { NO_ACTION_ERROR_MESSAGE } from '@/shared/constants/errorMessages';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { useNavigate } from '@/shared/navigation';
@@ -11,7 +12,6 @@ import { cn } from '@/shared/utils/cn';
 import type { EmailChangeCommand } from '@/user/external/newsletterEmail.api';
 import { useEmailChangeCommand, usePendingEmailChange } from '@/user/hooks/useNewsletterEmailChange';
 import { useNewsletterState } from '@/user/hooks/useNewsletterSubscription';
-import { NEWSLETTER_DEFECT_MESSAGE } from '@/user/utils/newsletter';
 import {
   isPlausibleEmail,
   isSameEmail,
@@ -124,7 +124,7 @@ export default function NewsletterEmailPage() {
       <div className="min-h-screen bg-background">
         {header}
         <div className="space-y-3 px-4 py-8 text-center">
-          <p className="break-keep text-sm text-muted-foreground">{NEWSLETTER_DEFECT_MESSAGE}</p>
+          <p className="break-keep text-sm text-muted-foreground">{NO_ACTION_ERROR_MESSAGE}</p>
           <Button variant="outline" className="h-11" onClick={() => void Promise.all([state.refetch(), pending.refetch()])}>
             다시 시도
           </Button>
@@ -153,7 +153,7 @@ export default function NewsletterEmailPage() {
         if (outcome === 'sent' || outcome === 'canceled') onSuccess();
         else toast.error(requestFailureMessage(outcome), TOAST);
       },
-      onError: () => toast.error(NEWSLETTER_DEFECT_MESSAGE, TOAST),
+      onError: () => toast.error(NO_ACTION_ERROR_MESSAGE, TOAST),
     });
 
   const requestChange = (email: string) =>
