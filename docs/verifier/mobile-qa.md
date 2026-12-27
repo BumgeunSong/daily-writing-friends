@@ -32,7 +32,7 @@
 | 스크린샷, 영상 | 된다 (`adb screenrecord`) | 된다 (`simctl io recordVideo`) |
 | 재생 스크립트 | `flows/editor-multi-image.android.ad`, 29단계. 연속 3회 통과 | `flows/editor-multi-image.ios.ad`, 38단계. iOS 27.3에서 연속 3회 통과 |
 
-iOS는 처음에 막혔다. agent-device의 iOS 러너는 Xcode 16 이상 형식이라 Xcode 15.0에서 빌드가 실패했다. Xcode 27.3과 iOS 27.3 런타임으로 올린 뒤 러너가 빌드되고 재생이 통과한다. 러너 첫 빌드는 오래 걸린다. `run.sh ios`는 로그인 `open`에 `--timeout 600000`을 줘서 그 안에 끝나게 한다. 직접 `open`을 부르면 첫 호출이 요청 시간 초과로 끝날 수 있고, 그때는 `snapshot -i`를 한 번 더 부르면 이어진다.
+iOS는 처음에 막혔다. agent-device의 iOS 러너는 Xcode 16 이상 형식이라 Xcode 15.0에서 빌드가 실패했다. Xcode 27.3과 iOS 27.3 런타임으로 올린 뒤 러너가 빌드되고 재생이 통과한다. 러너 첫 빌드는 오래 걸린다. `run.sh ios`는 `replay`에 `--timeout 600000`을 줘서 그 안에 끝나게 한다.
 
 iOS 시나리오에서 알아 둘 것이다.
 
@@ -43,7 +43,7 @@ iOS 시나리오에서 알아 둘 것이다.
 - 로그인 필드는 접근성 이름이 달라서 `id=` 선택자가 안 먹는다. `role="textfield" label="이메일"`로 잡고, 비밀번호는 키보드 `Next`를 누른 뒤 `label="비밀번호" editable=true`로 채운다. 입력 전에 10초를 둔다. 하이드레이션 전에 눌러 폼이 일반 제출되면 `127.0.0.1`로 이동해 빈 화면이 된다.
 - 로그인 뒤 "암호 저장" 시트가 뜨면 뒤 단계를 가린다. `run.sh`가 시뮬레이터의 Safari 자동 완성 설정을 꺼서 막는다.
 - 이전 실행의 로그인 세션이 남으면 `/login`이 게시판으로 바로 넘어간다. `run.sh`가 시뮬레이터를 끈 상태에서 Safari 사이트 데이터를 지운다. `simctl erase`는 쓰지 않는다. 지우고 나면 Safari가 시작 페이지에 머물고 부팅 부하도 크다.
-- 제목은 좌표로 채운다(`press 125 166` 뒤 `fill 125 166`). 402x874 기준이다.
+- 제목은 좌표로 채운다(`press 125 166` 뒤 `fill 125 166`). 402x874 기준이다. Android의 제목(`fill 540 540`)과 비밀번호 저장 말풍선을 닫는 `swipe 540 360 540 100`은 1080x2400 기준이다.
 - 선택기가 열릴 때 로딩 화면이 몇 초 보인다. `Collections` 탭이 보일 때까지 기다린다.
 - 부하가 크면 iOS가 실패한다. 호스트 load average가 100을 넘자 러너가 스냅샷을 끝내지 못해 `wait`가 시간 초과로 끝났다. 화면은 정상이었다. 통과 3회는 부하가 낮을 때였다. 실행 전에 `uptime`을 본다.
 - iOS 17.0 시뮬레이터(iPhone 15)는 같은 환경에서 로그인 페이지 열기가 실패했고 원인은 조사하지 못했다. 확인한 기본 대상은 iOS 27.3이다.
@@ -69,12 +69,11 @@ Android SDK에 `cmdline-tools`가 없어 `sdkmanager`와 `avdmanager`를 못 썼
 
 ```sh
 supabase start   # 이미 떠 있으면 생략
-cd apps/web
-VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=<로컬 anon 키> npx vite build
-npx vite preview --port 5174 --strictPort --host
+scripts/qa-mobile/build-web.sh
+cd apps/web && npx vite preview --port 5174 --strictPort
 ```
 
-`.env`가 운영 Supabase를 가리키는 경우가 있다. 위처럼 환경변수를 `build` 명령에 직접 넘겨 로컬로 덮어쓴다. 번들에 로컬 주소가 박히므로 `preview`에는 넘길 필요가 없다. `run.sh`는 서빙 중인 번들에 `http://127.0.0.1:54321`이 있는지 확인하고, 없으면 멈춘다.
+`build-web.sh`는 로컬 Supabase 키를 `supabase status`에서 읽어 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 명령에 직접 넘긴다. `.env`가 운영 Supabase를 가리키는 경우가 있어서다. 같은 명령에 `VITE_SENTRY_DISABLED=true`도 넘긴다. 프로덕션 빌드는 Sentry를 켜므로 이 값이 없으면 QA 실행이 운영 Sentry에 이벤트를 쌓는다. 번들에 로컬 주소가 박히므로 `preview`에는 환경변수를 넘길 필요가 없다. `run.sh`는 서빙 중인 번들에 `http://127.0.0.1:54321`이 있고 `.supabase.co`가 없는지 확인하고, 아니면 멈춘다.
 
 시드는 `scripts/seed-e2e-users.ts`와 `scripts/seed-e2e-domain.ts`가 이미 한다. 계정 `e2e@example.com`이 게시판 `e2e-test-board`에 쓰기 권한을 갖는다. 이번 시나리오를 위해 추가한 시드는 없다.
 
@@ -116,7 +115,7 @@ scripts/qa-mobile/run.sh ios       # 부팅, 시드, 로그인, 시나리오, �
 - **선택기 타일 라벨은 `<MediaStore _id> <날짜>`다.** 파일 이름이 아니다. 같은 화면에 라벨이 같은 타일은 없지만 `_id`는 실행마다 다를 수 있어서 `run.sh`가 `_id`를 읽어 `AD_VAR_PHOTO_1..3`으로 넘긴다. 좌표 탭은 타일 배치가 바뀌어 2장만 골라지는 일이 있었다.
 - **ref는 액션마다 만료된다.** 한 번 누르면 이전 스냅샷의 `@e`는 못 쓴다. 선택자를 쓴다.
 - **재생이 끝난 뒤 세션이 남는다.** `.ad` 끝에 `close`가 없으면 임시 daemon이 장치를 계속 점유해 다음 실행이 `DEVICE_IN_USE`로 막힌다. 스크립트 끝에 `close`를 둔다.
-- **`agent-device devices`에 실기기가 섞여 나온다.** owner의 실제 iPhone이 목록에 있다. 명령에는 항상 시뮬레이터 `--udid`나 에뮬레이터 `--serial`을 지정한다.
+- **`agent-device devices`에 실기기가 섞여 나온다.** owner의 실제 iPhone이 목록에 있다. 명령에는 항상 시뮬레이터 `--udid`나 에뮬레이터 `--serial`을 지정한다. `run.sh`는 `emulator-*`가 아닌 `QA_SERIAL`을 거부한다(`pm clear`가 Chrome 데이터를 지우기 때문이다). iOS는 `QA_SIM_NAME`이 같은 시뮬레이터가 둘이면 첫 번째를 고르고, 선택한 시뮬레이터를 끄고 Safari 사이트 데이터를 지운다. 작업 중인 기기를 가리키지 않게 한다.
 
 ## 한계
 
