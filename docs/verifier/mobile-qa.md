@@ -7,28 +7,37 @@
 ## 결론
 
 | | Android 에뮬레이터 Chrome | iOS 시뮬레이터 Safari |
-|---|---|---|
-| 시스템 선택기가 스냅샷에 보이는가 | 보인다 | 확인 못 함 |
+| 시스템 선택기가 스냅샷에 보이는가 | 보인다 | 보인다 (PHPicker, 사진이 `image` 노드) |
+| 여러 장 선택 | 된다 (접근성 선택자) | 된다 (ref 탭, 노드에 `[selected]`). 재생 스크립트는 좌표 탭 |
 | 여러 장 선택 | 된다 (접근성 선택자) | 확인 못 함 |
 | 사진 시드 | 된다 (`adb push` + 미디어 스캔) | 된다 (`simctl addmedia`) |
-| 권한 부여 | 된다 (`adb shell pm grant`) | 된다 (`simctl privacy grant photos`) |
-| 업로드 3장 단언 | 된다 (토스트 문구 + 로컬 Storage 객체 3개) | 못 한다 |
-| 스크린샷, 영상 | 된다 | 스크린샷만 된다 |
+| 업로드 3장 단언 | 된다 (토스트 문구 + 로컬 Storage 객체 3개) | 된다 (같은 방식) |
+| 스크린샷, 영상 | 된다 (`adb screenrecord`) | 된다 (`simctl io recordVideo`) |
+| 재생 스크립트 | `flows/editor-multi-image.android.ad`, 14단계. 연속 3회 통과 | `flows/editor-multi-image.ios.ad`, 18단계. iOS 27.3에서 연속 3회 통과 |
 | 재생 스크립트 | `flows/editor-multi-image.android.ad`, 14단계. 연속 두 번 통과했다 | 없음 |
 
-iOS가 막힌 이유는 한 가지다. agent-device의 iOS 러너는 XCUITest 프로젝트인데, Xcode 16 이상 형식(`objectVersion = 77`, synchronized group)이다. 이 머신의 Xcode는 15.0이라 `xcodebuild build-for-testing`이 `project is damaged`로 실패한다. 0.5.5, 0.7.22, 0.10.3, 0.14.0, 0.22.15를 모두 확인했고 같았다. 탭을 보내는 수단이 러너뿐이라 Safari를 열고 스크린샷을 찍는 것 너머로 못 간다.
+iOS는 처음에 막혔다. agent-device의 iOS 러너는 Xcode 16 이상 형식이라 Xcode 15.0에서 빌드가 실패했다. Xcode 27.3과 iOS 27.3 런타임으로 올린 뒤 러너가 빌드되고 재생이 통과한다. 러너 첫 빌드는 오래 걸려 첫 `open`이 요청 시간 초과로 끝난다. 그 뒤 `snapshot`을 한 번 더 부르면 이어진다. `run.sh ios`는 `--timeout 600000`을 준다.
+
+iOS 시나리오에서 알아 둘 것이다.
+
+- 이미지 버튼을 누르면 Safari가 시트(사진 보관함, 사진 찍기, 파일 선택)를 띄운다. 사진 보관함을 눌러야 PHPicker가 열린다. 시트 항목은 `role=cell`로 잡는다(같은 라벨이 `collection`에도 있어 모호하다).
+- 선택기에 기본 사진이 같이 있다. 시드한 3장이 가장 최근이라 첫 줄 3칸에 온다. 라벨이 모두 `Photo, <날짜>`라 같아서 재생은 좌표 탭(66,207), (201,207), (336,207)을 쓴다. 이 좌표는 iPhone 18 Pro(402x874) 기준이다.
+- 툴바 이미지 버튼은 화면 밖이다. `swipe`는 안 먹고 `gesture pan 340 748 -300 0 600`이 먹는다.
+- 웹 내용은 느리게 뜬다. `open` 뒤 5초를 두고 `Italic`을 60초까지 기다린다. 버튼을 누르기 전에도 2초를 둬야 시트가 안정적으로 뜬다.
+- 선택기가 열릴 때 로딩 화면이 몇 초 보인다. `Collections` 탭이 보일 때까지 기다린다.
+- iOS 17.0 시뮬레이터(iPhone 15)는 같은 환경에서 로그인 페이지 열기가 실패했고 원인은 조사하지 못했다. 확인한 기본 대상은 iOS 27.3이다.
 
 도구 판정은 이렇다.
 
 - Android는 agent-device로 충분하다.
-- iOS는 Xcode를 올리면 같은 도구로 풀릴 가능성이 높다. 올리기 전에는 판정할 수 없다.
-- Maestro, Appium은 iOS에서 같은 XCUITest 제약을 받는다. Maestro는 자체 드라이버를 쓰므로 Xcode 15에서 도는지 따로 확인해야 한다. 지금은 설치하지 않았다.
+- iOS도 Xcode 16 이상이면 agent-device로 충분하다.
+- Maestro와 Appium은 필요하지 않았다. 설치하지 않았다.
 
 ## 환경 (스파이크에서 쓴 값)
 
 - agent-device 0.22.15, `@agent-device/replay` 0.22.15 플러그인(`.ad` 재생에 필요하다). 스파이크는 이 버전에서만 확인했다. `npm i -g agent-device@0.22.15`와 `agent-device plugins add @agent-device/replay`로 맞춘다.
 - Android: system image `android-34;google_apis;arm64-v8a` r14, AVD `dwf-qa-android`(Pixel 6 해상도 1080x2400, 램 3GB), Chrome 113.
-- iOS: Xcode 15.0, iOS 17.0 런타임, 시뮬레이터 `dwf-qa-ios`(iPhone 15).
+- iOS: Xcode 27.3, iOS 27.3 런타임, 시뮬레이터 iPhone 18 Pro(402x874). 새 기기는 만들지 않고 기본 제공 기기를 쓴다.
 - 로컬 Supabase와 `apps/web` dev 서버(5174). 운영 DB와 운영 서비스는 쓰지 않는다.
 
 Android SDK에 `cmdline-tools`가 없어 `sdkmanager`와 `avdmanager`를 못 썼다. system image zip을 `dl.google.com`에서 받아 체크섬을 맞춘 뒤 `~/Library/Android/sdk/system-images/`에 풀고 `~/.android/avd/dwf-qa-android.avd/config.ini`를 직접 만들었다. `cmdline-tools`를 설치하면 이 절차는 필요 없다.
@@ -49,7 +58,7 @@ VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=<로컬 anon 키
 
 ```sh
 scripts/qa-mobile/run.sh android   # 부팅, 사진 시드, 연결, 로그인, 시나리오, 영상, Storage 단언
-scripts/qa-mobile/run.sh ios       # 부팅, 시드, 로그인, 에디터 열기, 스크린샷 (탭은 못 한다)
+scripts/qa-mobile/run.sh ios       # 부팅, 시드, 로그인, 시나리오, 영상, Storage 단언 (QA_SIM_NAME 또는 QA_IOS_UDID로 기기 지정)
 ```
 
 `run.sh android`가 하는 일이다.
@@ -94,8 +103,8 @@ scripts/qa-mobile/run.sh ios       # 부팅, 시드, 로그인, 에디터 열기
 
 ## 보완안
 
-- iOS를 풀려면 Xcode 16 이상이 필요하다. 가장 직접적이다.
-- Xcode를 못 올리면 Maestro를 시험한다. 자체 iOS 드라이버를 쓰므로 Xcode 15에서 도는지부터 본다. `.ad`를 Maestro YAML로 내보내는 `replay export`가 있어 시나리오를 옮기기 쉽다.
+- iOS 좌표 탭이 흔들리면 시드 사진을 별도 앨범에 두고 앨범 화면에서 고르는 방식을 시험한다.
+- Maestro는 `.ad`를 YAML로 내보내는 `replay export`가 있어 옮기기 쉽다. 지금은 필요 없다.
 - Appium(XCUITest 드라이버 + WebDriverAgent)은 설치와 설정이 가장 무겁다. 위 둘이 안 될 때 쓴다.
 - 실기기 확인은 owner 수동이다. 시뮬레이터 증적은 그것을 대신하지 않는다.
 

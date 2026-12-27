@@ -11,7 +11,7 @@ SUPABASE_PORT=54321
 AVD="${QA_AVD:-dwf-qa-android}"
 SERIAL="${QA_SERIAL:-emulator-5554}"
 export ANDROID_SERIAL="$SERIAL"
-SIM_NAME="${QA_SIM_NAME:-dwf-qa-ios}"
+SIM_NAME="${QA_SIM_NAME:-iPhone 18 Pro}"
 CHROME=com.android.chrome
 ANDROID_SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export PATH="$PATH:$ANDROID_SDK/platform-tools:$ANDROID_SDK/emulator"
@@ -117,24 +117,45 @@ run_android() {
 }
 
 ios_udid() {
-  xcrun simctl list devices | awk -v n="$SIM_NAME" '$0 ~ n {gsub(/[()]/,"",$0); for(i=1;i<=NF;i++) if ($i ~ /^[0-9A-F-]{36}$/) {print $i; exit}}'
+  [ -n "${QA_IOS_UDID:-}" ] && { echo "$QA_IOS_UDID"; return; }
+  xcrun simctl list devices | awk -v n="$SIM_NAME" '$0 ~ "^ *" n " \\(" { for(i=1;i<=NF;i++){ g=$i; gsub(/[()]/,"",g); if (g ~ /^[0-9A-F-]{36}$/) {print g; exit} } }'
+}
+
+cleanup_ios() {
+  local code=$?
+  [ -n "${IOS_REC_PID:-}" ] && kill -INT "$IOS_REC_PID" 2>/dev/null && wait "$IOS_REC_PID" 2>/dev/null || true
+  if [ "$code" != 0 ]; then
+    [ -n "${UDID:-}" ] && xcrun simctl io "$UDID" screenshot "$OUT/ios-failure.png" >/dev/null 2>&1 || true
+    log "실패. 증적: $OUT"
+  fi
+  agent-device close --session qa-ios >/dev/null 2>&1 || true
+  agent-device close --session qa-login-ios >/dev/null 2>&1 || true
+  agent-device daemon stop >/dev/null 2>&1 || true
 }
 
 run_ios() {
   mkdir -p "$OUT"
+  local started; started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  trap cleanup_ios EXIT
   check_server
-  local udid; udid="$(ios_udid)"
-  [ -n "$udid" ] || die "시뮬레이터 $SIM_NAME 이 없다. xcrun simctl create 로 만든다."
-  xcrun simctl boot "$udid" 2>/dev/null || true
-  xcrun simctl bootstatus "$udid" -b >/dev/null
-  xcrun simctl addmedia "$udid" "$HERE"/fixtures/dwf-qa-*.png
-  xcrun simctl privacy "$udid" grant photos com.apple.mobilesafari
-  xcrun simctl openurl "$udid" "http://localhost:$PORT/__e2e-login.html?mode=email&email=e2e@example.com&password=test1234"
-  sleep 8
-  xcrun simctl openurl "$udid" "http://localhost:$PORT/test/editor"
-  sleep 8
-  xcrun simctl io "$udid" screenshot "$OUT/ios-editor-loaded.png" >/dev/null
-  log "iOS는 여기까지다. 탭과 선택은 agent-device 러너가 Xcode 16 이상이어야 한다. docs/verifier/mobile-qa.md 의 한계 절."
+  UDID="$(ios_udid)"
+  [ -n "$UDID" ] || die "시뮬레이터 $SIM_NAME 이 없다. QA_SIM_NAME 또는 QA_IOS_UDID 로 지정한다."
+  xcrun simctl boot "$UDID" 2>/dev/null || true
+  xcrun simctl bootstatus "$UDID" -b >/dev/null
+  # 앨범에는 기본 사진이 있다. 시드 3장이 가장 최근이라 선택기 첫 줄 3칸에 온다.
+  xcrun simctl addmedia "$UDID" "$HERE"/fixtures/dwf-qa-*.png
+  xcrun simctl privacy "$UDID" grant photos com.apple.mobilesafari
+  agent-device open "http://localhost:$PORT/__e2e-login.html?mode=email&email=e2e@example.com&password=test1234" \
+    --platform ios --udid "$UDID" --session qa-login-ios --no-snapshot --timeout 600000 >/dev/null
+  agent-device wait text "OK" 30000 --session qa-login-ios >/dev/null
+  agent-device close --session qa-login-ios >/dev/null
+  export AD_VAR_WEB_PORT="$PORT"
+  xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/ios-multi-image.mp4" >/dev/null 2>&1 &
+  IOS_REC_PID=$!
+  sleep 2
+  (cd "$OUT" && agent-device replay "$HERE/flows/editor-multi-image.ios.ad" \
+    --platform ios --udid "$UDID" --session qa-ios --timeout 180000) || die "시나리오 실패"
+  verify_uploads "$started"
   log "증적: $OUT"
 }
 
