@@ -17,6 +17,7 @@
     "src/preview/components/PreviewPostDetailPage.integration.test.tsx": 1,
     "src/shared/lib/queryErrorTracking.test.ts": 1,
     "src/shared/navigation/useRouteScrollRestoration.test.tsx": 1,
+    "src/user/components/NewsletterEmailPage.integration.test.tsx": 1,
     "src/user/components/OpenchatJoinScreen.integration.test.tsx": 1
   },
   "@typescript-eslint/no-empty-function": {
@@ -85,6 +86,7 @@
     "src/post/components/PostJustThreeQuestionsPage.integration.test.tsx": 1,
     "src/preview/components/PreviewBoardPage.integration.test.tsx": 1,
     "src/preview/components/PreviewPostDetailPage.integration.test.tsx": 1,
+    "src/user/components/NewsletterEmailPage.integration.test.tsx": 1,
     "src/user/components/OpenchatJoinScreen.integration.test.tsx": 1
   },
   "testing-library/no-container": {
@@ -100,6 +102,7 @@
     "src/login/components/JoinAlreadyAppliedPage.test.tsx": 1,
     "src/notification/components/__tests__/NotificationItem.test.tsx": 4,
     "src/post/components/BubbleFormatMenu.test.tsx": 1,
+    "src/post/components/EditorTiptap.imageUpload.integration.test.tsx": 5,
     "src/post/components/NoticeCtaButton.test.tsx": 2,
     "src/post/components/PostVisibilityControl.test.tsx": 2,
     "src/stats/components/UserPostingStatsCard.test.tsx": 1
