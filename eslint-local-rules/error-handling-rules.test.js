@@ -7,6 +7,7 @@ import noCaptureInOnError from './no-capture-in-on-error.js';
 import noGenericErrorThrow from './no-generic-error-throw.js';
 import noEnumLiteralClosedValue from './no-enum-literal-closed-value.js';
 import closedValueBypass from './closed-value-bypass.js';
+import noLiteralNoActionMessage from './no-literal-no-action-message.js';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -171,5 +172,56 @@ ruleTester.run('no-enum-literal-closed-value (규칙 6 보조)', noEnumLiteralCl
     { code: 'const postVisibilitySchema = z.enum(["members", "board"]);', errors: [{ messageId: 'enumLiteral' }] },
     { code: 'const form = { role: z.enum(["admin", "guest"]) };', errors: [{ messageId: 'enumLiteral' }] },
     { code: 'const consent = z.enum(["yes", "no"]).optional();', errors: [{ messageId: 'enumLiteral' }] },
+  ],
+});
+
+const jsx = { languageOptions: { parser: tseslint.parser, ecmaVersion: 2022, sourceType: 'module', parserOptions: { ecmaFeatures: { jsx: true } } } };
+
+new RuleTester(jsx).run('no-literal-no-action-message (규칙 11)', noLiteralNoActionMessage, {
+  valid: [
+    'useMutation({ onError: () => toast.error(NO_ACTION_ERROR_MESSAGE) });',
+    'try { run(); } catch { toast.error(NO_ACTION_ERROR_MESSAGE); }',
+    'toast.error("제목을 입력해 주세요");',
+    'function save() { if (!title) toast.error("제목을 입력해 주세요"); }',
+    'try { run(); } catch (e) { toast.error(e instanceof DomainFailure ? "이미 신청했어요" : NO_ACTION_ERROR_MESSAGE); }',
+    'try { run(); } catch (e) { if (isDuplicate(e)) toast.error("이미 신청했어요"); else toast.error(NO_ACTION_ERROR_MESSAGE); }',
+    'useMutation({ onError: (e) => { if (e instanceof DomainFailure) toast.error("파일이 커요"); } });',
+    'const view = isError ? <p>{NO_ACTION_ERROR_MESSAGE}</p> : <p>목록</p>;',
+    'const view = isError && <Button>다시 시도</Button>;',
+    'const view = !isError && <p>목록</p>;',
+    'const view = isError && <button>다시 시도</button>;',
+    'const view = isError && <a href="/">홈으로</a>;',
+    'const view = isError ? <p>{NO_ACTION_ERROR_MESSAGE}</p> : <p>불러왔어요</p>;',
+    'useMutation({ onError: (e) => { switch (e.kind) { case "dup": toast.error("이미 신청했어요"); break; } } });',
+    'const view = isLoading && <p>불러오는 중</p>;',
+    'const Status = ({ errorMessage = NO_ACTION_ERROR_MESSAGE }) => null;',
+    'const view = <StatusMessage error errorMessage={NO_ACTION_ERROR_MESSAGE} />;',
+    'const view = <StatusMessage loadingMessage="불러오는 중" />;',
+    'const view = <p>안내 문구</p>;',
+  ],
+  invalid: [
+    { code: 'useMutation({ onError: () => toast.error("저장하지 못했어요") });', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'useMutation({ onError: (e) => toast.error(`실패`) });', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'try { run(); } catch { toast.error("실패했어요"); }', errors: [{ messageId: 'literalMessage' }] },
+    {
+      code: 'try { run(); } catch (e) { console.error(e); toast.error("실패했어요"); }',
+      errors: [{ messageId: 'literalMessage' }],
+    },
+    { code: 'useMutation({ onError: (e) => { log(e); toast.error("실패했어요"); } });', errors: [{ messageId: 'literalMessage' }] },
+    {
+      code: 'useMutation({ onError: (e) => { const check = () => e instanceof DomainFailure; toast.error("실패"); } });',
+      errors: [{ messageId: 'literalMessage' }],
+    },
+    { code: 'useMutation({ onError() { toast.error("실패했어요"); } });', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'try { run(); } catch ({ message }) { toast.error("실패했어요"); }', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'const view = isError && <div>불러오지 못했어요</div>;', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'if (isError) { toast.warning("불러오지 못했어요"); }', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'const view = isError ? <p>불러오지 못했어요</p> : null;', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'const view = error && <p>{"불러오지 못했어요"}</p>;', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'const view = query.isError && <p>불러오지 못했어요</p>;', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'const Status = ({ errorMessage = "문제가 생겼어요" }) => null;', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'const view = <StatusMessage error errorMessage="문제가 생겼어요" />;', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'const view = <StatusMessage errorMessage={"문제가 생겼어요"} />;', errors: [{ messageId: 'literalMessage' }] },
+    { code: 'const props = { errorMessage: "문제가 생겼어요" };', errors: [{ messageId: 'literalMessage' }] },
   ],
 });
