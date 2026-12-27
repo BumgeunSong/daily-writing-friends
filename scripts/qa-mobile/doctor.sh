@@ -18,14 +18,14 @@ bad() { printf 'FAIL  %s\n' "$*"; failed=1; }
 xcode_major="$(xcodebuild -version 2>/dev/null | sed -n 's/^Xcode \([0-9]*\).*/\1/p')"
 if [ -n "$xcode_major" ] && [ "$xcode_major" -ge 16 ]; then ok "Xcode $xcode_major"; else bad "Xcode 16 이상이 필요하다 (지금: ${xcode_major:-없음})"; fi
 
-if xcrun simctl list devices 2>/dev/null | grep -q "^ *$SIM_NAME ("; then ok "iOS 시뮬레이터 $SIM_NAME"; else bad "iOS 시뮬레이터 $SIM_NAME 이 없다"; fi
+if xcrun simctl list devices available 2>/dev/null | grep -q "^ *$SIM_NAME ("; then ok "iOS 시뮬레이터 $SIM_NAME"; else bad "iOS 시뮬레이터 $SIM_NAME 이 없다"; fi
 
 if [ -x "$ANDROID_SDK/emulator/emulator" ]; then ok "Android emulator"; else bad "Android emulator 가 $ANDROID_SDK/emulator 에 없다"; fi
 if command -v adb >/dev/null 2>&1; then ok "adb"; else bad "adb 가 없다 (platform-tools)"; fi
 if emulator -list-avds 2>/dev/null | grep -qx "$AVD"; then ok "AVD $AVD"; else bad "AVD $AVD 가 없다"; fi
 
 installed="$(agent-device --version 2>/dev/null || true)"
-if [ "$installed" = "$AGENT_DEVICE_VERSION" ]; then ok "agent-device $installed"; else bad "agent-device $AGENT_DEVICE_VERSION 이 필요하다 (지금: ${installed:-없음})"; fi
+if [[ "$installed" == *"$AGENT_DEVICE_VERSION"* ]]; then ok "agent-device $installed"; else bad "agent-device $AGENT_DEVICE_VERSION 이 필요하다 (지금: ${installed:-없음})"; fi
 if agent-device plugins list 2>/dev/null | grep -q "@agent-device/replay@$AGENT_DEVICE_VERSION"; then ok "replay 플러그인"; else bad "@agent-device/replay@$AGENT_DEVICE_VERSION 플러그인이 없다"; fi
 
 load="$(uptime | sed 's/.*averages: //' | cut -d' ' -f1 | cut -d. -f1 | tr -d ',')"
