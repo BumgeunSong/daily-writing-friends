@@ -24,7 +24,7 @@ interface WebExpectation {
 
 interface ContractCase {
   name: string;
-  request: { method: 'GET' | 'POST'; action?: string; oneClick?: true };
+  request: { method: 'GET' | 'POST' | 'DELETE'; action?: string; oneClick?: true };
   response: { status: number; body: unknown };
   web?: WebExpectation;
 }
@@ -55,4 +55,13 @@ describe('서버가 낼 수 있는 응답을 웹이 읽을 때', () => {
       if (request.method === 'GET' && web.purpose) expect(result).toMatchObject({ purpose: web.purpose });
     });
   }
+});
+
+// it.fails는 어떤 이유로든 실패하면 통과하므로, 결함의 원인이 진짜 purpose 해석인지 한 건으로 고정한다. 결함을 고치면 이 테스트와 위 knownDefect 표시를 함께 지운다.
+describe('알려진 결함의 원인 고정', () => {
+  it('버튼 POST 성공 응답({status}만)을 현재 웹은 잘못된 링크로 읽는다', async () => {
+    server.use(http.post(FUNCTION_URL, () => HttpResponse.json({ status: 'subscribed' })));
+
+    await expect(submitNewsletterLinkAction('any-token', 'consent')).resolves.toEqual({ kind: 'invalid' });
+  });
 });

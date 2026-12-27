@@ -15,7 +15,7 @@ type TokenKind = 'consent' | 'unsubscribe' | 'email_change' | 'none' | 'forged';
 
 interface ContractCase {
   name: string;
-  request: { method: 'GET' | 'POST'; token: TokenKind; action?: string; oneClick?: true };
+  request: { method: 'GET' | 'POST' | 'DELETE'; token: TokenKind; action?: string; oneClick?: true };
   state: {
     status: SubscriptionStatus;
     pending?: { newEmail: string; sameRequest: boolean };
@@ -63,6 +63,7 @@ async function tokenFor(kind: TokenKind): Promise<string | null> {
 async function requestFor(spec: ContractCase['request']): Promise<Request> {
   const token = await tokenFor(spec.token);
   if (spec.method === 'GET') return new Request(token ? `${ENDPOINT}?token=${token}` : ENDPOINT);
+  if (spec.method === 'DELETE') return new Request(ENDPOINT, { method: 'DELETE' });
   if (spec.oneClick) {
     return new Request(`${ENDPOINT}?token=${token}`, {
       method: 'POST',
