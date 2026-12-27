@@ -17,12 +17,19 @@ const DECLARATION_TYPES = new Set([
   'TSAbstractMethodDefinition',
   'TSAbstractPropertyDefinition',
   'Property',
+  'TSIndexSignature',
+  'TSCallSignature',
+  'TSConstructSignature',
+  'TSParameterProperty',
 ]);
 
-const TRIPLE_SLASH = /^\/\s*<(reference|amd-module|amd-dependency)\b/;
+const TRIPLE_SLASH = /^\/\s*<(reference|amd-module|amd-dependency)\b[^>]*\/>\s*$/;
 const ESLINT_DIRECTIVE = /^\s*(eslint-(?:disable(?:-next-line|-line)?|enable)|eslint-env|eslint|globals?|exported)(?=\s|$)/;
-const TS_DIRECTIVE = /^\s*\/?\s*@ts-(expect-error|ignore|nocheck|check)(?=\s|$)(.*)$/s;
-const TOOL_DIRECTIVE = /^\s*(?:prettier-ignore|@refresh\s+(?:reset|skip)|deno-lint-ignore(?:-file)?|@vite-ignore|webpack\w+:)/;
+const TS_REASON_DIRECTIVE = /^\s*@ts-(?:expect-error|ignore)(?=\s|$)(.*)$/s;
+const TS_BARE_DIRECTIVE = /^\s*@ts-(?:nocheck|check)\s*$/;
+const HAS_WORD = /[\p{L}\p{N}]/u;
+const TOOL_DIRECTIVE =
+  /^\s*(?:prettier-ignore|@refresh\s+(?:reset|skip)|deno-lint-ignore(?:-file)?|@vite-ignore|@vitest-environment\s+\S+|(?:istanbul|c8|v8)\s+ignore\s+(?:next|file|start|stop)|#__PURE__|webpack[A-Za-z]+:\s*[^\s].*)\s*$/;
 const EXTERNAL_TAG = /(?:^|\s)@external(?=\s|$)(.*)$/s;
 const URL_PATTERN = /https?:\/\/\S+/;
 const FILE_TAG = /(?:^|\s)@(?:file|fileoverview)(?=\s|$)/;
@@ -97,11 +104,8 @@ export default {
       }
     }
 
-    function checkTsDirective(comment) {
-      const match = TS_DIRECTIVE.exec(comment.value);
-      if (match[2].replace(/\*\/?\s*$/, '').trim().length === 0) {
-        context.report({ loc: comment.loc, messageId: 'directiveWithoutReason' });
-      }
+    function checkTsReasonDirective(comment, reason) {
+      if (!HAS_WORD.test(reason)) context.report({ loc: comment.loc, messageId: 'directiveWithoutReason' });
     }
 
     function checkComment(comment) {
@@ -114,7 +118,9 @@ export default {
         }
         return;
       }
-      if (TS_DIRECTIVE.test(comment.value)) return checkTsDirective(comment);
+      const tsReason = TS_REASON_DIRECTIVE.exec(comment.value.replace(/^\//, ''));
+      if (tsReason) return checkTsReasonDirective(comment, tsReason[1]);
+      if (TS_BARE_DIRECTIVE.test(comment.value.replace(/^\//, ''))) return;
       if (TOOL_DIRECTIVE.test(comment.value)) return;
       context.report({ loc: comment.loc, messageId: 'plainComment' });
     }
