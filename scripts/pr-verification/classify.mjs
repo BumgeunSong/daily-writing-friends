@@ -48,6 +48,6 @@ export const REQUIRED_EVIDENCE = {
   UI: '모바일 390, 데스크톱 1280 스크린샷',
   DB: '로컬 `db reset` 적용 로그, RLS 시나리오 SQL 결과(허용 1, 거부 1 이상)',
   Edge: '`deno test` 출력, 로컬 serve 호출 결과',
-  '메일·알림': 'Mailpit 수신 캡처',
+  '메일·알림': 'Mailpit 수신 캡처(링크 페이지는 버튼 직후 화면 캡처, 응답 계약과 발신 도메인 `deno test` 출력 포함)',
   로직: 'vitest 출력',
 };

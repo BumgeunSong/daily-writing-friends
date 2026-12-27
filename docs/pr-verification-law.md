@@ -30,7 +30,7 @@ owner는 PR 본문만 보고 머지를 판단한다. 본문에 증적이 없으�
 | UI | `apps/web/src/**/*.tsx`, `*.css` | 모바일 390, 데스크톱 1280 스크린샷 |
 | DB | `supabase/migrations/**` | 로컬 `db reset` 적용 로그. RLS 시나리오 SQL 결과(허용 1, 거부 1 이상) |
 | Edge | `supabase/functions/**` | `deno test` 출력. 로컬 serve 호출 결과 |
-| 메일·알림 | `supabase/functions/newsletter-*`, `create-notification` | Mailpit 수신 캡처 |
+| 메일·알림 | `supabase/functions/newsletter-*`, `create-notification` | Mailpit 수신 캡처. 뉴스레터 링크 페이지를 건드리면 수신한 링크를 열고 버튼을 누른 직후 화면 캡처, 응답 계약과 발신 도메인 `deno test` 출력 |
 | 로직 | `apps/web/src/**` 중 UI 외 | vitest 출력 |
 | 면제 | `docs/**`, `*.md`, dependabot | 자동 `해당 없음` |
 
