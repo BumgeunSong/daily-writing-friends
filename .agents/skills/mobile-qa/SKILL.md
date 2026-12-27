@@ -1,6 +1,6 @@
 ---
 name: mobile-qa
-description: 변경이 네이티브 OS 기능(시스템 사진 선택기, 권한 창, 공유 시트, 알림 권한)을 쓰거나 모바일 Safari와 Chrome의 실제 동작을 확인해야 할 때 쓴다. iOS 시뮬레이터와 Android 에뮬레이터에서 agent-device로 실제 웹앱 흐름을 재생하는 방법이다. 런타임 준비와 doctor, 로컬 Supabase 로그인, 빌드와 Sentry 끄기, .ad 작성 규칙, 사진 시드와 권한, 호스트 부하 한계, 실패 진단 순서, 증적 남기기를 다룬다. 일반 UI 검증에는 쓰지 않는다.
+description: 변경이 네이티브 OS 기능(시스템 사진 선택기, 권한 창, 공유 시트, 알림 권한)을 쓰거나 모바일 Safari와 Chrome의 실제 동작을 확인해야 할 때, 그리고 모바일 QA 실행이 실패해 진단할 때 쓴다. iOS 시뮬레이터와 Android 에뮬레이터에서 agent-device로 실제 웹앱 흐름을 재생한다. 일반 UI 검증에는 쓰지 않는다.
 ---
 
 # 모바일 QA 런타임
@@ -37,7 +37,7 @@ description: 변경이 네이티브 OS 기능(시스템 사진 선택기, 권한
 
 ## 1. 런타임 준비
 
-`scripts/qa-mobile/doctor.sh`가 아래를 읽기 전용으로 점검한다. 설치와 설정은 하지 않고 빠진 것만 알려 준다. 실행 전에 먼저 돌린다.
+`scripts/qa-mobile/doctor.sh`를 실행 전에 먼저 돌린다. 읽기 전용이고 설치나 설정은 하지 않는다. 기기도 켜지 않는다. 보는 것은 Xcode 16 이상, 시뮬레이터 이름, emulator와 adb, AVD 이름, agent-device 버전, replay 플러그인, load average, 서버와 번들(`run.sh check`)이다. 아래 나머지(iOS 런타임 버전, system image, Chrome 버전, 러너 캐시, DB 컨테이너, 시드 계정)는 doctor가 보지 않으므로 직접 확인한다.
 
 - Xcode 16 이상. agent-device의 iOS 러너는 Xcode 16 이상 형식이라 15.0에서는 빌드가 실패했다. 확인한 값은 Xcode 27.3과 iOS 27.3 런타임이다.
 - iOS 시뮬레이터는 기본 제공 `iPhone 18 Pro`(402x874)를 쓴다. 새 기기를 만들지 않는다. 러너 첫 빌드가 오래 걸리므로 `replay`에 `--timeout 600000`을 준다(`run.sh`가 한다). iOS 17.0 시뮬레이터는 같은 환경에서 로그인 페이지 열기가 실패했고 원인을 조사하지 못했다.
@@ -47,7 +47,7 @@ description: 변경이 네이티브 OS 기능(시스템 사진 선택기, 권한
 
 Android SDK에 `cmdline-tools`가 없으면 `sdkmanager`와 `avdmanager`를 못 쓴다. system image zip을 `dl.google.com`에서 받아 체크섬을 맞춘 뒤 `~/Library/Android/sdk/system-images/`에 풀고 `~/.android/avd/dwf-qa-android.avd/config.ini`를 직접 만든다. `cmdline-tools`를 설치하면 이 절차는 필요 없다.
 
-에뮬레이터는 `-gpu swiftshader_indirect -feature -Vulkan`으로 띄운다(`run.sh`가 한다). 에뮬레이터 33.1.24와 API 34 이미지 조합에서 Chrome GPU 프로세스가 `libvulkan_enc.so`에서 SIGABRT로 죽는다. 이미지가 요구하는 에뮬레이터는 34.2.16 이상이라 올리면 이 옵션이 필요 없을 수 있다.
+에뮬레이터는 `run.sh`가 Vulkan을 끄는 옵션으로 띄운다. 에뮬레이터 33.1.24와 API 34 이미지 조합에서 Chrome GPU 프로세스가 `libvulkan_enc.so`에서 SIGABRT로 죽기 때문이다. 이미지가 요구하는 에뮬레이터는 34.2.16 이상이라 올리면 이 옵션이 필요 없을 수 있다. `run.sh`는 에뮬레이터를 띄우기만 하고 끄지 않는다.
 
 ## 2. 로컬 Supabase와 시드 계정
 
@@ -109,12 +109,15 @@ iOS:
 
 fixture는 `scripts/qa-mobile/fixtures/dwf-qa-{1,2,3}.png`다. PNG만 쓴다.
 
-- Android: `/sdcard/Pictures`에 `adb push`하고 `MEDIA_SCANNER_SCAN_FILE`을 보낸다. 이전 `dwf-qa-%` 행은 지운다. 권한은 `adb shell pm grant`로 준다(`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`, `POST_NOTIFICATIONS`). `agent-device settings permission grant`는 `ONE_TIME`이라 Chrome이 죽거나 에뮬레이터를 다시 켜면 시스템 권한 창이 다시 떠서 재생이 낯선 화면에서 실패한다. `pm grant`는 유지된다.
-- Android Chrome 상태: 실행마다 `pm clear com.android.chrome`으로 로그아웃 상태에서 시작한다. 첫 실행 안내가 뜨지 않게 `/data/local/tmp/chrome-command-line`에 `_ --disable-fre --no-first-run --no-default-browser-check`를 쓰고 `chmod 755`한다. `POST_NOTIFICATIONS`를 안 주면 알림 권한 안내가 끼어든다.
-- Android 연결: `adb reverse tcp:5174 tcp:5174`와 `tcp:54321 tcp:54321`. adb 서버나 에뮬레이터를 다시 켜면 사라진다. 없으면 로그인이 `로그인에 실패했습니다`로 끝난다. `run.sh`가 매번 다시 연다.
-- iOS: `simctl addmedia`로 넣고 `simctl privacy <udid> grant photos com.apple.mobilesafari`로 권한을 준다. 시드는 실행마다 쌓이지만 최신 3장이 첫 줄에 와서 결과는 같다.
-- iOS 로그인 상태 초기화: 시뮬레이터를 끈 상태에서 Safari `WebsiteData` 디렉터리를 지운다. 세션이 남으면 `/login`이 게시판으로 바로 넘어간다. `simctl erase`는 쓰지 않는다. 지우고 나면 Safari가 시작 페이지에 머물고 부팅 부하도 크다.
-- iOS 암호 저장 시트: 로그인 뒤 뜨는 "암호 저장" 시트가 뒤 단계를 가린다. `run.sh`가 부팅 뒤 `defaults write com.apple.mobilesafari AutoFillPasswords -bool false`로 끈다.
+값은 `run.sh`의 `seed_android`, `run_ios`가 정본이다. 여기에는 이유만 적는다.
+
+- Android 사진: `/sdcard/Pictures`에 넣고 미디어 스캔을 보낸다. 이전 `dwf-qa-%` 행은 지운다.
+- Android 권한: `adb shell pm grant`로 준다. `agent-device settings permission grant`는 `ONE_TIME`이라 Chrome이 죽거나 에뮬레이터를 다시 켜면 시스템 권한 창이 다시 떠서 재생이 낯선 화면에서 실패한다. `pm grant`는 유지된다. 알림 권한을 안 주면 알림 안내가 끼어든다.
+- Android Chrome 상태: 실행마다 데이터를 지워 로그아웃 상태에서 시작한다. 지우면 첫 실행 안내가 뜨므로 명령줄 플래그 파일로 건너뛴다.
+- Android 연결: `adb reverse`로 웹과 Supabase 포트를 연다. adb 서버나 에뮬레이터를 다시 켜면 사라진다. 없으면 로그인이 `로그인에 실패했습니다`로 끝난다. `run.sh`가 매번 다시 연다.
+- iOS 사진과 권한: `simctl addmedia`와 `simctl privacy grant photos`. 시드는 실행마다 쌓이지만 최신 3장이 첫 줄에 와서 결과는 같다. 선택기 노드에는 `[selected]`가 붙는다.
+- iOS 로그인 상태 초기화: 시뮬레이터를 끈 상태에서 Safari `WebsiteData`를 지운다. 세션이 남으면 `/login`이 게시판으로 바로 넘어간다. `simctl erase`는 쓰지 않는다. 지우고 나면 Safari가 시작 페이지에 머물고 부팅 부하도 크다.
+- iOS 암호 저장 시트: 로그인 뒤 뜨는 시트가 뒤 단계를 가린다. `run.sh`가 부팅 뒤 Safari 자동 완성 설정을 꺼서 막는다.
 
 ## 6. 호스트 부하 한계
 
@@ -124,15 +127,15 @@ fixture는 `scripts/qa-mobile/fixtures/dwf-qa-{1,2,3}.png`다. PNG만 쓴다.
 - 부팅 전에 `uptime`으로 load average를 본다. 50 이하일 때만 부팅한다. 높으면 `sleep 60`을 반복해 기다린다.
 - 실행이 끝나면 바로 끈다. `adb emu kill`, `xcrun simctl shutdown all`, `agent-device daemon stop`.
 - `vitest` 전체나 `xcodebuild` 병렬 같은 무거운 작업을 함께 돌리지 않는다.
-- iOS는 load가 100을 넘으면 러너가 스냅샷을 끝내지 못해 화면은 정상인데 `wait`가 시간 초과로 끝난다. 통과 기록은 load 40 이하에서 얻었다.
-- Android 첫 실행은 에뮬레이터 콜드 부팅 직후라 Chrome이 안 열리거나 대기가 길어 실패하는 일이 잦다. 부팅 뒤 20초를 두고(`run.sh`가 한다) 첫 실패는 한 번 다시 돌려 본다. 다시 돌려도 같으면 진단 순서로 간다.
+- iOS는 load가 100을 넘으면 러너가 스냅샷을 끝내지 못해 화면은 정상인데 `wait`가 시간 초과로 끝난다. 통과 기록은 시작할 때 load 40 이하에서 얻었다.
+- 관찰: Android 첫 실행은 에뮬레이터 콜드 부팅 직후라 Chrome이 안 열리거나 대기가 길어 실패한 적이 여러 번 있다. `run.sh`가 부팅 뒤 20초를 두지만 완전히 막지는 못한다. 첫 실패는 한 번 다시 돌려 본다. 다시 돌려도 같으면 진단 순서로 간다.
 
 ## 7. 실패 진단 순서
 
 `REPLAY_DIVERGENCE`가 나면 이 순서로 본다. 위 단계가 해소되기 전에 아래를 의심하지 않는다.
 
 1. 호스트 부하. `uptime`이 50을 넘는지, `agent-device` 러너가 `capture-failed`나 `runner session became terminal`을 냈는지 본다. 높으면 기다렸다 다시 돌린다. 코드를 고치지 않는다.
-2. 환경 연결. Supabase가 응답하는지(`curl http://127.0.0.1:54321/auth/v1/health`), preview 서버가 떠 있는지, Android면 `adb reverse --list`에 두 포트가 있는지 본다. 로그인 실패 문구는 대개 이 단계 문제다.
+2. 환경 연결. Supabase가 응답하는지(`curl -H 'apikey: x' http://127.0.0.1:54321/auth/v1/health`), preview 서버가 떠 있는지, Android면 `adb reverse --list`에 두 포트가 있는지 본다. 로그인 실패 문구는 대개 이 단계 문제다.
 3. 장치 점유. `DEVICE_IN_USE`나 `owned by session`이면 `agent-device daemon stop`과 `agent-device close --session <이름>`으로 세션을 정리한다.
 4. 실패 화면. `.qa-mobile-out/<실행>/<플랫폼>-failure.png`를 연다. 시스템 창(권한, 암호 저장, 시작 페이지)이 가리고 있는지, 이미 로그인되어 있는지, `127.0.0.1` 빈 화면인지 본다.
 5. 접근성 트리. 실패 메시지의 `Screen:` 목록과 `Suggestions:`를 읽는다. 선택자가 안 맞으면 제안된 형태로 바꾼다. 모호하면 `role`이나 `editable=true`를 더한다.
@@ -145,7 +148,7 @@ fixture는 `scripts/qa-mobile/fixtures/dwf-qa-{1,2,3}.png`다. PNG만 쓴다.
 - 출력은 `.qa-mobile-out/<실행 이름>/`에 둔다. 기본값은 시각이다. `QA_OUT`으로 바꾼다. 이 폴더는 git에 올리지 않는다.
 - 파일 이름은 `<플랫폼>-<시나리오>[-단계].<확장자>`다. 예: `android-multi-image-done.png`, `android-post-saved.png`, `android-multi-image.mp4`.
 - `run.sh`가 영상과 실패 스크린샷(`<플랫폼>-failure.png`)을 남기고 서버 쪽 단언을 센다. 단언 두 줄이 증적이다.
-- PR 본문에는 `gh pr create/edit --attach './파일.png'`로 넣는다. 본문 파일에 `![alt](./파일.png)`를 쓰고 같은 경로를 `--attach`로 넘긴다. 영상은 `#alt`를 붙일 수 없다. `gh pr edit`는 git 저장소 안에서 실행해야 한다.
+- PR 본문 배치는 [PR 검증 법](../../../docs/pr-verification-law.md)의 증적 배치를 따른다(`gh pr create/edit --attach`). 영상은 `#alt`를 붙일 수 없다. 이때는 본문 파일에 `![alt](./파일.png)`나 `[이름](./파일.mp4)`를 쓰고 같은 경로를 `--attach`로 넘긴다. `gh pr edit`는 git 저장소 안에서 실행해야 한다.
 - 검증 SHA는 PR head와 같아야 한다. 리베이스 뒤에는 다시 돌린다. 못 돌렸으면 사유를 `증명하지 못한 것`에 쓴다.
 - 증적 칸에는 플랫폼 두 개(`Android`, `iOS`)와 스크린샷이나 영상이 있어야 한다. `실기기 수동 확인 필요:` 줄은 아래 한계 중 해당하는 것을 적는다.
 
