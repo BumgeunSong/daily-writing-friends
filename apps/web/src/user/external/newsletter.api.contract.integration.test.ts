@@ -41,11 +41,7 @@ async function readByWeb(request: ContractCase['request']) {
 
 describe('서버가 낼 수 있는 응답을 웹이 읽을 때', () => {
   for (const { name, request, response, web } of pageCases) {
-    // 버튼 POST 성공 응답에는 purpose가 없다. 현재 웹은 이를 잘못된 링크로 본다. 고치면 이 표시를 지운다.
-    const knownDefect = request.method === 'POST' && web.kind === 'ok';
-    const run = knownDefect ? it.fails : it;
-
-    run(name, async () => {
+    it(name, async () => {
       const handler = request.method === 'GET' ? http.get : http.post;
       server.use(handler(FUNCTION_URL, () => HttpResponse.json(response.body as Record<string, unknown>, { status: response.status })));
 
@@ -57,11 +53,10 @@ describe('서버가 낼 수 있는 응답을 웹이 읽을 때', () => {
   }
 });
 
-// it.fails는 어떤 이유로든 실패하면 통과하므로, 결함의 원인이 진짜 purpose 해석인지 한 건으로 고정한다. 결함을 고치면 이 테스트와 위 knownDefect 표시를 함께 지운다.
-describe('알려진 결함의 원인 고정', () => {
-  it('버튼 POST 성공 응답({status}만)을 현재 웹은 잘못된 링크로 읽는다', async () => {
+describe('버튼 POST 성공 응답은 purpose 없이 {status}만 와도 성공이다', () => {
+  it('동의 버튼 응답 {status: subscribed}를 성공으로 읽는다', async () => {
     server.use(http.post(FUNCTION_URL, () => HttpResponse.json({ status: 'subscribed' })));
 
-    await expect(submitNewsletterLinkAction('any-token', 'consent')).resolves.toEqual({ kind: 'invalid' });
+    await expect(submitNewsletterLinkAction('any-token', 'consent')).resolves.toEqual({ kind: 'ok', status: 'subscribed' });
   });
 });

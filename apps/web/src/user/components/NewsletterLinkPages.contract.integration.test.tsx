@@ -45,9 +45,8 @@ function serveFromContract({ get, post }: { get: string; post: Record<string, st
 const INVALID_LINK_TITLE = '링크를 열 수 없어요';
 const OPEN = { timeout: 8000 };
 
-// 버튼 POST 성공 응답에는 purpose가 없다. 현재 웹은 이를 잘못된 링크로 본다. 고치면 it.fails를 it으로 바꾼다.
 describe('메일 링크의 버튼을 누른 직후', () => {
-  it.fails('동의 링크에서 "소식 메일 받기"를 누르면 완료 화면이 보이고 잘못된 링크 화면은 보이지 않는다', async () => {
+  it('동의 링크에서 "소식 메일 받기"를 누르면 완료 화면이 보이고 잘못된 링크 화면은 보이지 않는다', async () => {
     serveFromContract({
       get: 'GET 동의 링크는 purpose와 status를 돌려준다',
       post: { consent: 'POST 동의 버튼은 구독됨을 돌려준다' },
@@ -60,7 +59,7 @@ describe('메일 링크의 버튼을 누른 직후', () => {
     expect(screen.queryByText(INVALID_LINK_TITLE)).not.toBeInTheDocument();
   });
 
-  it.fails('수신 거부 링크에서 "수신 거부하기"를 누르면 완료 화면이 보이고, "다시 구독하기"를 누르면 다시 구독 화면이 보인다', async () => {
+  it('수신 거부 링크에서 "수신 거부하기"를 누르면 완료 화면이 보이고, "다시 구독하기"를 누르면 다시 구독 화면이 보인다', async () => {
     serveFromContract({
       get: 'GET 수신 거부 링크는 현재 구독 상태를 돌려준다',
       post: {
@@ -79,7 +78,7 @@ describe('메일 링크의 버튼을 누른 직후', () => {
     expect(screen.queryByText(INVALID_LINK_TITLE)).not.toBeInTheDocument();
   });
 
-  it.fails('이메일 확인 링크에서 확인 버튼을 누르면 "받을 이메일을 바꿨어요"가 보이고 잘못된 링크 화면은 보이지 않는다', async () => {
+  it('이메일 확인 링크에서 확인 버튼을 누르면 "받을 이메일을 바꿨어요"가 보이고 잘못된 링크 화면은 보이지 않는다', async () => {
     serveFromContract({
       get: 'GET 이메일 확인 링크는 대기 중인 새 주소를 함께 돌려준다',
       post: { confirm_email: 'POST 이메일 확인 버튼은 구독됨을 돌려준다' },
