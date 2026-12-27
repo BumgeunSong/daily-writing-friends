@@ -34,7 +34,7 @@ Resend ──웹훅(Svix 서명)──> Edge Function newsletter-webhook ──>
 
 ## 규칙
 
-- 발신 도메인은 Resend에서 검증을 마친 도메인이어야 한다. 목록은 `supabase/functions/_shared/sender-domains.json` 한 곳이고, 코드의 기본 from이 이 목록 안에 있는지 `_shared/senderDomains_test.ts`가 지킨다. 도메인을 추가하려면 Resend에서 검증을 마친 뒤 이 파일에 넣는다. 로컬 Mailpit은 도메인 검증을 보지 못한다.
+- 발신 도메인은 Resend에서 검증을 마친 도메인이어야 한다. 목록은 `supabase/functions/_shared/sender-domains.json` 한 곳이고, 코드의 기본 from이 이 목록 안에 있는지 `_shared/senderDomains.test.ts`가 지킨다. 도메인을 추가하려면 Resend에서 검증을 마친 뒤 이 파일에 넣는다. 로컬 Mailpit은 도메인 검증을 보지 못한다.
 
 - 야간(한국 시간 21시~8시)에는 `newsletter_send`의 `apply: true`를 거부한다. 대기열 워커도 이 시간에는 테스트 메일 외에는 가져가지 않고 8시 이후에 이어서 보낸다. 야간 여부는 DB 함수 `newsletter_is_quiet_hours` 한 곳이 정한다.
 - 묶음 크기는 `supabase/functions/newsletter-send/_worker.ts`의 `BATCH_SIZE`(1분에 20통). 반송과 스팸 신고율을 보면서 올린다.
@@ -82,7 +82,7 @@ Edge Function은 25, 587 포트가 막혀 있어서 SMTP는 465(암묵적 TLS)�
 3. 웹 앱은 `pnpm --filter web dev:local`(포트 5174). 받은 메일은 http://127.0.0.1:54324 에서 본다.
 4. 서명된 웹훅은 Svix 방식(`HMAC-SHA256(base64decode(secret), "<id>.<timestamp>.<body>")`)으로 직접 만들어 보낸다.
 5. DB 규칙 회귀 시험: `docker exec -i supabase_db_<project> psql -U postgres -v ON_ERROR_STOP=1 < tests/e2e/sql/newsletter-sending.test.sql`
-6. 구독 함수의 응답 계약과 발신 도메인 시험: `cd supabase/functions && deno test --allow-read newsletter-subscription/tests/contract-test.ts _shared/senderDomains_test.ts`. 같은 응답 픽스처(`contracts/newsletter-subscription.json`)를 웹 쪽 `newsletter.api.contract.integration.test.ts`가 읽는다.
+6. 구독 함수의 응답 계약과 발신 도메인 시험: `cd supabase/functions && deno test --allow-read newsletter-subscription/tests/contract.test.ts _shared/senderDomains.test.ts`. 같은 응답 픽스처(`contracts/newsletter-subscription.json`)를 웹 쪽 `newsletter.api.contract.integration.test.ts`가 읽는다.
 7. 두 세션 동시 가져가기 시험(`FOR UPDATE SKIP LOCKED`): `bash tests/e2e/sql/newsletter-claim-concurrency.test.sh`
 
 `.env.example`의 `NEWSLETTER_WEBHOOK_SECRET`, `NEWSLETTER_TOKEN_SECRET`은 로컬 전용 값이다. 웹훅 함수는 이 값을 운영 `SUPABASE_URL`과 함께 쓰면 500으로 거부한다.

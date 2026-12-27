@@ -44,7 +44,7 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 
 - 로컬 Mailpit에 도착한 메일을 캡처한다. 수신자, 제목, 본문을 보여야 한다.
 - 메일의 링크가 여는 페이지(`/newsletter/*`)를 건드린 PR은 Mailpit에서 읽은 링크를 브라우저로 열고 버튼을 누른 직후 화면을 캡처한다. 요청이 성공했다는 로그만으로는 부족하다. 완료 화면이 보이고 "링크를 열 수 없어요"가 없어야 한다.
-- 뉴스레터 함수나 발신 코드를 건드렸으면 `deno test --allow-read` 출력에 응답 계약(`newsletter-subscription/tests/contract-test.ts`)과 발신 도메인(`_shared/senderDomains_test.ts`)이 통과로 들어 있어야 한다.
+- 뉴스레터 함수나 발신 코드를 건드렸으면 `deno test --allow-read` 출력에 응답 계약(`newsletter-subscription/tests/contract.test.ts`)과 발신 도메인(`_shared/senderDomains.test.ts`)이 통과로 들어 있어야 한다.
 - 로컬 Mailpit은 발신 도메인 검증을 보지 못한다. 도메인은 위 `deno test`가 코드 쪽을 지키고, Resend 쪽 검증 상태는 이 PR의 증적으로 증명할 수 없다. 이 한계는 `### 증명하지 못한 것`에 적는다.
 
 ### 로직

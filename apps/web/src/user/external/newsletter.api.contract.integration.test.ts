@@ -8,7 +8,7 @@ import { server } from '@/test/msw/server';
 
 /**
  * Seam under test: newsletter-subscription 함수의 실제 응답 본문을 웹이 어떻게 읽는지.
- * 응답은 서버 테스트(supabase/functions/newsletter-subscription/tests/contract-test.ts)가 같은 픽스처로 지키므로,
+ * 응답은 서버 테스트(supabase/functions/newsletter-subscription/tests/contract.test.ts)가 같은 픽스처로 지키므로,
  * 여기서 픽스처를 그대로 내려주면 서버가 낼 수 있는 응답만 웹에 들어간다.
  */
 
