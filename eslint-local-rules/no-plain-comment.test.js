@@ -39,6 +39,9 @@ ruleTester.run('no-plain-comment', rule, {
     { code: 'const m = import(/* webpackChunkName: "x" */ "./x");' },
   ],
   invalid: [
+    { code: 'const m = import(/* webpackChunkName: "이 모듈은 느려서 나눴다" */ "./x");', errors: [{ messageId: 'plainComment' }] },
+    { code: 'const m = import(/* webpackNote: "note" */ "./x");', errors: [{ messageId: 'plainComment' }] },
+    { code: 'const m = import(/* webpackIgnore: [이 코드는 옛날 것이다] */ "./x");', errors: [{ messageId: 'plainComment' }] },
     { code: '/* webpackChunkName: "x", 이 모듈은 느려서 나눴다 */\nconst a = 1;', errors: [{ messageId: 'plainComment' }] },
     { code: '// @ts-check 이 파일은 이런저런 설명이다\nconst a = 1;', errors: [{ messageId: 'plainComment' }] },
     { code: '// @ts-ignore .\nconst a = 1;', errors: [{ messageId: 'directiveWithoutReason' }] },
