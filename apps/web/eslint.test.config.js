@@ -37,7 +37,8 @@ const RAW_VI_MESSAGE =
   '테스트에서 raw vi는 쓰지 않는다. 호출 횟수와 인자를 단언하면 구현에 묶인다. 서버는 msw로, 나머지는 src/test/doubles의 공인 double로 대체하고 결과는 화면으로 단언한다.';
 
 /**
- * raw `vi` 금지. `vi` 사용은 호출 지점과 import 지점 모두 잡아 별칭 import로 우회하지 못하게 한다.
+ * raw `vi` 금지. `vi`와 같은 객체인 `vitest`도 포함한다.
+ * import 지점과 식별자 사용 지점을 모두 잡아, 별칭 import나 변수에 담기, 구조분해, namespace import로 우회하지 못하게 한다.
  * 공인 double 경로(AUTHORIZED_DOUBLE_GLOBS)는 이 설정에서 빠진다.
  */
 const NO_RAW_VI = {
@@ -46,8 +47,15 @@ const NO_RAW_VI = {
   rules: {
     'no-restricted-syntax': [
       'warn',
-      { selector: "MemberExpression > Identifier.object[name='vi']", message: RAW_VI_MESSAGE },
-      { selector: "ImportSpecifier[imported.name='vi']", message: RAW_VI_MESSAGE },
+      { selector: 'ImportSpecifier[imported.name=/^(vi|vitest)$/]', message: RAW_VI_MESSAGE },
+      {
+        selector: "ImportDeclaration[source.value='vitest'] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier)",
+        message: RAW_VI_MESSAGE,
+      },
+      {
+        selector: 'Identifier[name=/^(vi|vitest)$/]:not(ImportSpecifier > Identifier):not(Property > Identifier.key)',
+        message: RAW_VI_MESSAGE,
+      },
     ],
   },
 };

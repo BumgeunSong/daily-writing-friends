@@ -10,6 +10,8 @@ export interface DoubleDefinition<Api> {
   readonly teardown: () => void;
 }
 
+const misses: string[] = [];
+
 export function installDouble<Api>(definition: DoubleDefinition<Api>): Api {
   let current: Api | undefined;
   beforeEach(() => {
@@ -18,6 +20,8 @@ export function installDouble<Api>(definition: DoubleDefinition<Api>): Api {
   afterEach(() => {
     current = undefined;
     definition.teardown();
+    const missed = misses.splice(0);
+    if (missed.length > 0) throw new Error(`테스트 중 미등록 입력이 있었다: ${missed.join('; ')}`);
   });
   return new Proxy({} as object, {
     get: (_target, property) => {
@@ -30,15 +34,19 @@ export function installDouble<Api>(definition: DoubleDefinition<Api>): Api {
 /**
  * 등록된 입력에만 답하는 조회 함수다. 등록되지 않은 입력은 조용한 기본값 없이 던진다.
  * 테스트가 모르는 입력으로 조용히 통과하면 코드가 바뀌어도 초록이 유지되기 때문이다.
+ * 던진 에러를 호출 코드가 삼켜도 기록이 남아, 그 테스트의 afterEach에서 실패한다.
  */
 export function registeredLookup<Key extends string, Value>(
   name: string,
   registered: Readonly<Record<Key, Value>>,
+  missSink: string[] = misses,
 ): (input: string) => Value {
   return (input) => {
     if (!Object.keys(registered).includes(input)) {
       const known = Object.keys(registered).join(', ') || '(없음)';
-      throw new Error(`${name}에 등록되지 않은 입력: ${input}. 등록된 입력: ${known}`);
+      const message = `${name}에 등록되지 않은 입력: ${input}. 등록된 입력: ${known}`;
+      missSink.push(message);
+      throw new Error(message);
     }
     return registered[input as Key];
   };

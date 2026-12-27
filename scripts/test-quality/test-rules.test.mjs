@@ -47,3 +47,17 @@ test('공인 double 경로의 vi는 통과시킨다', async () => {
   assert.ok(!(await ruleIdsFor(code, 'src/test/doubles/fake.ts')).includes('no-restricted-syntax'));
   assert.ok(!(await ruleIdsFor(code, 'src/setupTest.ts')).includes('no-restricted-syntax'));
 });
+
+test('raw vi를 우회하는 모양도 잡는다', async () => {
+  const bypasses = [
+    "import * as vt from 'vitest';\nit('a', () => { vt.vi.fn(); });",
+    "import vitest from 'vitest';\nit('a', () => { vitest.fn(); });",
+    "import { vitest } from 'vitest';\nit('a', () => { vitest.fn(); });",
+    "it('a', () => { const m = vi; m.fn(); });",
+    "it('a', () => { const { fn } = vi; fn(); });",
+    "it('a', () => { globalThis.vi.fn(); });",
+  ];
+  for (const code of bypasses) {
+    assert.ok((await ruleIdsFor(code)).includes('no-restricted-syntax'), code);
+  }
+});

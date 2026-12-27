@@ -23,20 +23,30 @@ class FakeResizeObserver {
 
 /** jsdom에 없는 브라우저 API를 설치한다. 켜지 않은 API는 설치하지 않아 쓰면 바로 드러난다. */
 export function installBrowserFakes(config: BrowserFakesConfig = {}): BrowserFakes {
-  const observed = new Map<Element, (isIntersecting: boolean) => void>();
+  const observers = new Set<FakeIntersectionObserver>();
 
   class FakeIntersectionObserver {
-    constructor(private readonly callback: IntersectionObserverCallback) {}
+    readonly targets = new Set<Element>();
+    constructor(private readonly callback: IntersectionObserverCallback) {
+      observers.add(this);
+    }
     observe(target: Element): void {
-      observed.set(target, (isIntersecting) =>
-        this.callback([{ target, isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver),
-      );
+      this.targets.add(target);
     }
     unobserve(target: Element): void {
-      observed.delete(target);
+      this.targets.delete(target);
     }
     disconnect(): void {
-      observed.clear();
+      this.targets.clear();
+    }
+    notify(target: Element, isIntersecting: boolean): void {
+      const entry = {
+        target,
+        isIntersecting,
+        intersectionRatio: isIntersecting ? 1 : 0,
+        boundingClientRect: target.getBoundingClientRect(),
+      } as IntersectionObserverEntry;
+      this.callback([entry], this as unknown as IntersectionObserver);
     }
   }
 
@@ -61,14 +71,14 @@ export function installBrowserFakes(config: BrowserFakesConfig = {}): BrowserFak
       }
       return {
         intersect: (target, isIntersecting) => {
-          const notify = observed.get(target);
-          if (!notify) throw new Error('IntersectionObserver가 관찰하지 않는 대상이다.');
-          notify(isIntersecting);
+          const watching = [...observers].filter((observer) => observer.targets.has(target));
+          if (watching.length === 0) throw new Error('IntersectionObserver가 관찰하지 않는 대상이다.');
+          for (const observer of watching) observer.notify(target, isIntersecting);
         },
       };
     },
     teardown: () => {
-      observed.clear();
+      observers.clear();
       vi.unstubAllGlobals();
     },
   });

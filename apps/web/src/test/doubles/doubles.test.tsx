@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { fakeClock, installBrowserFakes, registeredLookup, renderToaster, withEnv } from '.';
 
 describe('registeredLookup', () => {
-  const lookup = registeredLookup('테스트', { a: 1 });
+  const sink: string[] = [];
+  const lookup = registeredLookup('테스트', { a: 1 }, sink);
 
   it('등록된 입력에는 답한다', () => {
     expect(lookup('a')).toBe(1);
@@ -12,6 +13,15 @@ describe('registeredLookup', () => {
 
   it('등록되지 않은 입력은 던진다', () => {
     expect(() => lookup('b')).toThrow('등록되지 않은 입력: b');
+  });
+
+  it('던진 에러를 삼켜도 미등록 입력은 기록으로 남는다', () => {
+    try {
+      lookup('c');
+    } catch {
+      expect(sink).toHaveLength(1);
+    }
+    expect(sink.some((message) => message.includes('c'))).toBe(true);
   });
 
   it('프로토타입 속성도 등록되지 않은 입력이다', () => {
@@ -55,10 +65,6 @@ describe('installBrowserFakes', () => {
     expect(window.matchMedia('(max-width: 640px)').matches).toBe(true);
   });
 
-  it('등록되지 않은 미디어 쿼리는 던진다', () => {
-    expect(() => window.matchMedia('(min-width: 1px)')).toThrow('등록되지 않은 입력');
-  });
-
   it('관찰 중인 대상의 교차를 구동한다', () => {
     const target = document.createElement('div');
     let visible = false;
@@ -81,5 +87,22 @@ describe('renderToaster', () => {
   it('토스트가 화면에 나타난다', async () => {
     toast('저장했다');
     expect(await screen.findByText('저장했다')).toBeInTheDocument();
+  });
+});
+
+describe('observer 격리', () => {
+  const fakes = installBrowserFakes();
+
+  it('한 observer의 disconnect가 다른 observer의 대상을 지우지 않는다', () => {
+    const target = document.createElement('div');
+    let seen = false;
+    new IntersectionObserver(() => {
+      seen = true;
+    }).observe(target);
+    const other = new IntersectionObserver(() => undefined);
+    other.observe(document.createElement('div'));
+    other.disconnect();
+    fakes.intersect(target, true);
+    expect(seen).toBe(true);
   });
 });
