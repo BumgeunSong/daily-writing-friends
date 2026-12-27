@@ -81,3 +81,6 @@ export function resolveViewAfterAction(action: NewsletterLinkAction, status: New
   if (action === 'consent') return status === 'subscribed' ? 'done' : 'confirm';
   return status === 'unsubscribed' ? 'done' : 'confirm';
 }
+
+/** 서버 장애나 예상 밖 에러처럼 사용자가 고칠 수 없는 실패를 알리는 문구. 뉴스레터 설정의 모든 화면이 같은 문구를 쓴다. */
+export const NEWSLETTER_DEFECT_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해주세요. 그래도 문제가 계속되면 주인장에게 알려주세요';

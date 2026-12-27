@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from '@/shared/navigation';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { NewsletterLinkCard } from '@/user/components/NewsletterLinkCard';
 import { useNewsletterLink } from '@/user/hooks/useNewsletterLink';
+import { NEWSLETTER_DEFECT_MESSAGE } from '@/user/utils/newsletter';
 import { confirmButtonLabel } from '@/user/utils/newsletterEmail';
 
 /** 확인 메일의 링크가 여는 공개 페이지. 버튼을 눌러야 주소가 바뀌고, 구독이 꺼져 있었다면 함께 켜진다. */
@@ -31,7 +32,7 @@ export default function NewsletterEmailConfirmPage() {
           badge="mail"
           title="이 주소로 뉴스레터를 받을까요?"
           description={email ?? ''}
-          errorLine={hasActionError ? '처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.' : undefined}
+          errorLine={hasActionError ? NEWSLETTER_DEFECT_MESSAGE : undefined}
           actions={[
             {
               label: confirmButtonLabel(status),
@@ -55,8 +56,8 @@ export default function NewsletterEmailConfirmPage() {
       return (
         <NewsletterLinkCard
           badge="mail"
-          title="잠시 문제가 생겼어요"
-          description="링크를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."
+          title="링크를 확인하지 못했어요"
+          description={NEWSLETTER_DEFECT_MESSAGE}
           actions={[{ label: '다시 시도', variant: 'outline', onClick: reload }]}
         />
       );

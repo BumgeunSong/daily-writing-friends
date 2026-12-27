@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from '@/shared/navigation';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { NewsletterLinkCard } from '@/user/components/NewsletterLinkCard';
 import { useNewsletterLink } from '@/user/hooks/useNewsletterLink';
+import { NEWSLETTER_DEFECT_MESSAGE } from '@/user/utils/newsletter';
 
 const UNSUBSCRIBE_HINT = '메일 아래 ‘수신 거부’ 링크로 언제든 그만 받을 수 있어요.';
 
@@ -29,7 +30,7 @@ export default function NewsletterConsentPage() {
           badge="avatar"
           title="소식 메일을 받아 보시겠어요?"
           description="매글프 소식과 재미있는 글을 메일로 보내 드려요. 아래 버튼을 누르면 동의가 기록돼요."
-          errorLine={hasActionError ? '처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.' : undefined}
+          errorLine={hasActionError ? NEWSLETTER_DEFECT_MESSAGE : undefined}
           actions={[
             { label: '소식 메일 받기', variant: 'cta', busy: isSubmitting, onClick: () => void submit('consent') },
           ]}
@@ -78,8 +79,8 @@ export default function NewsletterConsentPage() {
       return (
         <NewsletterLinkCard
           badge="mail"
-          title="잠시 문제가 생겼어요"
-          description="링크를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."
+          title="링크를 확인하지 못했어요"
+          description={NEWSLETTER_DEFECT_MESSAGE}
           actions={[{ label: '다시 시도', variant: 'outline', onClick: reload }]}
         />
       );

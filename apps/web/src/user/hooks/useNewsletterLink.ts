@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react';
 import { useCallback, useEffect, useState } from 'react';
 import { inspectNewsletterLink, submitNewsletterLinkAction } from '@/user/external/newsletter.api';
 import {
@@ -23,6 +24,11 @@ export interface NewsletterLinkState {
   reload: () => void;
 }
 
+/** 이 훅은 쿼리 캐시를 거치지 않아 전역 핸들러가 못 본다. 서버 장애와 네트워크 실패를 직접 보고한다. */
+function reportLinkFailure(cause: unknown) {
+  Sentry.captureException(cause, { tags: { feature: 'newsletter-link' } });
+}
+
 /**
  * 메일 링크 페이지의 상태. 열 때는 상태만 읽고(GET), 버튼을 눌러야 서버가 바꾼다.
  * 링크의 용도와 맞지 않는 페이지(동의 링크로 수신 거부 페이지를 연 경우 등)는 잘못된 링크로 본다.
@@ -36,10 +42,7 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
   const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
-    if (!token) {
-      setView('invalid');
-      return;
-    }
+    if (!token) return setView('invalid');
     let cancelled = false;
     setView('loading');
     void inspectNewsletterLink(token).then((result) => {
@@ -48,8 +51,11 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
         setStatus(result.status);
         setEmail(result.email ?? null);
         setView(resolveInitialLinkView(expectedPurpose, result.status));
+      } else if (result.kind === 'failed') {
+        reportLinkFailure(result.cause);
+        setView('retry');
       } else {
-        setView(result.kind === 'failed' ? 'retry' : 'invalid');
+        setView('invalid');
       }
     });
     return () => {
@@ -67,7 +73,10 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
       if (result.kind === 'ok') setView(resolveViewAfterAction(action, result.status));
       else if (result.kind === 'invalid') setView('invalid');
       else if (result.kind === 'no_email') setView('no_email');
-      else setHasActionError(true);
+      else {
+        reportLinkFailure(result.cause);
+        setHasActionError(true);
+      }
     },
     [token, isSubmitting],
   );

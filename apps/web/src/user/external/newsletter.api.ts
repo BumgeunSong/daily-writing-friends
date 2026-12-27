@@ -53,7 +53,7 @@ export type NewsletterLinkResult =
   | { kind: 'ok'; purpose: NewsletterLinkPurpose; status: NewsletterStatus; email?: string }
   | { kind: 'invalid' }
   | { kind: 'no_email' }
-  | { kind: 'failed' };
+  | { kind: 'failed'; cause: unknown };
 
 async function readErrorStatus(error: unknown): Promise<number | null> {
   return error instanceof FunctionsHttpError ? error.context.status : null;
@@ -63,11 +63,11 @@ function parseLinkPurpose(value: unknown): NewsletterLinkPurpose | null {
   return value === 'consent' || value === 'unsubscribe' || value === 'email_change' ? value : null;
 }
 
-function toResult(data: unknown, errorStatus: number | null, hasError: boolean): NewsletterLinkResult {
-  if (hasError) {
+function toResult(data: unknown, error: unknown, errorStatus: number | null): NewsletterLinkResult {
+  if (error) {
     // 422는 링크는 맞지만 받을 이메일이 없는 계정. 그 밖의 4xx는 링크 문제(위조, 만료, 용도 불일치). 나머지는 일시 장애다.
     if (errorStatus === 422) return { kind: 'no_email' };
-    return errorStatus !== null && errorStatus >= 400 && errorStatus < 500 ? { kind: 'invalid' } : { kind: 'failed' };
+    return errorStatus !== null && errorStatus >= 400 && errorStatus < 500 ? { kind: 'invalid' } : { kind: 'failed', cause: error };
   }
   const body = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
   const purpose = parseLinkPurpose(body.purpose);
@@ -82,7 +82,7 @@ export async function inspectNewsletterLink(token: string): Promise<NewsletterLi
     `${FUNCTION_NAME}?token=${encodeURIComponent(token)}`,
     { method: 'GET' },
   );
-  return toResult(data, await readErrorStatus(error), error !== null);
+  return toResult(data, error, await readErrorStatus(error));
 }
 
 /** 페이지의 버튼. 이때만 서버가 상태를 바꾼다. */
@@ -94,5 +94,5 @@ export async function submitNewsletterLinkAction(
     method: 'POST',
     body: { token, action },
   });
-  return toResult(data, await readErrorStatus(error), error !== null);
+  return toResult(data, error, await readErrorStatus(error));
 }

@@ -11,6 +11,7 @@ import { cn } from '@/shared/utils/cn';
 import type { EmailChangeCommand } from '@/user/external/newsletterEmail.api';
 import { useEmailChangeCommand, usePendingEmailChange } from '@/user/hooks/useNewsletterEmailChange';
 import { useNewsletterState } from '@/user/hooks/useNewsletterSubscription';
+import { NEWSLETTER_DEFECT_MESSAGE } from '@/user/utils/newsletter';
 import {
   isPlausibleEmail,
   isSameEmail,
@@ -123,7 +124,7 @@ export default function NewsletterEmailPage() {
       <div className="min-h-screen bg-background">
         {header}
         <div className="space-y-3 px-4 py-8 text-center">
-          <p className="text-sm text-muted-foreground">불러오지 못했어요</p>
+          <p className="break-keep text-sm text-muted-foreground">{NEWSLETTER_DEFECT_MESSAGE}</p>
           <Button variant="outline" className="h-11" onClick={() => void Promise.all([state.refetch(), pending.refetch()])}>
             다시 시도
           </Button>
@@ -152,7 +153,7 @@ export default function NewsletterEmailPage() {
         if (outcome === 'sent' || outcome === 'canceled') onSuccess();
         else toast.error(requestFailureMessage(outcome), TOAST);
       },
-      onError: () => toast.error('메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요', TOAST),
+      onError: () => toast.error(NEWSLETTER_DEFECT_MESSAGE, TOAST),
     });
 
   const requestChange = (email: string) =>

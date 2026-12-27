@@ -7,7 +7,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Switch } from '@/shared/ui/switch';
 import { useNewsletterState, useSetNewsletterSubscription } from '@/user/hooks/useNewsletterSubscription';
-import { resolveNewsletterRow } from '@/user/utils/newsletter';
+import { NEWSLETTER_DEFECT_MESSAGE, resolveNewsletterRow } from '@/user/utils/newsletter';
 
 const ROW_CLASS = 'flex min-h-14 w-full items-center gap-3 border-b border-border/30 px-4';
 const LABEL = '매글프 뉴스레터 구독하기';
@@ -51,7 +51,7 @@ export function NewsletterMenuRow() {
           if (result === 'blocked') return;
           toast.success(subscribed ? '이제 뉴스레터를 보내 드릴게요' : '수신을 거부했어요', { position: 'bottom-center' });
         },
-        onError: () => toast.error('저장하지 못했어요. 다시 시도해 주세요', { position: 'bottom-center' }),
+        onError: () => toast.error(NEWSLETTER_DEFECT_MESSAGE, { position: 'bottom-center' }),
       },
     );
 
@@ -62,6 +62,11 @@ export function NewsletterMenuRow() {
         <span className="break-keep text-base text-foreground">{LABEL}</span>
         {state === 'check-email' ? (
           <AlertTriangle className="size-4 text-orange-500" role="img" aria-label="이메일 확인 필요" />
+        ) : null}
+        {state === 'error' ? (
+          <p role="alert" className="break-keep text-[13px] leading-relaxed text-muted-foreground">
+            {NEWSLETTER_DEFECT_MESSAGE}
+          </p>
         ) : null}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -77,7 +82,7 @@ export function NewsletterMenuRow() {
         ) : null}
         {state === 'error' ? (
           <Badge variant="destructive" className="cursor-pointer" onClick={() => void refetch()}>
-            불러오지 못함 · 다시 시도
+            다시 시도
           </Badge>
         ) : null}
         {state === 'switch-on' || state === 'switch-off' ? (
