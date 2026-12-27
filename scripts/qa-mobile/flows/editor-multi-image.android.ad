@@ -1,6 +1,14 @@
 context platform=android
-open "http://localhost:${WEB_PORT}/test/editor"
-wait 'label="Italic"' 15000
+open "http://localhost:${WEB_PORT}/login"
+wait 'label="이메일로 로그인"' 90000
+fill 'id="email"' "e2e@example.com"
+fill 'id="password"' "test1234"
+press 'label="이메일로 로그인"'
+wait 'label="Open Writing Options"' 90000
+press 'label="Open Writing Options"'
+wait 'label="Create Normal Post"' 10000
+press 'label="Create Normal Post"'
+wait 'label="Italic"' 90000
 swipe 900 2320 200 2320
 wait 'label="Insert Image"' 5000
 press 'label="Insert Image"'
@@ -10,6 +18,13 @@ find text "${PHOTO_2}" click
 find text "${PHOTO_3}" click
 wait 'label="3 selected"' 5000
 press 'label="Done"'
-wait text "이미지 3장이 업로드되었습니다." 20000
+wait text "이미지 3장이 업로드되었습니다." 30000
 screenshot ./android-multi-image-done.png
+fill 540 540 "모바일 QA 실제 흐름"
+swipe 540 360 540 100
+wait 1000
+press 'label="글 저장"'
+wait text "다른 글 보러 가기" 60000
+wait 4000
+screenshot ./android-post-saved.png
 close
