@@ -18,6 +18,7 @@
     "src/shared/lib/queryErrorTracking.test.ts": 1,
     "src/shared/navigation/useRouteScrollRestoration.test.tsx": 1,
     "src/user/components/NewsletterEmailPage.integration.test.tsx": 1,
+    "src/user/components/NewsletterMenuRow.integration.test.tsx": 1,
     "src/user/components/OpenchatJoinScreen.integration.test.tsx": 1
   },
   "@typescript-eslint/no-empty-function": {
@@ -87,6 +88,7 @@
     "src/preview/components/PreviewBoardPage.integration.test.tsx": 1,
     "src/preview/components/PreviewPostDetailPage.integration.test.tsx": 1,
     "src/user/components/NewsletterEmailPage.integration.test.tsx": 1,
+    "src/user/components/NewsletterMenuRow.integration.test.tsx": 1,
     "src/user/components/OpenchatJoinScreen.integration.test.tsx": 1
   },
   "testing-library/no-container": {
