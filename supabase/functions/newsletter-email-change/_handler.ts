@@ -17,7 +17,7 @@ export interface HandlerDeps {
   authenticate: (req: Request) => Promise<string | null>;
   requestChange: (userId: string, email: string | null) => Promise<RequestResult>;
   cancelChange: (userId: string) => Promise<void>;
-  /** 발송 실패는 던지지 않고 값으로 돌려준다. 이유 기록은 구현이 맡는다. */
+  /** 수신 서버의 거부는 값('failed')으로 돌려준다. 설정 누락 같은 결함은 던진다. */
   sendConfirmation: (input: { to: string; userId: string; requestId: string }) => Promise<'sent' | 'failed'>;
 }
 
@@ -75,11 +75,18 @@ export async function handleRequest(req: Request, deps: HandlerDeps): Promise<Re
     return json(rejected.status, { error: rejected.error });
   }
 
-  const delivery = await deps.sendConfirmation({ to: result.newEmail, userId, requestId: result.requestId });
+  // 새 주소 요청이 만든 대기 행은 메일이 가지 않았으면 확인을 기다리는 것처럼 보이면 안 된다.
+  // 다시 보내기는 이전에 나간 메일이 유효할 수 있어 대기를 그대로 둔다.
+  const dropPendingIfNew = () => (action === 'request' ? deps.cancelChange(userId) : Promise.resolve());
+  let delivery: 'sent' | 'failed';
+  try {
+    delivery = await deps.sendConfirmation({ to: result.newEmail, userId, requestId: result.requestId });
+  } catch (err) {
+    await dropPendingIfNew();
+    throw err;
+  }
   if (delivery === 'failed') {
-    // 새 주소 요청이 막 만든 대기 행은 메일이 가지 않았으므로 확인을 기다리는 것처럼 보이면 안 된다.
-    // 다시 보내기는 이전에 나간 메일이 유효할 수 있어 대기를 그대로 둔다.
-    if (action === 'request') await deps.cancelChange(userId);
+    await dropPendingIfNew();
     return json(502, { error: 'mail_failed' });
   }
   return json(200, { outcome: 'sent', email: result.newEmail });

@@ -1,4 +1,4 @@
-import { assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
+import { assertEquals, assertRejects, assertStringIncludes } from 'jsr:@std/assert@1';
 import { buildEmailChangeMail } from '../../_shared/emailChangeMessage.ts';
 import type { MessageConfig } from '../../_shared/newsletterMessage.ts';
 import { verifyToken } from '../../newsletter-subscription/_token.ts';
@@ -44,11 +44,16 @@ Deno.test('request sends one confirmation to the new address', async () => {
 });
 
 Deno.test('mail delivery failure is a 502, and a failed new request leaves no pending change', async () => {
-  const { deps, sent, canceled } = makeDeps({ sendConfirmation: () => Promise.resolve('failed') });
+  const { deps, canceled } = makeDeps({ sendConfirmation: () => Promise.resolve('failed') });
   const res = await handleRequest(post({ action: 'request', email: 'new@example.com' }), deps);
   assertEquals(res.status, 502);
   assertEquals(await res.json(), { error: 'mail_failed' });
-  assertEquals(sent.length, 0);
+  assertEquals(canceled, [USER]);
+});
+
+Deno.test('a thrown defect while sending also clears the new pending change and still surfaces', async () => {
+  const { deps, canceled } = makeDeps({ sendConfirmation: () => Promise.reject(new TypeError('misconfigured')) });
+  await assertRejects(() => handleRequest(post({ action: 'request', email: 'new@example.com' }), deps), TypeError);
   assertEquals(canceled, [USER]);
 });
 

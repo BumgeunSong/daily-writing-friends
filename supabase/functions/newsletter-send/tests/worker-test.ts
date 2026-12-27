@@ -165,6 +165,9 @@ Deno.test('describeSendError: 거부 사유는 남기고 주소는 가린다', (
     message: 'raw message with owner@example.com',
   });
   assertEquals(described, 'code=EMESSAGE command=DATA responseCode=550 response="550 Domain not verified for <address>, try again"');
+  assertEquals(described.includes('@'), false);
+  assertEquals(describeSendError({ code: 'ETIMEDOUT', response: 42 }), 'code=ETIMEDOUT');
+  assertEquals(describeSendError({ response: 'x'.repeat(500) }).length, 'response=""'.length + 300);
   assertEquals(describeSendError(new TypeError('x')), 'name=TypeError');
   assertEquals(describeSendError(null), 'name=object');
 });

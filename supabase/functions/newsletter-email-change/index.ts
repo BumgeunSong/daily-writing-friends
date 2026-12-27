@@ -60,9 +60,10 @@ serve(async (req) => {
         if (error) throw error;
       },
       sendConfirmation: async (input) => {
+        mailer = createMailer(smtpConfigFromEnv(env));
+        const mail = await buildEmailChangeMail(input, config, Math.floor(Date.now() / 1000));
         try {
-          mailer = createMailer(smtpConfigFromEnv(env));
-          await mailer.send(await buildEmailChangeMail(input, config, Math.floor(Date.now() / 1000)));
+          await mailer.send(mail);
           return 'sent';
         } catch (err) {
           console.error('newsletter-email-change: mail send failed', describeSendError(err));
