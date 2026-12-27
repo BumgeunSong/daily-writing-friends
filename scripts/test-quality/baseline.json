@@ -48,6 +48,20 @@
   "complexity": {
     "src/test/msw/handlers/authorPosts.ts": 1
   },
+  "local/await-before-absence-assertion": {
+    "src/comment/components/MentionableInput.image.integration.test.tsx": 2,
+    "src/comment/components/ReactionList.duplicateReaction.integration.test.tsx": 4,
+    "src/login/components/JoinAlreadyAppliedPage.test.tsx": 3,
+    "src/login/components/JoinFormPageForActiveUser.test.tsx": 1,
+    "src/login/components/NextCohortMenuItem.test.tsx": 1,
+    "src/post/components/EditorToolbar.test.tsx": 2,
+    "src/post/components/MoreFromAuthor.integration.test.tsx": 4,
+    "src/post/components/NoticeCtaButton.test.tsx": 1,
+    "src/post/components/PostCard.notice.test.tsx": 2,
+    "src/post/components/PostJustThreeQuestionsPage.integration.test.tsx": 4,
+    "src/post/components/PostVisibilityControl.test.tsx": 2,
+    "src/stats/components/UserPostingStatsCard.test.tsx": 4
+  },
   "max-lines-per-function": {
     "src/login/utils/loginUtils.test.ts": 1,
     "src/notification/external/notification.parser.test.ts": 1,
@@ -196,6 +210,16 @@
     "src/notification/external/notification.parser.test.ts": 9,
     "src/post/utils/noticeRules.test.ts": 2,
     "src/shared/external/supabaseClient.test.ts": 5,
+    "src/user/external/newsletter.api.contract.integration.test.ts": 1
+  },
+  "vitest/no-conditional-in-test": {
+    "src/board/components/test/BoardListPage.test.tsx": 2,
+    "src/login/utils/loginUtils.test.ts": 3,
+    "src/login/utils/onboardingSubmit.test.ts": 2,
+    "src/login/utils/verifyEmailState.test.ts": 2,
+    "src/notification/external/notification.parser.test.ts": 7,
+    "src/post/hooks/__tests__/useTiptapEditor.underline.integration.test.tsx": 1,
+    "src/post/utils/noticeRules.test.ts": 2,
     "src/user/external/newsletter.api.contract.integration.test.ts": 1
   },
   "vitest/valid-title": {

@@ -30,6 +30,9 @@ const MAX_LINES_PER_TEST_FUNCTION = 150;
 // prefer-user-event는 recommended에 없어서 메인 config에서 옮겨 왔다.
 const TEST_RULE_OVERRIDES = {
   'testing-library/prefer-user-event': 'error',
+  'local/await-before-absence-assertion': 'error',
+  'vitest/no-conditional-in-test': 'error',
+  'vitest/no-conditional-tests': 'error',
   'max-lines-per-function': ['warn', { max: MAX_LINES_PER_TEST_FUNCTION, skipBlankLines: true, skipComments: true }],
 };
 
