@@ -23,7 +23,9 @@ export function evaluateDomains(allowed, listed) {
 
 /** created_at은 '2026-03-30 13:43:54.622865+00' 모양이다. */
 function parseCreatedAt(value) {
-  return new Date(String(value).replace(' ', 'T').replace(/\+00$/, 'Z'));
+  const parsed = new Date(String(value).replace(' ', 'T').replace(/\+00$/, 'Z'));
+  if (Number.isNaN(parsed.getTime())) throw new Error('로그의 created_at을 읽을 수 없다');
+  return parsed;
 }
 
 /** 최근 시간 안에서 메일 발송(POST /emails)이 거부된(4xx, 5xx) 로그. 사유는 `logs get`으로 따로 본다. */
@@ -34,16 +36,18 @@ export function recentRejectedSends(logs, now, sinceHours) {
   );
 }
 
-function listAll(run, command, { maxPages = MAX_PAGES } = {}) {
+/** has_more가 끝날 때까지 쪽을 이어 읽는다. isDone이 true를 돌려주면 거기서 멈춘다(로그처럼 오래된 쪽이 필요 없을 때). */
+function listAll(run, command, { isDone = () => false } = {}) {
   const items = [];
   let after;
-  for (let page = 0; page < maxPages; page += 1) {
+  for (let page = 0; page < MAX_PAGES; page += 1) {
     const result = run([...command, '--limit', String(PAGE_SIZE), ...(after ? ['--after', after] : [])]);
+    if (!Array.isArray(result?.data)) throw new Error(`${command.join(' ')}: 응답에 data 목록이 없다`);
     items.push(...result.data);
-    if (!result.has_more || result.data.length === 0) return items;
+    if (!result.has_more || result.data.length === 0 || isDone(items)) return items;
     after = result.data[result.data.length - 1].id;
   }
-  throw new Error(`${command.join(' ')}: ${maxPages}쪽을 넘게 이어진다`);
+  throw new Error(`${command.join(' ')}: ${MAX_PAGES}쪽을 넘게 이어진다`);
 }
 
 export function main({ argv = process.argv.slice(2), run = runResendReadOnly, now = new Date(), log = console.log } = {}) {
@@ -55,7 +59,10 @@ export function main({ argv = process.argv.slice(2), run = runResendReadOnly, no
   if (argv.includes('--logs')) {
     const hoursIndex = argv.indexOf('--since-hours');
     const sinceHours = hoursIndex >= 0 ? Number(argv[hoursIndex + 1]) : 24;
-    const rejected = recentRejectedSends(listAll(run, ['logs', 'list'], { maxPages: 1 }), now, sinceHours);
+    if (!Number.isFinite(sinceHours) || sinceHours <= 0) throw new Error('--since-hours는 0보다 큰 숫자여야 한다');
+    const windowStart = now.getTime() - sinceHours * 3_600_000;
+    const isOlderThanWindow = (items) => parseCreatedAt(items[items.length - 1].created_at).getTime() < windowStart;
+    const rejected = recentRejectedSends(listAll(run, ['logs', 'list'], { isDone: isOlderThanWindow }), now, sinceHours);
     log(`최근 ${sinceHours}시간 거부된 발송 ${rejected.length}건${rejected.length ? `: ${rejected.map((l) => `${l.id}(${l.response_status})`).join(', ')}` : ''}`);
     if (rejected.length) problems.push(`최근 ${sinceHours}시간 발송 거부 ${rejected.length}건. 사유는 resend logs get <id>로 본다`);
   }
