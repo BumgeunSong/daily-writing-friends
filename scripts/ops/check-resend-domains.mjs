@@ -1,5 +1,6 @@
 // 코드의 발신 도메인 허용 목록이 Resend에서 발송 가능한 verified 도메인인지 대조한다. 읽기 전용이다.
 //   node scripts/ops/check-resend-domains.mjs [--logs] [--since-hours 24]
+// 종료 코드: 도메인 대조에 이상이 있으면 1. --logs의 발송 거부는 경고만 하고 종료 코드에 영향을 주지 않는다.
 // 자격: `resend login --web --profile qa-check` 후 RESEND_PROFILE=qa-check, 또는 환경변수 RESEND_API_KEY. 값은 출력하지 않는다.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -54,6 +55,7 @@ export function main({ argv = process.argv.slice(2), run = runResendReadOnly, no
   const allowed = JSON.parse(readFileSync(SENDER_DOMAINS_PATH, 'utf8')).domains;
   const domains = listAll(run, ['domains', 'list']);
   const problems = evaluateDomains(allowed, domains);
+  const warnings = [];
   log(`허용 목록 ${allowed.length}개 중 이상 ${problems.length}개. Resend 도메인 ${domains.map((d) => `${d.name}(${d.status})`).join(', ') || '없음'}`);
 
   if (argv.includes('--logs')) {
@@ -64,9 +66,11 @@ export function main({ argv = process.argv.slice(2), run = runResendReadOnly, no
     const isOlderThanWindow = (items) => parseCreatedAt(items[items.length - 1].created_at).getTime() < windowStart;
     const rejected = recentRejectedSends(listAll(run, ['logs', 'list'], { isDone: isOlderThanWindow }), now, sinceHours);
     log(`최근 ${sinceHours}시간 거부된 발송 ${rejected.length}건${rejected.length ? `: ${rejected.map((l) => `${l.id}(${l.response_status})`).join(', ')}` : ''}`);
-    if (rejected.length) problems.push(`최근 ${sinceHours}시간 발송 거부 ${rejected.length}건. 사유는 resend logs get <id>로 본다`);
+    // 로그는 경고만 한다. 과거 거부가 시간 창에 남아 있다는 사실을 보이되 종료 코드는 도메인 검사만 정한다.
+    if (rejected.length) warnings.push(`최근 ${sinceHours}시간 발송 거부 ${rejected.length}건. 사유는 resend logs get <id>로 본다`);
   }
 
+  for (const warning of warnings) log(`경고: ${warning}`);
   for (const problem of problems) log(`문제: ${problem}`);
   return problems.length === 0 ? 0 : 1;
 }

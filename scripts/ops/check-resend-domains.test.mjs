@@ -107,9 +107,35 @@ describe('--logs 점검을 실행할 때', () => {
   const okDomain = { name: 'mail.dailywritingfriends.com', status: 'verified', capabilities: { sending: 'enabled' } };
   const rejected = (id, createdAt) => ({ id, endpoint: '/emails', method: 'POST', response_status: 403, created_at: createdAt });
 
-  it('거부 건이 있으면 1로 끝난다', () => {
-    const run = (args) => (args[0] === 'domains' ? { data: [okDomain], has_more: false } : { data: [rejected('l1', '2026-12-27 11:00:00+00')], has_more: false });
-    assert.equal(main({ argv: ['--logs'], run, now, log: () => {} }), 1);
+  const logsRun = (domain, rejectedLogs) => (args) => (args[0] === 'domains' ? { data: [domain], has_more: false } : { data: rejectedLogs, has_more: false });
+
+  it('도메인이 정상이고 거부 건만 있으면 경고를 남기고 0으로 끝난다', () => {
+    const lines = [];
+    const code = main({ argv: ['--logs'], run: logsRun(okDomain, [rejected('l1', '2026-12-27 11:00:00+00')]), now, log: (line) => lines.push(line) });
+    assert.equal(code, 0);
+    assert.ok(lines.some((line) => line.startsWith('경고: 최근 24시간 발송 거부 1건')), lines.join('\n'));
+    assert.ok(!lines.some((line) => line.startsWith('문제:')));
+  });
+
+  it('도메인이 미검증이면 거부 건이 없어도 1로 끝난다', () => {
+    const lines = [];
+    const code = main({ argv: ['--logs'], run: logsRun({ ...okDomain, status: 'pending' }, []), now, log: (line) => lines.push(line) });
+    assert.equal(code, 1);
+    assert.ok(lines.some((line) => line.startsWith('문제:')));
+  });
+
+  it('도메인이 미검증이고 거부 건도 있으면 경고와 문제를 모두 남기고 1로 끝난다', () => {
+    const lines = [];
+    const code = main({ argv: ['--logs'], run: logsRun({ ...okDomain, status: 'pending' }, [rejected('l1', '2026-12-27 11:00:00+00')]), now, log: (line) => lines.push(line) });
+    assert.equal(code, 1);
+    assert.ok(lines.some((line) => line.startsWith('경고:')) && lines.some((line) => line.startsWith('문제:')));
+  });
+
+  it('--logs 없이는 로그를 읽지 않는다', () => {
+    const calls = [];
+    const run = (args) => (calls.push(args[0]), { data: [okDomain], has_more: false });
+    assert.equal(main({ argv: [], run, now, log: () => {} }), 0);
+    assert.deepEqual(calls, ['domains']);
   });
 
   it('로그가 100건을 넘어도 시간 창을 지날 때까지 이어 읽는다', () => {
@@ -119,7 +145,7 @@ describe('--logs 점검을 실행할 때', () => {
     ];
     let logCalls = 0;
     const run = (args) => (args[0] === 'domains' ? { data: [okDomain], has_more: false } : pages[logCalls++]);
-    assert.equal(main({ argv: ['--logs'], run, now, log: () => {} }), 1);
+    assert.equal(main({ argv: ['--logs'], run, now, log: () => {} }), 0);
     assert.equal(logCalls, 2);
   });
 
