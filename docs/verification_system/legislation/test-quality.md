@@ -42,7 +42,7 @@
 켜 둔 규칙이 기본이고, 아래만 다르다.
 
 - `testing-library/render-result-naming-convention`은 끈다. 우리 render 헬퍼가 `userEvent.setup()` 결과를 `user`로 돌려주는 것을 이름만 보고 오탐하고, 이 이름을 지켜서 막히는 버그가 없다. 이유는 config의 `RULES_TURNED_OFF_IN_TESTS`에 같은 문장으로 있다.
-- `max-lines-per-function`은 끄지 않고 임계값을 올린다(`MAX_LINES_PER_TEST_FUNCTION`). 이유: `describe`는 케이스 수만큼 길어지는 게 정상이라 프로덕션 기준을 그대로 대면 오탐이 쌓인다. 반대로 끄면 한 테스트나 헬퍼가 끝없이 커져도 아무도 모른다. 값은 `it` 하나와 모든 헬퍼 함수가 들어가는 선으로 정했고, 넘는 `describe`는 기준선에 담아 늘지 못하게 한다.
+- `max-lines-per-function`은 끄지 않고 임계값을 올린다(`MAX_LINES_PER_TEST_FUNCTION`). 이유: `describe`는 케이스 수만큼 길어지는 게 정상이라 프로덕션 기준을 그대로 대면 오탐이 쌓인다. 반대로 끄면 한 테스트나 헬퍼가 끝없이 커져도 아무도 모른다. 값은 정한 시점에 `it`과 헬퍼 함수가 전부 안에 들고 `describe`만 넘는 선으로 골랐다. 선을 넘는 `describe`는 기준선에 담아 늘지 못하게 하고, 새 `it`이나 헬퍼가 넘으면 기준선 검사가 막는다.
 - `no-empty-function`, `no-non-null-assertion`을 포함한 나머지 규칙은 프로덕션과 같은 수준으로 켠다.
 
 끄는 규칙을 더하려면 `RULES_TURNED_OFF_IN_TESTS`에 이유와 함께 적는다. 임계값을 바꾸면 기준선도 같이 갱신한다.
