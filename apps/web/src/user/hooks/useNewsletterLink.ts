@@ -1,4 +1,8 @@
+import * as Sentry from '@sentry/react';
 import { useCallback, useEffect, useState } from 'react';
+import type { Defect } from '@/shared/model/Defect';
+import type { EnvironmentFailure } from '@/shared/model/EnvironmentFailure';
+import { classifyFailure } from '@/shared/model/failureKind';
 import { inspectNewsletterLink, submitNewsletterLinkAction } from '@/user/external/newsletter.api';
 import {
   type NewsletterLinkAction,
@@ -23,6 +27,14 @@ export interface NewsletterLinkState {
   reload: () => void;
 }
 
+/** 이 훅은 쿼리 캐시를 거치지 않아 전역 핸들러가 못 본다. 전역과 같은 기준(환경 실패는 경고)으로 직접 보고한다. */
+function reportLinkFailure(failure: Defect | EnvironmentFailure) {
+  Sentry.captureException(failure, {
+    level: classifyFailure(failure) === 'environment' ? 'warning' : 'error',
+    tags: { feature: 'newsletter-link' },
+  });
+}
+
 /**
  * 메일 링크 페이지의 상태. 열 때는 상태만 읽고(GET), 버튼을 눌러야 서버가 바꾼다.
  * 링크의 용도와 맞지 않는 페이지(동의 링크로 수신 거부 페이지를 연 경우 등)는 잘못된 링크로 본다.
@@ -36,10 +48,7 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
   const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
-    if (!token) {
-      setView('invalid');
-      return;
-    }
+    if (!token) return setView('invalid');
     let cancelled = false;
     setView('loading');
     void inspectNewsletterLink(token).then((result) => {
@@ -48,8 +57,11 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
         setStatus(result.status);
         setEmail(result.email ?? null);
         setView(resolveInitialLinkView(expectedPurpose, result.status));
+      } else if (result.kind === 'failed') {
+        reportLinkFailure(result.failure);
+        setView('retry');
       } else {
-        setView(result.kind === 'failed' ? 'retry' : 'invalid');
+        setView('invalid');
       }
     });
     return () => {
@@ -67,7 +79,10 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
       if (result.kind === 'ok') setView(resolveViewAfterAction(action, result.status));
       else if (result.kind === 'invalid') setView('invalid');
       else if (result.kind === 'no_email') setView('no_email');
-      else setHasActionError(true);
+      else {
+        reportLinkFailure(result.failure);
+        setHasActionError(true);
+      }
     },
     [token, isSubmitting],
   );

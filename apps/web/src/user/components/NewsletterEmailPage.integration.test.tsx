@@ -32,6 +32,8 @@ vi.mock('@/shared/hooks/useAuth', async () => {
 /** 첫 렌더는 지연 import와 조회가 겹쳐 느릴 수 있어 첫 조회 대기는 기본값보다 길게 둔다. */
 const FIRST_PAINT = { timeout: 8000 };
 
+const DEFECT_MESSAGE = '잠시 문제가 생겼어요. 문제가 계속되면 운영자에게 알려주세요';
+
 function seedReads({ email = 'alice@test.local', status = 'subscribed', pending = null as string | null } = {}) {
   server.use(
     http.get(`${SUPABASE_URL}/rest/v1/newsletter_subscriptions`, () => HttpResponse.json(status ? [{ status }] : [])),
@@ -120,20 +122,6 @@ describe('NewsletterEmailPage', () => {
     expect(screen.getByRole('textbox', { name: '새로 받을 이메일' })).toBeInTheDocument();
   });
 
-  it('메일 발송 실패(502)는 다시 시도 안내를 보이고 폼을 닫지 않는다', async () => {
-    seedReads();
-    server.use(http.post(FUNCTION_URL, () => HttpResponse.json({ error: 'mail_failed' }, { status: 502 })));
-    renderPage();
-    const user = userEvent.setup({ delay: null });
-
-    await user.click(await screen.findByRole('button', { name: /alice@test\.local/ }, FIRST_PAINT));
-    await user.type(screen.getByRole('textbox', { name: '새로 받을 이메일' }), 'new@test.local');
-    await user.click(screen.getByRole('button', { name: '확인 메일 보내기' }));
-
-    expect(await screen.findByText('메일을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요', undefined, FIRST_PAINT)).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: '새로 받을 이메일' })).toBeInTheDocument();
-  });
-
   it('이메일이 없으면 등록 안내와 경고 아이콘을 보인다', async () => {
     seedReads({ email: '', status: '' });
     renderPage();
@@ -148,6 +136,53 @@ describe('NewsletterEmailPage', () => {
     renderPage();
 
     expect(await screen.findByRole('button', { name: '다시 시도' }, FIRST_PAINT)).toBeInTheDocument();
+    expect(screen.getByText(DEFECT_MESSAGE)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['서버 오류(500)', 500, { error: 'internal' }],
+    ['메일 발송 실패(502)', 502, { error: 'mail_failed' }],
+  ])('요청이 %s로 실패하면 정해진 문구를 보이고 폼은 열려 있다', async (_name, status, body) => {
+    seedReads();
+    server.use(http.post(FUNCTION_URL, () => HttpResponse.json(body, { status })));
+    renderPage();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: /alice@test\.local/ }, FIRST_PAINT));
+    await user.type(screen.getByRole('textbox', { name: '새로 받을 이메일' }), 'new@test.local');
+    await user.click(screen.getByRole('button', { name: '확인 메일 보내기' }));
+
+    expect(await screen.findByText(DEFECT_MESSAGE, undefined, FIRST_PAINT)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '새로 받을 이메일' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['다시 보내기', '확인 메일 다시 보내기'],
+    ['취소', '이메일 변경 취소'],
+  ])('%s가 서버 오류로 실패해도 정해진 문구를 보이고 대기 행은 남는다', async (_name, buttonName) => {
+    seedReads({ pending: 'new@test.local' });
+    server.use(http.post(FUNCTION_URL, () => HttpResponse.json({ error: 'internal' }, { status: 500 })));
+    renderPage();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: buttonName }, FIRST_PAINT));
+
+    expect(await screen.findByText(DEFECT_MESSAGE, undefined, FIRST_PAINT)).toBeInTheDocument();
+    expect(screen.getByText('new@test.local')).toBeInTheDocument();
+  });
+
+  it('입력 문제(잘못된 주소, 422)는 정해진 문구 대신 구체적인 안내를 보인다', async () => {
+    seedReads();
+    server.use(http.post(FUNCTION_URL, () => HttpResponse.json({ error: 'invalid_email' }, { status: 422 })));
+    renderPage();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: /alice@test\.local/ }, FIRST_PAINT));
+    await user.type(screen.getByRole('textbox', { name: '새로 받을 이메일' }), 'new@test.local');
+    await user.click(screen.getByRole('button', { name: '확인 메일 보내기' }));
+
+    expect(await screen.findByText('이메일 주소를 확인해 주세요', undefined, FIRST_PAINT)).toBeInTheDocument();
+    expect(screen.queryByText(DEFECT_MESSAGE)).not.toBeInTheDocument();
   });
 });
 

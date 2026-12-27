@@ -1,5 +1,6 @@
 import { AlertTriangle, ChevronRight, Mail } from 'lucide-react';
 import { toast } from 'sonner';
+import { NO_ACTION_ERROR_MESSAGE } from '@/shared/constants/errorMessages';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { useNavigate } from '@/shared/navigation';
@@ -51,7 +52,7 @@ export function NewsletterMenuRow() {
           if (result === 'blocked') return;
           toast.success(subscribed ? '이제 뉴스레터를 보내 드릴게요' : '수신을 거부했어요', { position: 'bottom-center' });
         },
-        onError: () => toast.error('저장하지 못했어요. 다시 시도해 주세요', { position: 'bottom-center' }),
+        onError: () => toast.error(NO_ACTION_ERROR_MESSAGE, { position: 'bottom-center' }),
       },
     );
 
@@ -62,6 +63,11 @@ export function NewsletterMenuRow() {
         <span className="break-keep text-base text-foreground">{LABEL}</span>
         {state === 'check-email' ? (
           <AlertTriangle className="size-4 text-orange-500" role="img" aria-label="이메일 확인 필요" />
+        ) : null}
+        {state === 'error' ? (
+          <p role="alert" className="break-keep text-[13px] leading-relaxed text-muted-foreground">
+            {NO_ACTION_ERROR_MESSAGE}
+          </p>
         ) : null}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -77,7 +83,7 @@ export function NewsletterMenuRow() {
         ) : null}
         {state === 'error' ? (
           <Badge variant="destructive" className="cursor-pointer" onClick={() => void refetch()}>
-            불러오지 못함 · 다시 시도
+            다시 시도
           </Badge>
         ) : null}
         {state === 'switch-on' || state === 'switch-off' ? (

@@ -1,3 +1,4 @@
+import { NO_ACTION_ERROR_MESSAGE } from '@/shared/constants/errorMessages';
 import { ROUTES } from '@/shared/constants/routes';
 import { useNoIndexMeta } from '@/shared/hooks/useNoIndexMeta';
 import { useNavigate, useSearchParams } from '@/shared/navigation';
@@ -29,7 +30,7 @@ export default function NewsletterConsentPage() {
           badge="avatar"
           title="소식 메일을 받아 보시겠어요?"
           description="매글프 소식과 재미있는 글을 메일로 보내 드려요. 아래 버튼을 누르면 동의가 기록돼요."
-          errorLine={hasActionError ? '처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.' : undefined}
+          errorLine={hasActionError ? NO_ACTION_ERROR_MESSAGE : undefined}
           actions={[
             { label: '소식 메일 받기', variant: 'cta', busy: isSubmitting, onClick: () => void submit('consent') },
           ]}
@@ -78,8 +79,8 @@ export default function NewsletterConsentPage() {
       return (
         <NewsletterLinkCard
           badge="mail"
-          title="잠시 문제가 생겼어요"
-          description="링크를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."
+          title="링크를 확인하지 못했어요"
+          description={NO_ACTION_ERROR_MESSAGE}
           actions={[{ label: '다시 시도', variant: 'outline', onClick: reload }]}
         />
       );
