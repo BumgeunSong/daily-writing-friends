@@ -14,6 +14,7 @@ import { useDaysUntilCohortStart } from '@/login/hooks/useDaysUntilCohortStart';
 import { useIsUserInWaitingList } from '@/login/hooks/useIsUserInWaitingList';
 import { useUpcomingBoard } from '@/login/hooks/useUpcomingBoard';
 import NoticeSection from '@/shared/components/NoticeSection';
+import { PrivacyPolicyLink } from '@/shared/components/PrivacyPolicyLink';
 import { useAuth } from '@/shared/hooks/useAuth';
 
 export default function JoinIntroPage() {
@@ -62,6 +63,7 @@ export default function JoinIntroPage() {
           <CohortDetailsCard upcomingBoard={upcomingBoard} />
           <NoticeSection />
         </SectionWrapper>
+        <PrivacyPolicyLink />
       </IntroContentSection>
     </IntroPageLayout>
   );

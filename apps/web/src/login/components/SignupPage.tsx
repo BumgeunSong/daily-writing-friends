@@ -9,6 +9,7 @@ import { validatePassword } from '@/shared/utils/passwordValidation';
 import { isAlreadyRegisteredError } from '@/shared/auth/authErrors';
 import { signUpWithEmail } from '@/shared/auth/supabaseAuth';
 import { Button } from '@/shared/ui/button';
+import { PrivacyPolicyLink } from '@/shared/components/PrivacyPolicyLink';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card';
 import FormField from '@/shared/components/FormField';
 import { PasswordRequirements } from '@/shared/components/PasswordRequirements';
@@ -74,7 +75,7 @@ export default function SignupPage() {
   };
 
   return (
-    <div className='flex min-h-screen items-center justify-center bg-background px-3 md:px-4'>
+    <div className='flex min-h-screen flex-col items-center justify-center bg-background px-3 md:px-4'>
       <Card className='reading-shadow w-full max-w-md border-border/50'>
         <CardHeader>
           <CardTitle className='text-2xl font-semibold tracking-tight text-foreground'>
@@ -150,6 +151,7 @@ export default function SignupPage() {
           </Link>
         </CardFooter>
       </Card>
+      <PrivacyPolicyLink />
     </div>
   );
 }

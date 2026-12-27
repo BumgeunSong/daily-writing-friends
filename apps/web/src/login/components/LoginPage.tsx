@@ -13,6 +13,7 @@ import { isSafeReturnTo } from '@/shared/utils/routingDecisions';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card';
 import FormField from '@/shared/components/FormField';
+import { PrivacyPolicyLink } from '@/shared/components/PrivacyPolicyLink';
 
 const loginSchema = z.object({
   email: z.string().email('올바른 이메일 형식이 아닙니다.'),
@@ -67,7 +68,7 @@ export default function LoginPage() {
   const showKakaoBanner = isKakaoBrowser();
 
   return (
-    <div className='flex min-h-screen items-center justify-center bg-background px-3 md:px-4'>
+    <div className='flex min-h-screen flex-col items-center justify-center bg-background px-3 md:px-4'>
       <Card className='reading-shadow w-full max-w-md border-border/50'>
         <CardHeader className='text-center'>
           <CardTitle className='text-2xl font-semibold tracking-tight text-foreground md:text-3xl'>
@@ -168,6 +169,7 @@ export default function LoginPage() {
           </Link>
         </CardFooter>
       </Card>
+      <PrivacyPolicyLink />
     </div>
   );
 }
