@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 모바일 QA 실행기. 사용법은 .agents/skills/mobile-qa/SKILL.md.
 # 예: scripts/qa-mobile/run.sh android   (부팅, 시드, 연결, 시나리오, 증적, 단언)
+# check 는 기기 없이 서버만 점검한다.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -346,5 +347,6 @@ verify_uploads() {
 case "${1:-}" in
   android) run_android ;;
   ios) run_ios ;;
-  *) echo "usage: $0 android|ios" >&2; exit 2 ;;
+  check) check_server; log "서버 점검 통과" ;;
+  *) echo "usage: $0 android|ios|check" >&2; exit 2 ;;
 esac
