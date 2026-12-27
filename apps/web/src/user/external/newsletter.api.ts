@@ -51,11 +51,18 @@ export async function setMyNewsletterSubscription(
 
 const FUNCTION_NAME = 'newsletter-subscription';
 
-export type NewsletterLinkResult =
-  | { kind: 'ok'; purpose: NewsletterLinkPurpose; status: NewsletterStatus; email?: string }
+type LinkFailure =
   | { kind: 'invalid' }
   | { kind: 'no_email' }
   | { kind: 'failed'; failure: Defect | EnvironmentFailure };
+
+/** GET 응답에는 링크의 용도(purpose)가 있다. 화면은 이것으로 링크가 이 페이지의 것인지 가린다. */
+export type NewsletterLinkInspection =
+  | { kind: 'ok'; purpose: NewsletterLinkPurpose; status: NewsletterStatus; email?: string }
+  | LinkFailure;
+
+/** 버튼 POST 응답에는 용도가 없고 결과 상태만 있다. */
+export type NewsletterActionResult = { kind: 'ok'; status: NewsletterStatus } | LinkFailure;
 
 async function readErrorStatus(error: unknown): Promise<number | null> {
   return error instanceof FunctionsHttpError ? error.context.status : null;
@@ -75,36 +82,39 @@ function toLinkFailure(status: number | null): Defect | EnvironmentFailure {
     : new Defect(`newsletter-subscription: server error status=${status}`);
 }
 
-function toResult(data: unknown, error: unknown, errorStatus: number | null): NewsletterLinkResult {
-  if (error) {
-    // 422는 링크는 맞지만 받을 이메일이 없는 계정. 그 밖의 4xx는 링크 문제(위조, 만료, 용도 불일치). 나머지는 일시 장애다.
-    if (errorStatus === 422) return { kind: 'no_email' };
-    return errorStatus !== null && errorStatus >= 400 && errorStatus < 500 ? { kind: 'invalid' } : { kind: 'failed', failure: toLinkFailure(errorStatus) };
-  }
-  const body = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
+function toFailure(errorStatus: number | null): LinkFailure {
+  // 422는 링크는 맞지만 받을 이메일이 없는 계정. 그 밖의 4xx는 링크 문제(위조, 만료, 용도 불일치). 나머지는 일시 장애다.
+  if (errorStatus === 422) return { kind: 'no_email' };
+  return errorStatus !== null && errorStatus >= 400 && errorStatus < 500 ? { kind: 'invalid' } : { kind: 'failed', failure: toLinkFailure(errorStatus) };
+}
+
+function asRecord(data: unknown): Record<string, unknown> {
+  return typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+}
+
+/** 링크를 연 직후의 상태 확인. 서버는 아무것도 바꾸지 않는다. */
+export async function inspectNewsletterLink(token: string): Promise<NewsletterLinkInspection> {
+  const { data, error } = await getSupabaseClient().functions.invoke(
+    `${FUNCTION_NAME}?token=${encodeURIComponent(token)}`,
+    { method: 'GET' },
+  );
+  if (error) return toFailure(await readErrorStatus(error));
+  const body = asRecord(data);
   const purpose = parseLinkPurpose(body.purpose);
   if (purpose === null) return { kind: 'invalid' };
   const status = parseNewsletterStatus(body.status);
   return typeof body.email === 'string' ? { kind: 'ok', purpose, status, email: body.email } : { kind: 'ok', purpose, status };
 }
 
-/** 링크를 연 직후의 상태 확인. 서버는 아무것도 바꾸지 않는다. */
-export async function inspectNewsletterLink(token: string): Promise<NewsletterLinkResult> {
-  const { data, error } = await getSupabaseClient().functions.invoke(
-    `${FUNCTION_NAME}?token=${encodeURIComponent(token)}`,
-    { method: 'GET' },
-  );
-  return toResult(data, error, await readErrorStatus(error));
-}
-
 /** 페이지의 버튼. 이때만 서버가 상태를 바꾼다. */
 export async function submitNewsletterLinkAction(
   token: string,
   action: NewsletterLinkAction,
-): Promise<NewsletterLinkResult> {
+): Promise<NewsletterActionResult> {
   const { data, error } = await getSupabaseClient().functions.invoke(FUNCTION_NAME, {
     method: 'POST',
     body: { token, action },
   });
-  return toResult(data, error, await readErrorStatus(error));
+  if (error) return toFailure(await readErrorStatus(error));
+  return { kind: 'ok', status: parseNewsletterStatus(asRecord(data).status) };
 }
