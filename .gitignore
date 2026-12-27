@@ -120,3 +120,6 @@ tests/fixtures/perf-fixture.json
 
 *storybook.log
 storybook-static
+
+# 모바일 QA 증적 (scripts/qa-mobile)
+.qa-mobile-out/

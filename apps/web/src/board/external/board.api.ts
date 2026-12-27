@@ -119,15 +119,16 @@ export async function fetchBoardTitleFromSupabase(boardId: string): Promise<stri
 }
 
 /**
- * Add a user to a board's waiting list. Throws on failure; callers decide how to
- * degrade.
+ * Add a user to a board's waiting list. Already being on the list is a success and
+ * keeps the existing row (conflict target is (board_id, user_id), not the PK). Throws
+ * on other failures; callers decide how to degrade.
  */
 export async function addUserToBoardWaitingListInSupabase(boardId: string, userId: string): Promise<void> {
   const supabase = getSupabaseClient();
-  throwOnError(await supabase.from('board_waiting_users').upsert({
-    board_id: boardId,
-    user_id: userId,
-  }));
+  throwOnError(await supabase.from('board_waiting_users').upsert(
+    { board_id: boardId, user_id: userId },
+    { onConflict: 'board_id,user_id', ignoreDuplicates: true },
+  ));
 }
 
 /**

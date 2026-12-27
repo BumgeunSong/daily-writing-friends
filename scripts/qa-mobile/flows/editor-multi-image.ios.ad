@@ -1,0 +1,19 @@
+context platform=ios
+open "http://localhost:${WEB_PORT}/test/editor"
+wait 5000
+wait 'label="Italic"' 60000
+gesture pan 340 748 -300 0 600
+wait 2000
+wait 'label="Insert Image"' 8000
+press 'label="Insert Image"'
+wait 'role=cell label="Photo Library"' 10000
+press 'role=cell label="Photo Library"'
+wait 'label="Collections"' 20000
+press 66 207
+press 201 207
+press 336 207
+wait 'role=button label="Done" enabled=true' 5000
+press 'label="Done"'
+wait text "이미지 3장이 업로드되었습니다." 30000
+screenshot ./ios-multi-image-done.png
+close

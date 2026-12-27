@@ -12,6 +12,7 @@ const RULE_IDS = [
   'local/no-capture-in-on-error',
   'local/no-generic-error-throw',
   'local/closed-value-bypass',
+  'local/no-literal-no-action-message',
 ];
 const here = dirname(fileURLToPath(import.meta.url));
 const webDir = resolve(here, '../../apps/web');

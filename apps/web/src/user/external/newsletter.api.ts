@@ -1,4 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { Defect } from '@/shared/model/Defect';
+import { EnvironmentFailure } from '@/shared/model/EnvironmentFailure';
 import { getSupabaseClient } from '@/shared/external/supabaseClient';
 import {
   type NewsletterLinkAction,
@@ -53,7 +55,7 @@ export type NewsletterLinkResult =
   | { kind: 'ok'; purpose: NewsletterLinkPurpose; status: NewsletterStatus; email?: string }
   | { kind: 'invalid' }
   | { kind: 'no_email' }
-  | { kind: 'failed' };
+  | { kind: 'failed'; failure: Defect | EnvironmentFailure };
 
 async function readErrorStatus(error: unknown): Promise<number | null> {
   return error instanceof FunctionsHttpError ? error.context.status : null;
@@ -63,11 +65,21 @@ function parseLinkPurpose(value: unknown): NewsletterLinkPurpose | null {
   return value === 'consent' || value === 'unsubscribe' || value === 'email_change' ? value : null;
 }
 
-function toResult(data: unknown, errorStatus: number | null, hasError: boolean): NewsletterLinkResult {
-  if (hasError) {
+/**
+ * 원본 에러는 요청 URL(토큰이 든 쿼리)을 품고 있어 보고에 쓰지 않는다. 상태 코드만 남긴 새 에러를 만든다.
+ * 응답 없이 끊긴 요청(네트워크)은 환경 실패, 서버가 낸 5xx는 결함이다.
+ */
+function toLinkFailure(status: number | null): Defect | EnvironmentFailure {
+  return status === null
+    ? new EnvironmentFailure('newsletter-subscription: request did not reach the server')
+    : new Defect(`newsletter-subscription: server error status=${status}`);
+}
+
+function toResult(data: unknown, error: unknown, errorStatus: number | null): NewsletterLinkResult {
+  if (error) {
     // 422는 링크는 맞지만 받을 이메일이 없는 계정. 그 밖의 4xx는 링크 문제(위조, 만료, 용도 불일치). 나머지는 일시 장애다.
     if (errorStatus === 422) return { kind: 'no_email' };
-    return errorStatus !== null && errorStatus >= 400 && errorStatus < 500 ? { kind: 'invalid' } : { kind: 'failed' };
+    return errorStatus !== null && errorStatus >= 400 && errorStatus < 500 ? { kind: 'invalid' } : { kind: 'failed', failure: toLinkFailure(errorStatus) };
   }
   const body = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
   const purpose = parseLinkPurpose(body.purpose);
@@ -82,7 +94,7 @@ export async function inspectNewsletterLink(token: string): Promise<NewsletterLi
     `${FUNCTION_NAME}?token=${encodeURIComponent(token)}`,
     { method: 'GET' },
   );
-  return toResult(data, await readErrorStatus(error), error !== null);
+  return toResult(data, error, await readErrorStatus(error));
 }
 
 /** 페이지의 버튼. 이때만 서버가 상태를 바꾼다. */
@@ -94,5 +106,5 @@ export async function submitNewsletterLinkAction(
     method: 'POST',
     body: { token, action },
   });
-  return toResult(data, await readErrorStatus(error), error !== null);
+  return toResult(data, error, await readErrorStatus(error));
 }

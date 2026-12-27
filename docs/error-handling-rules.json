@@ -1,5 +1,5 @@
 {
-  "$comment": "에러 핸들링 규칙 10개의 판정 방법 단일 출처. docs/ERROR_HANDLING.md와 이슈 1의 verifier가 읽는다. 판정 값은 통과/위반/적용 불가(이유 한 줄)/대상 없음 넷 중 하나이고 빈 행은 없다.",
+  "$comment": "에러 핸들링 규칙의 판정 방법 단일 출처. docs/ERROR_HANDLING.md와 이슈 1의 verifier가 읽는다. 판정 값은 통과/위반/적용 불가(이유 한 줄)/대상 없음 넷 중 하나이고 빈 행은 없다.",
   "verdicts": ["통과", "위반", "적용 불가", "대상 없음"],
   "rules": [
     { "id": 1, "title": "catch는 던지거나 값으로 바꾸거나 이유를 단다", "kind": "partial", "lint": null, "method": "catch 본문에 throw나 에러 반환이 없고 null/[]/false/문자열 리터럴을 반환하는 후보를 ast-grep으로 뽑는다. 삼키는 이유는 swallowError/swallowSync 인자로 남았는지 본다.", "question": "이 catch는 호출처가 실패를 알 수 있는 값을 돌려주는가, 아니면 swallowError/swallowSync로 이유를 남겼는가" },
@@ -11,6 +11,7 @@
     { "id": 7, "title": "재시도는 react-query 한 층에서만", "kind": "partial", "lint": null, "method": "queryFn과 mutationFn 안의 setTimeout 재시도 루프와 retry 옵션을 grep으로 뽑는다. 4xx 제외는 queryClient 설정 한 곳에서 본다.", "question": "재시도가 react-query 밖에도 있는가, 4xx/RLS 거부를 재시도하는가" },
     { "id": 8, "title": "실패는 DomainFailure, EnvironmentFailure, Defect 중 하나로 분류한다", "kind": "machine", "lint": "local/no-generic-error-throw", "method": "pnpm error-handling:check. throw new Error(...)처럼 내장 에러나 문자열을 바로 던지면 위반. 던지는 클래스가 세 베이스 중 하나를 상속하는지는 타입 검사가 맡는다. setupTest*와 src/test/**는 범위 밖이다.", "question": null },
     { "id": 9, "title": "한 에러는 한 곳에서만 보고한다", "kind": "machine", "lint": "local/no-capture-in-on-error", "method": "pnpm error-handling:check. onError 콜백 안의 captureException은 위반. new QueryCache/MutationCache의 onError는 보고 주체라 제외한다.", "question": null },
-    { "id": 10, "title": "쿼리 에러는 경계로, 쓰기 에러는 공용 핸들러로", "kind": "partial", "lint": null, "method": "useQuery 반환에서 isLoading/data/error를 따로 구조분해해 노출하는 훅을 ast-grep으로 뽑는다.", "question": "이 에러는 에러 경계나 공용 핸들러가 받는가" }
+    { "id": 10, "title": "쿼리 에러는 경계로, 쓰기 에러는 공용 핸들러로", "kind": "partial", "lint": null, "method": "useQuery 반환에서 isLoading/data/error를 따로 구조분해해 노출하는 훅을 ast-grep으로 뽑는다.", "question": "이 에러는 에러 경계나 공용 핸들러가 받는가" },
+    { "id": 11, "title": "사용자가 할 수 있는 일이 없는 실패는 공용 상수 문구로 알린다", "kind": "machine", "lint": "local/no-literal-no-action-message", "method": "pnpm error-handling:check. 에러를 분기에 쓰지 않는 onError 콜백과 catch, isError 계열 분기 안의 문구 리터럴, errorMessage 계열 이름에 담긴 리터럴은 위반이다. 에러를 if, 삼항, switch의 조건에 쓰는 자리는 분류를 하는 것으로 보고 통과시킨다.", "question": null }
   ]
 }
