@@ -2,6 +2,7 @@ import requireSortCompare from './eslint-local-rules/require-sort-compare.js';
 import noNewSharedSupabaseFetch from './eslint-local-rules/no-new-shared-supabase-fetch.js';
 import enforceFeatureBoundaries from './eslint-local-rules/enforce-feature-boundaries.js';
 import noTransitionAll from './eslint-local-rules/no-transition-all.js';
+import awaitBeforeAbsenceAssertion from './eslint-local-rules/await-before-absence-assertion.js';
 import { PROJECT_RULES } from './eslint.project-rules.js';
 
 // 프로덕션과 테스트가 함께 받는 프로젝트 경계 규칙(local 플러그인, 규칙 수준, import 경계).
@@ -15,6 +16,7 @@ export const PROJECT_BOUNDARY_CONFIGS = [
           'no-new-shared-supabase-fetch': noNewSharedSupabaseFetch,
           'enforce-feature-boundaries': enforceFeatureBoundaries,
           'no-transition-all': noTransitionAll,
+          'await-before-absence-assertion': awaitBeforeAbsenceAssertion,
         },
       },
     },
