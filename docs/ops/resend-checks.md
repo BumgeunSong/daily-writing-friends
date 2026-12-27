@@ -6,11 +6,12 @@
 
 ```sh
 RESEND_PROFILE=qa-check pnpm ops:check-resend          # 도메인 대조
-RESEND_PROFILE=qa-check pnpm ops:check-resend --logs   # 최근 24시간 발송 거부도 센다(--since-hours N)
+RESEND_PROFILE=qa-check pnpm ops:check-resend --logs   # 최근 24시간 발송 거부를 경고로 보인다(--since-hours N)
 ```
 
 - 도메인 대조: 허용 목록의 각 도메인이 Resend에 있고 `status`가 `verified`, `capabilities.sending`이 `enabled`인지 본다. 아니면 종료 코드 1이다.
-- `--logs`: `GET /logs`에서 `POST /emails`가 4xx, 5xx로 끝난 건을 센다. SMTP로 보낸 메일도 이 로그에 남는다(`user_agent`가 `resend-smtp`). 사유는 `resend logs get <id>`로 본다. 한 번 거부된 뒤 24시간은 계속 1이 나온다.
+- `--logs`: `GET /logs`에서 `POST /emails`가 4xx, 5xx로 끝난 건을 센다. SMTP로 보낸 메일도 이 로그에 남는다(`user_agent`가 `resend-smtp`). 사유는 `resend logs get <id>`로 본다. 경고만 하고(`경고:` 줄) 종료 코드는 바꾸지 않는다. 거부된 뒤 24시간은 같은 경고가 계속 나온다.
+- 종료 코드는 도메인 대조만 정한다. 이상이 있으면 1, 없으면 0이다.
 - 언제: 배포 직후, 발신 도메인이나 `NEWSLETTER_FROM`을 바꾼 뒤, 하루 한 번 정도.
 
 ## 자격과 권한
