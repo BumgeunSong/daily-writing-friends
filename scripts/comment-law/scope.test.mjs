@@ -45,6 +45,12 @@ test('테스트와 생성 파일은 범위 밖이다', async () => {
   }
 });
 
+test('파일 안의 eslint-disable로 게이트를 끌 수 없다', async () => {
+  const code = '/* eslint-disable local/no-plain-comment -- 끄기 시도 */\n// 설명\nexport const a = 1;\n';
+  const counts = await violationsAt('apps/web/src/post/a.ts', code);
+  assert.equal(counts['local/no-plain-comment']['apps/web/src/post/a.ts'], 1);
+});
+
 test('새 위반은 기준선 비교에서 늘어난 것으로 잡힌다', async () => {
   const file = 'apps/web/src/post/a.ts';
   const current = await violationsAt(file, PLAIN);

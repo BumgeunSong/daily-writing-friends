@@ -18,8 +18,13 @@ const DECLARATION_TYPES = new Set([
   'TSAbstractPropertyDefinition',
   'Property',
   'TSIndexSignature',
-  'TSCallSignature',
-  'TSConstructSignature',
+  'TSCallSignatureDeclaration',
+  'TSConstructSignatureDeclaration',
+  'TSAbstractAccessorProperty',
+  'AccessorProperty',
+  'StaticBlock',
+  'TSImportEqualsDeclaration',
+  'TSExportAssignment',
   'TSParameterProperty',
 ]);
 
@@ -28,8 +33,12 @@ const ESLINT_DIRECTIVE = /^\s*(eslint-(?:disable(?:-next-line|-line)?|enable)|es
 const TS_REASON_DIRECTIVE = /^\s*@ts-(?:expect-error|ignore)(?=\s|$)(.*)$/s;
 const TS_BARE_DIRECTIVE = /^\s*@ts-(?:nocheck|check)\s*$/;
 const HAS_WORD = /[\p{L}\p{N}]/u;
-const TOOL_DIRECTIVE =
-  /^\s*(?:prettier-ignore|@refresh\s+(?:reset|skip)|deno-lint-ignore(?:-file)?|@vite-ignore|@vitest-environment\s+\S+|(?:istanbul|c8|v8)\s+ignore\s+(?:next|file|start|stop)|#__PURE__|webpack[A-Za-z]+:\s*[^\s].*)\s*$/;
+const WEBPACK_VALUE = `(?:"[^"]*"|'[^']*'|[\\w./-]+|\\[[^\\]]*\\])`;
+const WEBPACK_PAIR = `webpack[A-Za-z]+:\\s*${WEBPACK_VALUE}`;
+const WEBPACK_MAGIC = `${WEBPACK_PAIR}(?:\\s*,\\s*${WEBPACK_PAIR})*`;
+const TOOL_DIRECTIVE = new RegExp(
+  `^\\s*(?:prettier-ignore|@refresh\\s+(?:reset|skip)|deno-lint-ignore(?:-file)?|@vite-ignore|@vitest-environment\\s+\\S+|(?:istanbul|c8|v8)\\s+ignore\\s+(?:next|file|start|stop)|#__PURE__|${WEBPACK_MAGIC})\\s*$`,
+);
 const EXTERNAL_TAG = /(?:^|\s)@external(?=\s|$)(.*)$/s;
 const URL_PATTERN = /https?:\/\/\S+/;
 const FILE_TAG = /(?:^|\s)@(?:file|fileoverview)(?=\s|$)/;

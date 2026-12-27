@@ -30,7 +30,7 @@ export default tseslint.config({
     'supabase/functions/**/*-test.ts',
   ],
   languageOptions: { parser: tseslint.parser },
-  linterOptions: { reportUnusedDisableDirectives: 'off' },
+  linterOptions: { reportUnusedDisableDirectives: 'off', noInlineConfig: true },
   plugins: { local: { rules: { 'no-plain-comment': noPlainComment } } },
   rules: { 'local/no-plain-comment': 'error' },
 });
