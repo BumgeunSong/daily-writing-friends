@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# 모바일 QA 초안. 사용법은 docs/verifier/mobile-qa.md.
+# 예: scripts/qa-mobile/run.sh android   (부팅, 시드, 연결, 시나리오, 증적, 단언)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+HERE="$ROOT/scripts/qa-mobile"
+OUT="${QA_OUT:-$ROOT/.qa-mobile-out/$(date +%Y%m%d-%H%M%S)}"
+PORT="${QA_WEB_PORT:-5174}"
+SUPABASE_PORT=54321
+AVD="${QA_AVD:-dwf-qa-android}"
+SIM_NAME="${QA_SIM_NAME:-dwf-qa-ios}"
+CHROME=com.android.chrome
+ANDROID_SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+export PATH="$PATH:$ANDROID_SDK/platform-tools:$ANDROID_SDK/emulator"
+
+log() { printf '[qa-mobile] %s\n' "$*" >&2; }
+die() { log "실패: $*"; exit 1; }
+
+check_server() {
+  curl -fsS -o /dev/null "http://localhost:$PORT/__e2e-login.html" \
+    || die "web dev 서버가 localhost:$PORT 에 없다. docs/verifier/mobile-qa.md 의 서버 기동 절을 먼저 한다."
+  curl -fsS -o /dev/null "http://127.0.0.1:$SUPABASE_PORT/auth/v1/health" -H 'apikey: x' \
+    || die "로컬 Supabase가 127.0.0.1:$SUPABASE_PORT 에 없다."
+}
+
+boot_android() {
+  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ]; then
+    log "에뮬레이터 부팅: $AVD"
+    # Vulkan을 끄지 않으면 이 emulator 버전에서 Chrome GPU 프로세스가 죽는다.
+    nohup emulator -avd "$AVD" -no-snapshot -no-audio -no-boot-anim \
+      -gpu swiftshader_indirect -feature -Vulkan >/tmp/qa-mobile-emulator.log 2>&1 &
+    for _ in $(seq 1 60); do
+      [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+      sleep 3
+    done
+    [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || die "에뮬레이터가 부팅하지 않았다"
+    sleep 20 # 부팅 직후엔 미디어 볼륨이 아직 없다.
+  fi
+}
+
+seed_android() {
+  log "사진 시드 (/sdcard/Pictures)"
+  for f in "$HERE"/fixtures/dwf-qa-*.png; do
+    adb push "$f" /sdcard/Pictures/ >/dev/null
+    adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
+      -d "file:///sdcard/Pictures/$(basename "$f")" >/dev/null
+  done
+  # agent-device settings permission grant 는 ONE_TIME 이라 프로세스가 죽으면 다시 묻는다. pm grant 는 유지된다.
+  for p in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_VISUAL_USER_SELECTED; do
+    adb shell pm grant "$CHROME" "android.permission.$p"
+  done
+  adb reverse "tcp:$PORT" "tcp:$PORT" >/dev/null
+  adb reverse "tcp:$SUPABASE_PORT" "tcp:$SUPABASE_PORT" >/dev/null
+}
+
+login_android() {
+  agent-device open "http://localhost:$PORT/__e2e-login.html?mode=email&email=e2e@example.com&password=test1234" \
+    --platform android --serial emulator-5554 --session qa-login --no-snapshot >/dev/null
+  agent-device wait text "OK" 20000 --session qa-login >/dev/null
+  agent-device close --session qa-login >/dev/null
+}
+
+run_android() {
+  mkdir -p "$OUT"
+  local started; started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  check_server
+  boot_android
+  seed_android
+  adb shell am force-stop "$CHROME"
+  agent-device daemon stop >/dev/null 2>&1 || true
+  login_android
+  agent-device daemon stop >/dev/null 2>&1 || true
+  adb shell rm -f /sdcard/qa.mp4
+  adb shell screenrecord --time-limit 170 /sdcard/qa.mp4 >/dev/null 2>&1 &
+  local rec=$!
+  sleep 2
+  # 선택기 타일 라벨은 "<MediaStore _id> <날짜>" 라서 _id 를 시나리오에 넘긴다.
+  local ids; ids="$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name \
+    | tr -d '\r' | sed -n 's/.*_id=\([0-9]*\), _display_name=dwf-qa-.*/\1/p')"
+  [ "$(echo "$ids" | wc -l | tr -d ' ')" = 3 ] || die "시드 사진 3장이 MediaStore에 없다"
+  local n=1; for id in $ids; do export "AD_VAR_PHOTO_$n=$id"; n=$((n+1)); done
+  # replay 는 .ad 안의 screenshot 경로를 현재 디렉터리 기준으로 푼다.
+  (cd "$OUT" && agent-device replay "$HERE/flows/editor-multi-image.android.ad" \
+    --platform android --serial emulator-5554 --session qa-android) || { adb shell pkill -2 screenrecord 2>/dev/null || true; wait "$rec" 2>/dev/null || true; adb pull /sdcard/qa.mp4 "$OUT/android-multi-image.mp4" >/dev/null 2>&1 || true; die "시나리오 실패. 증적: $OUT"; }
+  adb shell pkill -2 screenrecord 2>/dev/null || true
+  wait "$rec" 2>/dev/null || true
+  sleep 1
+  adb pull /sdcard/qa.mp4 "$OUT/android-multi-image.mp4" >/dev/null
+  agent-device close --session qa-android >/dev/null 2>&1 || true
+  verify_uploads "$started"
+  log "증적: $OUT"
+}
+
+ios_udid() {
+  xcrun simctl list devices | awk -v n="$SIM_NAME" '$0 ~ n {gsub(/[()]/,"",$0); for(i=1;i<=NF;i++) if ($i ~ /^[0-9A-F-]{36}$/) {print $i; exit}}'
+}
+
+run_ios() {
+  mkdir -p "$OUT"
+  check_server
+  local udid; udid="$(ios_udid)"
+  [ -n "$udid" ] || die "시뮬레이터 $SIM_NAME 이 없다. xcrun simctl create 로 만든다."
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+  xcrun simctl addmedia "$udid" "$HERE"/fixtures/dwf-qa-*.png
+  xcrun simctl privacy "$udid" grant photos com.apple.mobilesafari
+  xcrun simctl openurl "$udid" "http://localhost:$PORT/__e2e-login.html?mode=email&email=e2e@example.com&password=test1234"
+  sleep 8
+  xcrun simctl openurl "$udid" "http://localhost:$PORT/test/editor"
+  sleep 8
+  xcrun simctl io "$udid" screenshot "$OUT/ios-editor-loaded.png" >/dev/null
+  log "iOS는 여기까지다. 탭과 선택은 agent-device 러너가 Xcode 16 이상이어야 한다. docs/verifier/mobile-qa.md 의 한계 절."
+  log "증적: $OUT"
+}
+
+# 업로드가 로컬 Storage에 정확히 3개 들어갔는지 센다. 화면 단언과 별개의 서버 쪽 증거다.
+# 로컬 DB 컨테이너만 본다. 운영 DB에는 접속하지 않는다.
+verify_uploads() {
+  local since="$1" count
+  count="$(docker exec supabase_db_DailyWritingFriends psql -U postgres -Atc \
+    "select count(*) from storage.objects where bucket_id='post-images' and created_at >= '$since'")"
+  log "post-images 업로드 객체 수($since 이후): $count"
+  [ "$count" = 3 ] || die "업로드 객체가 3개가 아니다: $count"
+}
+
+case "${1:-}" in
+  android) run_android ;;
+  ios) run_ios ;;
+  *) echo "usage: $0 android|ios|verify-uploads" >&2; exit 2 ;;
+esac
