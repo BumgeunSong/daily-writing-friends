@@ -12,6 +12,11 @@ export function renderReport(result, { shadow = true } = {}) {
     for (const k of result.required) out.push(`- ${k}: ${REQUIRED_EVIDENCE[k]}`);
     out.push('');
   }
+  if (result.nativeOsUsage.length) {
+    out.push('네이티브 OS 근거(변경 줄에서 찾은 API):');
+    for (const u of result.nativeOsUsage) out.push(`- ${u.path}: ${u.label}`);
+    out.push('');
+  }
   if (result.findings.length) {
     out.push('위반:');
     for (const f of result.findings) out.push(`- ${f.kind ? `[${f.kind}] ` : ''}${f.message}`);
