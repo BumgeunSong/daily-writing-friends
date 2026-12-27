@@ -101,3 +101,19 @@ export function classifySendError(err: unknown): SendFailure {
     message: [code, responseCode, text].filter((part) => part !== undefined).join(' ').slice(0, 300),
   };
 }
+
+const EMAIL_IN_TEXT = /[^\s<>"',;]+@[^\s<>"',;]+/g;
+
+/**
+ * 운영 로그에 남길 발송 실패 설명. 수신 서버가 돌려준 거부 사유까지 남겨야 원인을 찾는다.
+ * 서버 응답이 받는 사람 주소를 되풀이하는 일이 있어서 주소는 가리고 길이를 자른다.
+ */
+export function describeSendError(err: unknown): string {
+  const e = (err ?? {}) as { code?: unknown; command?: unknown; responseCode?: unknown; response?: unknown };
+  const parts: string[] = [];
+  if (typeof e.code === 'string') parts.push(`code=${e.code}`);
+  if (typeof e.command === 'string') parts.push(`command=${e.command}`);
+  if (typeof e.responseCode === 'number') parts.push(`responseCode=${e.responseCode}`);
+  if (typeof e.response === 'string') parts.push(`response=${JSON.stringify(e.response.replace(EMAIL_IN_TEXT, '<address>').slice(0, 300))}`);
+  return parts.length > 0 ? parts.join(' ') : `name=${err instanceof Error ? err.name : typeof err}`;
+}

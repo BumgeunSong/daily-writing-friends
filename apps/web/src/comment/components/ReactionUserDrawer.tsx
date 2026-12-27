@@ -3,16 +3,11 @@ import ComposedAvatar from "@/shared/ui/ComposedAvatar"
 import { Button } from "@/shared/ui/button"
 import { Drawer, DrawerContent } from "@/shared/ui/drawer"
 import type React from "react"
-
-interface ReactionUser {
-  userId: string
-  userName: string
-  userProfileImage: string
-}
+import type { UserSummary } from "@/shared/model/UserSummary"
 
 interface ReactionUserDrawerProps {
   emoji: string
-  users: ReactionUser[]
+  users: UserSummary[]
   currentUserId: string
   isOpen: boolean
   onOpenChange: (open: boolean) => void

@@ -48,7 +48,7 @@ export function shouldShowNewsletterCheckbox(input: { hasEmail: boolean; status:
   return input.status === 'none' || input.status === 'unsubscribed';
 }
 
-export type NewsletterLinkPurpose = 'consent' | 'unsubscribe';
+export type NewsletterLinkPurpose = 'consent' | 'unsubscribe' | 'email_change';
 
 /** 링크 페이지가 보이는 화면. */
 export type NewsletterLinkView =
@@ -64,15 +64,18 @@ export type NewsletterLinkView =
 
 /** 링크를 연 직후(GET) 상태로 첫 화면을 정한다. */
 export function resolveInitialLinkView(purpose: NewsletterLinkPurpose, status: NewsletterStatus): NewsletterLinkView {
+  // 이메일 확인은 새 주소를 확인하는 일이라 이전 주소의 차단과 무관하게 열린다. 확인하면 차단이 풀린다.
+  if (purpose === 'email_change') return 'confirm';
   if (status === 'blocked') return 'blocked';
   if (purpose === 'consent') return status === 'subscribed' ? 'already' : 'confirm';
   return status === 'unsubscribed' ? 'already' : 'confirm';
 }
 
-export type NewsletterLinkAction = 'consent' | 'unsubscribe' | 'resubscribe';
+export type NewsletterLinkAction = 'consent' | 'unsubscribe' | 'resubscribe' | 'confirm_email';
 
 /** 버튼을 눌러 서버가 돌려준 상태로 다음 화면을 정한다. */
 export function resolveViewAfterAction(action: NewsletterLinkAction, status: NewsletterStatus): NewsletterLinkView {
+  if (action === 'confirm_email') return status === 'subscribed' ? 'done' : 'confirm';
   if (status === 'blocked') return 'blocked';
   if (action === 'resubscribe') return status === 'subscribed' ? 'resubscribed' : 'confirm';
   if (action === 'consent') return status === 'subscribed' ? 'done' : 'confirm';

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { type GetReactionsParams, createReaction, deleteUserReaction } from '@/comment/external/reaction.api';
-import type { ReactionEntity, ReactionUser } from '@/comment/model/Reaction';
+import type { ReactionEntity } from '@/comment/model/Reaction';
+import type { UserSummary } from '@/shared/model/UserSummary';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { fetchUser } from '@/user/external/user.api';
 
@@ -23,7 +24,7 @@ export function useReactionMutations(
     async (emoji: string) => {
       if (!currentUser) throw new Error('로그인이 필요합니다.');
       const userData = await fetchUser(currentUser.uid);
-      const reactionUser: ReactionUser = {
+      const reactionUser: UserSummary = {
         userId: currentUser.uid,
         userName: userData?.nickname || userData?.realName || currentUser.displayName || '익명 사용자',
         userProfileImage: userData?.profilePhotoURL || currentUser.photoURL || ''

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { classifySupabaseAuthError, mapToAuthUser } from './supabaseAuth';
+import { describe, it, expect, vi } from 'vitest';
+import { mapToAuthUser, toVerifyErrorCode } from './supabaseAuth';
 
 describe('mapToAuthUser', () => {
   it('maps standard Supabase user to AuthUser', () => {
@@ -84,38 +84,28 @@ describe('mapToAuthUser', () => {
   });
 });
 
-describe('classifySupabaseAuthError', () => {
-  it('classifies HTTP 429 as rate_limit', () => {
-    expect(classifySupabaseAuthError({ status: 429, message: 'too many requests' })).toBe('rate_limit');
+describe('toVerifyErrorCode', () => {
+  it('maps rate limit and invalid/expired kinds through', () => {
+    expect(toVerifyErrorCode({ status: 429 })).toBe('rate_limit');
+    expect(toVerifyErrorCode({ status: 403, code: 'otp_expired' })).toBe('invalid_or_expired');
   });
 
-  it('classifies over_email_send_rate_limit code as rate_limit', () => {
-    expect(classifySupabaseAuthError({ status: 400, code: 'over_email_send_rate_limit', message: 'limit' })).toBe('rate_limit');
+  it('keeps old precedence: rate_limit wins over password kinds', () => {
+    expect(toVerifyErrorCode({ status: 429, code: 'weak_password' })).toBe('rate_limit');
   });
 
-  it('classifies over_request_rate_limit code as rate_limit', () => {
-    expect(classifySupabaseAuthError({ status: 429, code: 'over_request_rate_limit' })).toBe('rate_limit');
+  it('sends non-OTP kinds such as already_registered to unknown, warning on the unmapped code', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(toVerifyErrorCode({ code: 'user_already_exists', message: 'User already registered' })).toBe('unknown');
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 
-  it('classifies otp_expired code as invalid_or_expired (Supabase merges expired and invalid)', () => {
-    expect(classifySupabaseAuthError({ status: 403, code: 'otp_expired', message: 'Token has expired or is invalid' })).toBe('invalid_or_expired');
-  });
-
-  it('classifies 403 + token-expired message as invalid_or_expired', () => {
-    expect(classifySupabaseAuthError({ status: 403, message: 'Token has expired or is invalid' })).toBe('invalid_or_expired');
-  });
-
-  it('classifies 403 + token-invalid message as invalid_or_expired', () => {
-    expect(classifySupabaseAuthError({ status: 403, message: 'Token is invalid' })).toBe('invalid_or_expired');
-  });
-
-  it('does NOT misclassify "Invalid login credentials" (signInWithPassword) as invalid_or_expired', () => {
-    expect(classifySupabaseAuthError({ status: 400, message: 'Invalid login credentials' })).toBe('unknown');
-  });
-
-  it('falls back to unknown for everything else', () => {
-    expect(classifySupabaseAuthError({ status: 500, message: 'server error' })).toBe('unknown');
-    expect(classifySupabaseAuthError({})).toBe('unknown');
-    expect(classifySupabaseAuthError(null)).toBe('unknown');
+  it('returns unknown without warning for code-less and null errors', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(toVerifyErrorCode(new TypeError('Failed to fetch'))).toBe('unknown');
+    expect(toVerifyErrorCode(null)).toBe('unknown');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

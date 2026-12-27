@@ -398,3 +398,6 @@ verify_jwt = false
 
 [functions.newsletter-send]
 verify_jwt = true
+
+[functions.newsletter-email-change]
+verify_jwt = true

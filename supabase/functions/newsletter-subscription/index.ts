@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { type ApplyResult, handleRequest, json, type SubscriptionStatus } from './_handler.ts';
+import { type ApplyResult, type EmailChangeResult, handleRequest, json, type SubscriptionStatus } from './_handler.ts';
 
 // 로그인 없이 부르는 공개 엔드포인트다(JWT 검증 끔). 호출자 인증은 서명 토큰이 맡는다.
 // 서비스 키는 이 함수 안에서만 쓰고 응답에 싣지 않는다.
@@ -27,6 +27,23 @@ serve(async (req) => {
           .maybeSingle();
         if (error) throw error;
         return (data?.status as SubscriptionStatus | undefined) ?? 'none';
+      },
+      readEmailChange: async (userId) => {
+        const { data, error } = await supabase
+          .from('newsletter_email_changes')
+          .select('id, new_email')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (error) throw error;
+        return data ? { requestId: data.id as string, newEmail: data.new_email as string } : null;
+      },
+      confirmEmailChange: async (userId, requestId): Promise<EmailChangeResult> => {
+        const { data, error } = await supabase.rpc('newsletter_email_change_confirm', {
+          p_user_id: userId,
+          p_request_id: requestId,
+        });
+        if (error) throw error;
+        return data === 'confirmed' ? 'confirmed' : 'stale';
       },
       apply: async (userId, action, source): Promise<ApplyResult> => {
         const { data, error } = await supabase.rpc('newsletter_apply', {

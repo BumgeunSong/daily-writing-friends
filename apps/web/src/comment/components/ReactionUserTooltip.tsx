@@ -1,9 +1,9 @@
 import ComposedAvatar from "@/shared/ui/ComposedAvatar"
-import type { ReactionUser } from "@/comment/model/Reaction"
+import type { UserSummary } from "@/shared/model/UserSummary"
 import type React from "react"
 
 interface ReactionUsersTooltipProps {
-  users: ReactionUser[]
+  users: UserSummary[]
 }
 
 export const ReactionUsersTooltip: React.FC<ReactionUsersTooltipProps> = ({ users }) => {

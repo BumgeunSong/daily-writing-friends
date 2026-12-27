@@ -6,13 +6,13 @@ import { Button } from "@/shared/ui/button"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/shared/ui/tooltip"
 import { ReactionUserDrawer } from "./ReactionUserDrawer"
 import { ReactionUsersTooltip } from "./ReactionUserTooltip"
-import type { ReactionUser } from "@/comment/model/Reaction"
+import type { UserSummary } from "@/shared/model/UserSummary"
 import type React from "react"
 
 interface EmojiReactionProps {
   content: string
   count: number
-  users: ReactionUser[]
+  users: UserSummary[]
   currentUserId: string
   onDelete: (emoji: string, userId: string) => Promise<void>
   onCreate: (emoji: string, userId: string) => Promise<void>
