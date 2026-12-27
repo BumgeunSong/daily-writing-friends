@@ -17,3 +17,5 @@ CREATE UNIQUE INDEX idx_reactions_reply_user_type
 
 DROP INDEX idx_reactions_comment_user;
 DROP INDEX idx_reactions_reply_user;
+
+RESET lock_timeout;
