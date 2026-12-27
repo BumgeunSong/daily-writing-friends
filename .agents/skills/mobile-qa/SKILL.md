@@ -78,7 +78,8 @@ cd apps/web && npx vite preview --port 5174 --strictPort
 
 시나리오는 `scripts/qa-mobile/flows/<이름>.<플랫폼>.ad`에 둔다. 새 시나리오도 위 실제 흐름 규칙을 따른다.
 
-- 첫 줄 `context platform=android|ios`, 끝줄은 반드시 `close`다. 없으면 임시 daemon이 장치를 계속 점유해 다음 실행이 `DEVICE_IN_USE`로 막힌다.
+- 첫 줄 `context platform=android|ios`, 끝줄은 반드시 `close`다. 없으면 임시 daemon이 장치를 계속 점유해 다음 실행이 `DEVICE_IN_USE`로 막힌다. `run.sh`가 남은 세션을 정리하지만 시나리오에서 먼저 닫는다.
+- 대기 예산(`wait`의 ms)은 [README](../../../scripts/qa-mobile/README.md)의 표를 따른다. 값을 늘리기 전에 원인(부하, 기기 점유, Chrome 미기동)을 먼저 고친다. 로그인 버튼은 역할과 `enabled=true`까지 지정해 기다린다. 하이드레이션 전에 눌러 제출이 유실되는 경합을 막는다.
 - 선택자를 쓴다. ref(`@e1`)는 액션마다 만료된다. `label=`, `role=`, `text=`, `id=` 순으로 시도하고, 모호하면(`AMBIGUOUS_MATCH`) `role`을 더하거나 `editable=true`를 붙인다.
 - 값은 `${VAR}`로 넣는다. `run.sh`가 `AD_VAR_WEB_PORT`, `AD_VAR_PHOTO_1..3`으로 넘긴다.
 - 웹 내용은 늦게 뜬다. 페이지를 연 직후 스냅샷에는 제목만 있다. 누르기 전에 `wait '<선택자>' <ms>`를 둔다. 하이드레이션 전에 폼을 제출하면 일반 제출이 되어 `127.0.0.1`로 이동한 빈 화면이 된다. 입력 전에 충분히 기다린다(iOS 10초).
@@ -121,27 +122,28 @@ fixture는 `scripts/qa-mobile/fixtures/dwf-qa-{1,2,3}.png`다. PNG만 쓴다.
 
 ## 6. 호스트 부하 한계
 
-시뮬레이터와 에뮬레이터는 호스트 부하를 크게 올린다. 이 한계를 어기면 거짓 실패가 난다.
+시뮬레이터와 에뮬레이터는 호스트 부하를 크게 올린다. 이 한계를 어기면 거짓 실패가 난다. 대기 시간 값과 근거는 [scripts/qa-mobile/README.md](../../../scripts/qa-mobile/README.md)가 정본이다. 여기에는 규칙만 둔다.
 
 - 기기는 한 번에 하나만 띄운다. 에뮬레이터를 끄고 나서 시뮬레이터를 켠다.
-- 부팅 전에 `uptime`으로 load average를 본다. 50 이하일 때만 부팅한다. 높으면 `sleep 60`을 반복해 기다린다.
-- 실행이 끝나면 바로 끈다. `adb emu kill`, `xcrun simctl shutdown all`, `agent-device daemon stop`.
+- 부팅 전 load average 기준은 50 이하다. `run.sh android`는 `QA_LOAD_LIMIT`, `QA_LOAD_WAIT`로 기다린다. `run.sh ios`는 기다리지 않으니 `uptime`을 보고 직접 기다린다. `doctor.sh`도 같은 기준을 본다.
+- 실행이 끝나면 바로 끈다. `adb emu kill`, `xcrun simctl shutdown all`. `run.sh android`는 에뮬레이터를 띄우기만 하고 끄지 않는다. agent-device 세션과 데몬은 `run.sh`가 정리하므로 손으로 `daemon stop`을 하지 않는다(다른 워크트리 세션을 끊을 수 있다).
 - `vitest` 전체나 `xcodebuild` 병렬 같은 무거운 작업을 함께 돌리지 않는다.
 - iOS는 load가 100을 넘으면 러너가 스냅샷을 끝내지 못해 화면은 정상인데 `wait`가 시간 초과로 끝난다. 통과 기록은 시작할 때 load 40 이하에서 얻었다.
-- 관찰: Android 첫 실행은 에뮬레이터 콜드 부팅 직후라 Chrome이 안 열리거나 대기가 길어 실패한 적이 여러 번 있다. `run.sh`가 부팅 뒤 20초를 두지만 완전히 막지는 못한다. 첫 실패는 한 번 다시 돌려 본다. 다시 돌려도 같으면 진단 순서로 간다.
 
 ## 7. 실패 진단 순서
 
-`REPLAY_DIVERGENCE`가 나면 이 순서로 본다. 위 단계가 해소되기 전에 아래를 의심하지 않는다.
+실패는 먼저 환경 실패와 PR 실패로 가른다. 가르는 기준, 재시도 한도, 보고 방식은 [pr-verifier 스킬](../pr-verifier/SKILL.md)의 환경 실패와 PR 실패 절이 정본이다. `run.sh`는 환경 준비 실패를 종료 코드 3(`환경 실패:` 로그)으로, 시나리오 재생과 서버 쪽 단언 실패를 종료 코드 1로 끝낸다. 코드 3이면 아래 1부터 3이 대상이다. 코드 1이면 4부터 본다.
+
+`REPLAY_DIVERGENCE`가 나면 이 순서로 본다. 앞 단계가 해소되기 전에 뒤를 의심하지 않는다.
 
 1. 호스트 부하. `uptime`이 50을 넘는지, `agent-device` 러너가 `capture-failed`나 `runner session became terminal`을 냈는지 본다. 높으면 기다렸다 다시 돌린다. 코드를 고치지 않는다.
 2. 환경 연결. Supabase가 응답하는지(`curl -H 'apikey: x' http://127.0.0.1:54321/auth/v1/health`), preview 서버가 떠 있는지, Android면 `adb reverse --list`에 두 포트가 있는지 본다. 로그인 실패 문구는 대개 이 단계 문제다.
-3. 장치 점유. `DEVICE_IN_USE`나 `owned by session`이면 `agent-device daemon stop`과 `agent-device close --session <이름>`으로 세션을 정리한다.
+3. 기기 점유와 Chrome 기동. `run.sh android`가 같은 워크트리의 남은 세션은 닫고, 다른 워크트리 세션이 잡은 기기는 환경 실패로 멈춘다. 이 경우 그 작업이 끝나기를 기다린다. 콜드 부팅 직후 Chrome이 홈 화면에 남는 경우는 `run.sh`가 Chrome을 직접 띄워 전면 확인한다. 순서는 README의 Android 준비 순서에 있다.
 4. 실패 화면. `.qa-mobile-out/<실행>/<플랫폼>-failure.png`를 연다. 시스템 창(권한, 암호 저장, 시작 페이지)이 가리고 있는지, 이미 로그인되어 있는지, `127.0.0.1` 빈 화면인지 본다.
 5. 접근성 트리. 실패 메시지의 `Screen:` 목록과 `Suggestions:`를 읽는다. 선택자가 안 맞으면 제안된 형태로 바꾼다. 모호하면 `role`이나 `editable=true`를 더한다.
-6. 단언. 서버 쪽 숫자가 틀렸는지 본다. 이 단계는 앞 단계보다 드물고, 틀리면 진짜 실패다. 업로드나 저장 단언이 틀린 실행은 앞단 실패와 구분해서 보고한다.
+6. 단언. 서버 쪽 숫자가 틀렸는지 본다. 이 단계는 앞 단계보다 드물고, 틀리면 진짜 실패다.
 
-실패 보고에는 어느 단계에서 갈렸는지 쓴다. 예: `부하(2단계 이전)로 재실행 통과`, `4단계 암호 저장 시트가 가림`. 연속 통과 횟수를 셀 때 실패 실행을 빼지 않는다. 실행 횟수와 통과 횟수를 둘 다 적는다.
+보고에는 어느 단계에서 갈렸는지 쓴다. 예: `부하(1단계)로 재실행 통과`, `4단계 암호 저장 시트가 가림`. 실행 횟수와 통과 횟수를 둘 다 적는다. 실패 실행을 빼고 연속 통과를 주장하지 않는다.
 
 ## 8. 증적
 

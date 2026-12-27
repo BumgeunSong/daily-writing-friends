@@ -9,7 +9,7 @@ SIM_NAME="${QA_SIM_NAME:-iPhone 18 Pro}"
 ANDROID_SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export PATH="$PATH:$ANDROID_SDK/platform-tools:$ANDROID_SDK/emulator"
 AGENT_DEVICE_VERSION=0.22.15
-LOAD_LIMIT=50
+LOAD_LIMIT="${QA_LOAD_LIMIT:-50}"
 failed=0
 
 ok() { printf 'ok    %s\n' "$*"; }
