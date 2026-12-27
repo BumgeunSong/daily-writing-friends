@@ -24,10 +24,13 @@
     "gate:check": "node visual-gate/check.mjs",
     "gate:test": "node --test visual-gate/*.test.mjs",
     "verification:test": "node --test scripts/pr-verification/*.test.mjs",
+    "ops:test": "node --test scripts/ops/*.test.mjs",
+    "ops:check-resend": "node scripts/ops/check-resend-domains.mjs",
     "prepare": "husky"
   },
   "devDependencies": {
     "lighthouse": "^13.3.0",
+    "resend-cli": "2.36.0",
     "web-vitals": "^5.3.0"
   },
   "msw": {
