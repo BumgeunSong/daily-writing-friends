@@ -47,13 +47,17 @@ const NO_RAW_VI = {
   rules: {
     'no-restricted-syntax': [
       'warn',
-      { selector: 'ImportSpecifier[imported.name=/^(vi|vitest)$/]', message: RAW_VI_MESSAGE },
+      { selector: ':matches(ImportSpecifier[imported.name=/^(vi|vitest)$/], ImportSpecifier[imported.value=/^(vi|vitest)$/])', message: RAW_VI_MESSAGE },
+      {
+        selector: ':matches(MemberExpression[computed=true] > Literal.property, ObjectPattern > Property > Literal.key)[value=/^(vi|vitest)$/]',
+        message: RAW_VI_MESSAGE,
+      },
       {
         selector: "ImportDeclaration[source.value='vitest'] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier)",
         message: RAW_VI_MESSAGE,
       },
       {
-        selector: 'Identifier[name=/^(vi|vitest)$/]:not(ImportSpecifier > Identifier):not(Property > Identifier.key)',
+        selector: 'Identifier[name=/^(vi|vitest)$/]:not(ImportSpecifier > Identifier):not(ObjectExpression > Property > Identifier.key)',
         message: RAW_VI_MESSAGE,
       },
     ],

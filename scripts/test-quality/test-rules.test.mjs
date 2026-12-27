@@ -56,6 +56,10 @@ test('raw vi를 우회하는 모양도 잡는다', async () => {
     "it('a', () => { const m = vi; m.fn(); });",
     "it('a', () => { const { fn } = vi; fn(); });",
     "it('a', () => { globalThis.vi.fn(); });",
+    "it('a', () => { const { vi: v } = globalThis; v.fn(); });",
+    "it('a', async () => { const { vi: v } = await import('vitest'); v.fn(); });",
+    "it('a', () => { globalThis['vi'].fn(); });",
+    "import { 'vi' as v } from 'vitest';\nit('a', () => { v.fn(); });",
   ];
   for (const code of bypasses) {
     assert.ok((await ruleIdsFor(code)).includes('no-restricted-syntax'), code);
