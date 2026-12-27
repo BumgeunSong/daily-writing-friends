@@ -123,7 +123,11 @@ ios_udid() {
 
 cleanup_ios() {
   local code=$?
-  [ -n "${IOS_REC_PID:-}" ] && kill -INT "$IOS_REC_PID" 2>/dev/null && wait "$IOS_REC_PID" 2>/dev/null || true
+  if [ -n "${IOS_REC_PID:-}" ] && kill -INT "$IOS_REC_PID" 2>/dev/null; then
+    for _ in $(seq 1 20); do kill -0 "$IOS_REC_PID" 2>/dev/null || break; sleep 0.5; done
+    kill -TERM "$IOS_REC_PID" 2>/dev/null || true
+  fi
+  [ -s "$OUT/ios-multi-image.mp4" ] || log "경고: iOS 녹화 파일이 비었다"
   if [ "$code" != 0 ]; then
     [ -n "${UDID:-}" ] && xcrun simctl io "$UDID" screenshot "$OUT/ios-failure.png" >/dev/null 2>&1 || true
     log "실패. 증적: $OUT"
@@ -147,7 +151,8 @@ run_ios() {
   xcrun simctl privacy "$UDID" grant photos com.apple.mobilesafari
   agent-device open "http://localhost:$PORT/__e2e-login.html?mode=email&email=e2e@example.com&password=test1234" \
     --platform ios --udid "$UDID" --session qa-login-ios --no-snapshot --timeout 600000 >/dev/null
-  agent-device wait text "OK" 30000 --session qa-login-ios >/dev/null
+  # 부하가 크면 러너가 스냅샷을 못 읽는다. 로그인 성공은 아래 업로드 단언이 잡는다.
+  agent-device wait text "OK" 20000 --session qa-login-ios >/dev/null 2>&1 || sleep 10
   agent-device close --session qa-login-ios >/dev/null
   export AD_VAR_WEB_PORT="$PORT"
   xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/ios-multi-image.mp4" >/dev/null 2>&1 &

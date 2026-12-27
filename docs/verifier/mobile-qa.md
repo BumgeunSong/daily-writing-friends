@@ -1,22 +1,22 @@
 # 모바일 QA 런타임 (스파이크)
 
-시스템 사진 선택기가 얽힌 변경을 시뮬레이터와 에뮬레이터에서 자동으로 재현할 수 있는지 확인한 기록이다. 범위는 에디터 이미지 버튼으로 여러 장을 고르는 시나리오(#514) 하나다. 일반 UI 검증은 [browser-verification.md](./browser-verification.md)의 브라우저 검증으로 충분하다. 이 문서는 브라우저 검증을 대체하거나 확장하지 않는다.
+시스템 사진 선택기가 얽힌 변경을 시뮬레이터와 에뮬레이터에서 자동으로 재현할 수 있는지 확인한 기록이다. 범위는 에디터 이미지 버튼으로 여러 장을 고르는 시나리오 하나다. 일반 UI 검증은 [browser-verification.md](./browser-verification.md)의 브라우저 검증으로 충분하다. 이 문서는 브라우저 검증을 대체하거나 확장하지 않는다.
 
 도구는 `agent-device`다. 접근성 트리에서 요소를 잡고, 탭하고, 스크린샷을 찍는다.
 
 ## 결론
 
 | | Android 에뮬레이터 Chrome | iOS 시뮬레이터 Safari |
+|---|---|---|
 | 시스템 선택기가 스냅샷에 보이는가 | 보인다 | 보인다 (PHPicker, 사진이 `image` 노드) |
 | 여러 장 선택 | 된다 (접근성 선택자) | 된다 (ref 탭, 노드에 `[selected]`). 재생 스크립트는 좌표 탭 |
-| 여러 장 선택 | 된다 (접근성 선택자) | 확인 못 함 |
 | 사진 시드 | 된다 (`adb push` + 미디어 스캔) | 된다 (`simctl addmedia`) |
+| 권한 부여 | 된다 (`adb shell pm grant`) | 된다 (`simctl privacy grant photos`) |
 | 업로드 3장 단언 | 된다 (토스트 문구 + 로컬 Storage 객체 3개) | 된다 (같은 방식) |
 | 스크린샷, 영상 | 된다 (`adb screenrecord`) | 된다 (`simctl io recordVideo`) |
 | 재생 스크립트 | `flows/editor-multi-image.android.ad`, 14단계. 연속 3회 통과 | `flows/editor-multi-image.ios.ad`, 18단계. iOS 27.3에서 연속 3회 통과 |
-| 재생 스크립트 | `flows/editor-multi-image.android.ad`, 14단계. 연속 두 번 통과했다 | 없음 |
 
-iOS는 처음에 막혔다. agent-device의 iOS 러너는 Xcode 16 이상 형식이라 Xcode 15.0에서 빌드가 실패했다. Xcode 27.3과 iOS 27.3 런타임으로 올린 뒤 러너가 빌드되고 재생이 통과한다. 러너 첫 빌드는 오래 걸려 첫 `open`이 요청 시간 초과로 끝난다. 그 뒤 `snapshot`을 한 번 더 부르면 이어진다. `run.sh ios`는 `--timeout 600000`을 준다.
+iOS는 처음에 막혔다. agent-device의 iOS 러너는 Xcode 16 이상 형식이라 Xcode 15.0에서 빌드가 실패했다. Xcode 27.3과 iOS 27.3 런타임으로 올린 뒤 러너가 빌드되고 재생이 통과한다. 러너 첫 빌드는 오래 걸린다. `run.sh ios`는 로그인 `open`에 `--timeout 600000`을 줘서 그 안에 끝나게 한다. 직접 `open`을 부르면 첫 호출이 요청 시간 초과로 끝날 수 있고, 그때는 `snapshot -i`를 한 번 더 부르면 이어진다.
 
 iOS 시나리오에서 알아 둘 것이다.
 
@@ -25,12 +25,13 @@ iOS 시나리오에서 알아 둘 것이다.
 - 툴바 이미지 버튼은 화면 밖이다. `swipe`는 안 먹고 `gesture pan 340 748 -300 0 600`이 먹는다.
 - 웹 내용은 느리게 뜬다. `open` 뒤 5초를 두고 `Italic`을 60초까지 기다린다. 버튼을 누르기 전에도 2초를 둬야 시트가 안정적으로 뜬다.
 - 선택기가 열릴 때 로딩 화면이 몇 초 보인다. `Collections` 탭이 보일 때까지 기다린다.
+- 부하가 크면 iOS가 실패한다. 호스트 load average가 100을 넘자 러너가 스냅샷을 끝내지 못해 `wait`가 시간 초과로 끝났다. 화면은 정상이었다. 통과 3회는 부하가 낮을 때였다. 실행 전에 `uptime`을 본다.
 - iOS 17.0 시뮬레이터(iPhone 15)는 같은 환경에서 로그인 페이지 열기가 실패했고 원인은 조사하지 못했다. 확인한 기본 대상은 iOS 27.3이다.
 
 도구 판정은 이렇다.
 
 - Android는 agent-device로 충분하다.
-- iOS도 Xcode 16 이상이면 agent-device로 충분하다.
+- iOS도 agent-device로 충분하다. Xcode 27.3과 iOS 27.3에서 확인했다.
 - Maestro와 Appium은 필요하지 않았다. 설치하지 않았다.
 
 ## 환경 (스파이크에서 쓴 값)
@@ -69,6 +70,8 @@ scripts/qa-mobile/run.sh ios       # 부팅, 시드, 로그인, 시나리오, �
 4. `__e2e-login.html`로 로그인한다. 그 전에 dev 서버가 로컬 Supabase로 떠 있는지 확인하고, 아니면 멈춘다.
 5. `adb screenrecord`를 켜고 `flows/editor-multi-image.android.ad`를 재생한다.
 6. 로컬 DB의 `storage.objects`에 이번 실행 이후 생긴 `post-images` 객체가 3개인지 센다.
+
+`run.sh ios`는 같은 흐름이다. 기기는 `QA_SIM_NAME`(기본 `iPhone 18 Pro`) 또는 `QA_IOS_UDID`로 정하고, `simctl addmedia`와 `simctl privacy`로 시드와 권한을 주고, `simctl io recordVideo`로 녹화한다. 선택기 좌표가 402x874 기준이라 다른 기기에서는 `.ad`의 좌표를 고쳐야 한다. 시드 사진은 실행마다 쌓이지만 최신 3장이 첫 줄에 오므로 결과는 같다.
 
 시나리오가 하는 일이다. 에디터(`/test/editor`)를 열고, 이미지 버튼을 누르고, 선택기에서 3장을 고르고, 완료를 누른다. 토스트 `이미지 3장이 업로드되었습니다.`를 기다린다.
 
