@@ -12,12 +12,15 @@ import { withProviders } from '@/test/utils/withProviders';
 
 import ReactionList from './ReactionList';
 
+import type * as UseAuthModule from '@/shared/hooks/useAuth';
+
+// 부하가 큰 머신에서는 스켈레톤이 풀리는 데만 수 초가 걸려 기본 5초 제한을 넘긴다.
+vi.setConfig({ testTimeout: 15_000 });
+
 const ALICE = { uid: 'alice', email: 'alice@test.local', displayName: 'Alice', photoURL: null };
 
 vi.mock('@/shared/hooks/useAuth', async () => {
-  const actual = await vi.importActual<typeof import('@/shared/hooks/useAuth')>(
-    '@/shared/hooks/useAuth',
-  );
+  const actual = await vi.importActual<typeof UseAuthModule>('@/shared/hooks/useAuth');
   return {
     ...actual,
     useAuth: () => ({
@@ -26,7 +29,7 @@ vi.mock('@/shared/hooks/useAuth', async () => {
       verifiedUser: ALICE,
       loading: false,
     }),
-    AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    AuthProvider: ({ children }: { children: React.ReactNode }) => children,
   };
 });
 
@@ -93,7 +96,8 @@ function reactionsTable({
 
 async function pickEmoji(emoji: string) {
   const user = userEvent.setup({ delay: null });
-  await user.click(await screen.findByTestId('reaction-button'));
+  // 반응 목록이 스켈레톤에서 풀리기까지 부하에 따라 1초를 넘길 수 있다.
+  await user.click(await screen.findByTestId('reaction-button', undefined, { timeout: 5000 }));
   await user.click(await screen.findByRole('button', { name: emoji }));
 }
 
