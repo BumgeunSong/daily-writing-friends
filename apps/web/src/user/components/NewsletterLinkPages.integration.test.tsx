@@ -80,10 +80,27 @@ describe('메일 링크 페이지의 버튼 처리 성공', () => {
     expect(await screen.findByText('다시 구독했어요', undefined, FIRST_PAINT)).toBeInTheDocument();
   });
 
-  it('조회 응답에 용도가 없거나 다른 용도면 링크를 열 수 없는 화면이다', async () => {
+  it('조회 응답에 용도가 없으면 링크를 열 수 없는 화면이다', async () => {
     serve({ status: 'subscribed' }, {});
     renderPage(<NewsletterEmailConfirmPage />, '/newsletter/email?token=t');
 
     expect(await screen.findByText('링크를 열 수 없어요', undefined, FIRST_PAINT)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['이미 사용했거나 대체된 링크(410)', 410, { error: 'stale' }, '링크를 열 수 없어요'],
+    ['받을 이메일이 없는 계정(422)', 422, { error: 'no_email' }, '받을 이메일이 등록되어 있지 않아요'],
+  ])('동의 버튼이 %s로 거절되면 성공 화면이 아니라 거절 사유 화면이다', async (_name, status, body, title) => {
+    server.use(
+      http.get(FUNCTION_URL, () => HttpResponse.json({ purpose: 'consent', status: 'none' })),
+      http.post(FUNCTION_URL, () => HttpResponse.json(body, { status })),
+    );
+    renderPage(<NewsletterConsentPage />, '/newsletter/consent?token=t');
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: '소식 메일 받기' }, FIRST_PAINT));
+
+    expect(await screen.findByText(title, undefined, FIRST_PAINT)).toBeInTheDocument();
+    expect(screen.queryByText('이제 소식 메일을 보내 드릴게요')).not.toBeInTheDocument();
   });
 });
