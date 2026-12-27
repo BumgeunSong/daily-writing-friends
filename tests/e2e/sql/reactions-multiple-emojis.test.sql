@@ -1,8 +1,8 @@
 -- 한 사용자가 같은 댓글/답글에 서로 다른 이모지로 반응할 수 있고, 같은 이모지는 두 번 못 단다.
 -- 유일성 키는 (comment_id | reply_id, user_id, reaction_type)다. 트랜잭션 안에서 돌고 롤백한다.
 --
---   docker exec -i supabase_db_<project> psql -U postgres -v ON_ERROR_STOP=1 \
---     < supabase/tests/reactions_multiple_emojis.sql
+--   docker exec -i supabase_db_<project> psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+--     < tests/e2e/sql/reactions-multiple-emojis.test.sql
 --
 -- 단언이 하나라도 틀리면 예외로 끝나고 종료 코드가 0이 아니다.
 
