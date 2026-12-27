@@ -5,8 +5,8 @@ import { test } from 'node:test';
 const registry = JSON.parse(readFileSync(new URL('../../docs/error-handling-rules.json', import.meta.url), 'utf8'));
 const config = readFileSync(new URL('../../apps/web/eslint.error-handling.config.js', import.meta.url), 'utf8');
 
-test('규칙은 1부터 10까지 빠짐없이 있다', () => {
-  assert.deepEqual(registry.rules.map((r) => r.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+test('규칙은 1부터 11까지 빠짐없이 있다', () => {
+  assert.deepEqual(registry.rules.map((r) => r.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
 });
 
 test('모든 규칙에 판정 방법이 있고 의미 판단 규칙에는 판정 질문이 있다', () => {
