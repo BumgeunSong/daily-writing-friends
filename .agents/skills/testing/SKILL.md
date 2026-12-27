@@ -35,6 +35,10 @@ Tests are colocated with source (next to the file, or in a sibling `__tests__/`)
 - Config: `apps/web/vite.config.ts` (`test.projects`). Run: `pnpm --filter web test` / `test:run` / `test:coverage`.
 - E2E (Playwright): new specs go only in the root `tests/` folder (`*.spec.ts`, local Supabase, root `playwright.config.ts`). Rules: [references/e2e.md](references/e2e.md). Which specs CI runs and how to confirm collection are in e2e.md §0.
 
+## Contract fixtures (server response ↔ web parser)
+
+When the web parses a response from our own Edge Function, keep one JSON fixture that both sides read: the Deno handler test asserts the real response equals it, and the web test feeds it through MSW and asserts the parsed result and the screen right after the action. Changing either side then breaks the other. Example: `contracts/newsletter-subscription.json`. A request that "succeeded" is not evidence; assert what the user sees afterwards.
+
 ## Stack facts (assume these; verify if surprised)
 
 - React Query **v4**, React Router **v6** data-router (`createBrowserRouter`, loaders, lazy).

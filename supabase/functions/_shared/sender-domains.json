@@ -1,0 +1,4 @@
+{
+  "description": "Resend에서 발송 도메인으로 검증을 마친 도메인. 메일의 from 도메인은 이 목록 안에 있어야 한다. 코드의 단위 테스트(_shared/senderDomains.test.ts)가 이 파일을 읽는다.",
+  "domains": ["mail.dailywritingfriends.com"]
+}

@@ -47,7 +47,7 @@ export function messageConfigFromEnv(env: EnvReader): MessageConfig {
 }
 
 /** 발신 주소의 도메인. `이름 <a@b.c>`와 `a@b.c` 형태를 모두 읽는다. */
-function senderDomain(from: string): string {
+export function senderDomain(from: string): string {
   const match = from.match(/@([^>\s]+)>?\s*$/);
   return match ? match[1] : 'localhost';
 }
