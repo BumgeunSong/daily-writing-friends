@@ -17,7 +17,7 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 ## 시작
 
 1. PR 번호와 SHA를 받는다. `gh pr view <PR> --json headRefOid,files`로 head가 SHA와 같은지 확인한다. 다르면 새 push가 있었다는 뜻이니 멈추고 보고한다.
-2. `node scripts/pr-verification/classify.mjs`의 규칙으로 걸린 변경 종류를 구한다. 판정기와 같은 코드를 쓰므로 어긋나지 않는다.
+2. 걸린 변경 종류는 판정기 리포트의 `필수 증적`이 정한다. `gh pr diff <PR> --name-only > /tmp/files.txt`와 `gh pr diff <PR> > /tmp/pr.diff`를 `node scripts/pr-verification/run.mjs /tmp/files.txt /tmp/pr.diff`에 넣는다(env는 아래 본문 절 참고). `네이티브 OS`는 경로가 아니라 diff로 걸리므로 diff 인자가 빠지면 이 종류가 조용히 빠진다.
 3. `node scripts/pr-verification/qa-gate.mjs attempts <PR>`로 이전 feedback 횟수를 본다. `escalate`가 true이면 검증하지 않고 에스컬레이션으로 간다.
 
 ## 변경 종류별 절차
@@ -48,6 +48,14 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 
 - 변경과 관련된 vitest를 돌려 출력을 남긴다. `Tests N passed` 줄을 본다. 종료 코드 1만으로 실패라 단정하지 않는다.
 
+### 네이티브 OS
+
+- `scripts/pr-verification/native-os-apis.mjs`의 API가 변경 줄에 있을 때 걸린다. 걸린 근거는 판정기 리포트의 `네이티브 OS 근거`에 나온다.
+- Android 에뮬레이터 Chrome과 iOS 시뮬레이터 Safari 둘 다에서 시나리오를 돌린다. 실행은 [mobile-qa](../../../docs/verifier/mobile-qa.md)를 따른다. 한쪽만 돌아가면 돌린 쪽만 `통과`로 쓰지 말고 `실패`나 `증명하지 못한 것`으로 올린다.
+- 증적 칸에 `Android`와 `iOS`를 각각 쓰고 스크린샷이나 영상을 붙인다. 시나리오가 아직 없는 API는 `scripts/qa-mobile/flows`에 만들거나 만들 수 없다고 `증명하지 못한 것`에 쓴다.
+- 표 아래에 `실기기 수동 확인 필요: <항목>` 줄을 둔다. 시뮬레이터가 못 잡는 iCloud 원본, HEIC 변환, 카메라, 메모리 중 이 변경에 해당하는 것을 적고 없으면 `없음`이라고 쓴다.
+- 판정기가 오탐으로 걸었다면(예: 문자열 상수에 API 이름이 들어감) `해당 없음`과 사유를 쓴다. `생략`은 안 된다.
+
 ## 증적 배치
 
 - 스크린샷은 본문에 inline한다. `gh pr edit <PR> --attach './파일.png#alt'`. 코멘트에 올리지 않는다.
@@ -61,7 +69,7 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 - 검증 SHA는 7자 이상이고 PR head와 같아야 한다.
 - 한 줄 요약과 `### 증명하지 못한 것`을 둔다. 비어도 둔다. 못 돌린 환경은 숨기지 말고 여기에 쓴다.
 - 본문 편집은 `gh pr edit <PR> --body-file <파일>`로 한다. 구현 worker가 쓴 `## 요약`과 `impl-worker` 주석은 보존한다.
-- 쓰고 나면 `gh pr diff <PR> --name-only > /tmp/files.txt` 뒤 `PR_BODY="$(gh pr view <PR> --json body -q .body)" HEAD_SHA=<SHA> PR_AUTHOR=<작성자> node scripts/pr-verification/run.mjs /tmp/files.txt`로 자기 본문을 한 번 판정해 형식 오류를 먼저 잡는다.
+- 쓰고 나면 `gh pr diff <PR> --name-only > /tmp/files.txt`와 `gh pr diff <PR> > /tmp/pr.diff` 뒤 `PR_BODY="$(gh pr view <PR> --json body -q .body)" HEAD_SHA=<SHA> PR_AUTHOR=<작성자> node scripts/pr-verification/run.mjs /tmp/files.txt /tmp/pr.diff`로 자기 본문을 한 번 판정해 형식 오류를 먼저 잡는다.
 
 ## 컨벤션 판정표
 

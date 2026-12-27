@@ -49,6 +49,10 @@ GitHub 이벤트(`github.pr_pushed`)에 기대지 않는 이유는 Orca가 owner
 - 이미 verifier가 도는 PR에 새 SHA가 오면 같은 흐름을 다시 탄다. 재검증은 이 경로가 만든다.
 - 구현 worker가 알림을 보내는 의무는 아래 구현 worker 규칙에 있다. 신호의 출처가 worker 하나라 규칙으로 못 박아야 한다.
 
+### 네이티브 OS 변경도 대상이다
+
+`needsQa` 판정은 변경 파일 경로에 더해 PR diff를 읽는다. diff에서 네이티브 OS API 사용이 나오면 UI 변경이 없어도 QA 대상이다. verifier는 이때 모바일 시나리오까지 돌린다. 이유는 경로만으로는 파일 선택기 같은 OS 연동 변경을 로직 변경으로 보고 모바일을 건너뛰기 때문이다. 기준은 [PR 검증 법](./pr-verification-law.md)에 있다.
+
 ## 검증과 feedback
 
 verifier 절차는 [pr-verifier 스킬](../.agents/skills/pr-verifier/SKILL.md)이 정한다.
