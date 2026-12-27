@@ -23,10 +23,20 @@ export const FINDING = {
   NATIVE_NO_IOS: '`네이티브 OS` 증적에 iOS 시뮬레이터 Safari 결과가 없음',
   NATIVE_NO_MEDIA: '`네이티브 OS` 증적에 스크린샷이나 영상이 없음',
   NO_DEVICE_LINE: '`실기기 수동 확인 필요:` 줄 없음',
+  NO_DISCRETION_REASON: '`재량 판단:` 뒤에 이유 한 줄이 필요함',
 };
 
 const MEDIA_EVIDENCE = /!\[|<img\b|<video\b|user-attachments|\.(png|jpe?g|gif|webp|mp4|mov|webm)\b/i;
+const DISCRETION_MARK = /^재량 판단\s*:/;
+const DISCRETION_REASON = /^재량 판단\s*:\s*(\S.*)$/;
 const DEVICE_LINE = /^\s*[-*]?\s*실기기 수동 확인 필요\s*:\s*\S/m;
+
+/**
+ * 재량 판단 행: 기준 목록은 안 걸렸지만 verifier가 OS 기능이 얽혔다고 보고 모바일 검증을 한 행.
+ * 검증 환경 칸이 `재량 판단: <이유>`로 시작한다. 판정기는 표시만 하고 미충족으로 보지 않는다.
+ * 목록에 걸린 PR에서는 이 표기가 요건을 풀어 주지 않는다.
+ */
+const isDiscretion = (row, listed) => row.kind === NATIVE_OS_KIND && !listed && DISCRETION_MARK.test(row.env);
 
 /** 모바일 증적 요건. 양쪽 플랫폼 이름과 미디어 흔적만 본다. 시나리오의 타당성은 보지 않는다. */
 function nativeOsEvidenceFindings(row) {
@@ -99,13 +109,14 @@ function shaMatchesHead(sha, head) {
 
 /**
  * @param {{ body: string, headSha: string, files: string[], author?: string, changedLines?: Record<string, string[]> }} pr
- * @returns {{ status: 'pass'|'fail'|'exempt', findings: {kind: string|null, message: string}[], required: string[], rows: object[], omissions: {kind: string, reason: string}[], nativeOsUsage: {path: string, id: string, label: string}[] }}
+ * @returns {{ status: 'pass'|'fail'|'exempt', findings: {kind: string|null, message: string}[], required: string[], rows: object[], omissions: {kind: string, reason: string}[], discretions: {kind: string, reason: string}[], nativeOsUsage: {path: string, id: string, label: string}[], nativeOsChecked: boolean }}
  */
-export function judge({ body, headSha, files, author = '', changedLines = {} }) {
-  const { required, exempt, nativeOsUsage } = classifyPr({ files, author, changedLines });
+export function judge({ body, headSha, files, author = '', changedLines }) {
+  const { required, exempt, nativeOsUsage, nativeOsChecked } = classifyPr({ files, author, changedLines });
+  const listed = required.includes(NATIVE_OS_KIND);
   const findings = [];
   const add = (kind, message) => findings.push({ kind, message });
-  const empty = { required, rows: [], omissions: [], nativeOsUsage };
+  const empty = { required, rows: [], omissions: [], discretions: [], nativeOsUsage, nativeOsChecked };
 
   if (exempt) return { status: 'exempt', findings, ...empty };
 
@@ -122,6 +133,7 @@ export function judge({ body, headSha, files, author = '', changedLines = {} }) 
   if (!/컨벤션\s*\d+개\s*중/.test(section)) add(null, FINDING.NO_CONVENTION);
 
   const omissions = [];
+  const discretions = [];
   for (const row of rows) {
     if (!RESULTS.includes(row.result)) { add(row.kind, FINDING.BAD_RESULT); continue; }
     if (row.result === '실패') add(row.kind, FINDING.FAILED);
@@ -130,7 +142,11 @@ export function judge({ body, headSha, files, author = '', changedLines = {} }) 
       if (row.result === '생략' && row.evidence) omissions.push({ kind: row.kind, reason: row.evidence });
     }
     if (row.result === '통과' && !row.evidence) add(row.kind, FINDING.NO_EVIDENCE);
-    if (row.kind === NATIVE_OS_KIND) {
+    if (isDiscretion(row, listed)) {
+      const reason = DISCRETION_REASON.exec(row.env)?.[1];
+      if (reason) discretions.push({ kind: row.kind, reason });
+      else add(row.kind, FINDING.NO_DISCRETION_REASON);
+    } else if (row.kind === NATIVE_OS_KIND && listed) {
       if (row.result === '생략') add(row.kind, FINDING.NATIVE_NO_SKIP);
       if (row.result === '통과' && row.evidence) nativeOsEvidenceFindings(row).forEach((m) => add(row.kind, m));
     }
@@ -139,10 +155,10 @@ export function judge({ body, headSha, files, author = '', changedLines = {} }) 
       else if (!shaMatchesHead(row.sha, headSha)) add(row.kind, FINDING.STALE_SHA);
     }
   }
-  if (required.includes(NATIVE_OS_KIND) && !DEVICE_LINE.test(section)) add(NATIVE_OS_KIND, FINDING.NO_DEVICE_LINE);
+  if (listed && !DEVICE_LINE.test(section)) add(NATIVE_OS_KIND, FINDING.NO_DEVICE_LINE);
   for (const kind of required) {
     if (!rows.some((r) => r.kind === kind)) add(kind, FINDING.MISSING_KIND);
   }
 
-  return { status: findings.length ? 'fail' : 'pass', findings, required, rows, omissions, nativeOsUsage };
+  return { status: findings.length ? 'fail' : 'pass', findings, required, rows, omissions, discretions, nativeOsUsage, nativeOsChecked };
 }

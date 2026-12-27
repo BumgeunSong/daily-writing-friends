@@ -238,3 +238,55 @@ test('네이티브 OS: 리포트에 근거 API를 보인다', () => {
   assert.ok(md.includes('파일 선택기'));
   assert.ok(md.includes('네이티브 OS'));
 });
+
+test('네이티브 OS 미충족: Android가 없으면 Android 없음', () => {
+  const r = nativeJudge([logicRow, nativeRow('통과', 'abcdef1', 'iOS Safari ![i](https://x/i.png)')]);
+  assert.deepEqual(messages(r), [FINDING.NATIVE_NO_ANDROID]);
+});
+
+test('네이티브 OS: diff를 못 읽으면 판정 안 함을 리포트에 적는다', () => {
+  const r = judge({ body: table(logicRow), headSha: HEAD, files: NATIVE_FILES });
+  assert.equal(r.nativeOsChecked, false);
+  assert.ok(renderReport(r).includes('네이티브 OS 판정 안 함'));
+});
+
+test('네이티브 OS: 빈 diff는 판정한 것이다', () => {
+  const r = judge({ body: table(logicRow), headSha: HEAD, files: NATIVE_FILES, changedLines: {} });
+  assert.equal(r.nativeOsChecked, true);
+  assert.ok(!renderReport(r).includes('네이티브 OS 판정 안 함'));
+});
+
+// 재량 판단: 기준 목록 밖인데 verifier가 모바일 검증을 한 경우
+const discretionRow = (reasonCell, result = '통과', evidence = 'Android ![a](u), iOS ![i](u)') =>
+  `| 네이티브 OS | ${reasonCell} | ${result} | abcdef1 | ${evidence} |`;
+const PLAIN_LOGIC = ['apps/web/src/post/api.ts'];
+const discretionJudge = (rowText, files = PLAIN_LOGIC) => judge({ body: table(logicRow, rowText), headSha: HEAD, files, changedLines: { [files[0]]: ['fetchPost(id)'] } });
+
+test('재량 판단: 목록 밖 PR의 재량 행은 미충족이 아니고 표시만 한다', () => {
+  const r = discretionJudge(discretionRow('재량 판단: 서드파티 위젯이 내부에서 카메라를 연다'));
+  assert.equal(r.status, 'pass');
+  assert.deepEqual(r.discretions, [{ kind: '네이티브 OS', reason: '서드파티 위젯이 내부에서 카메라를 연다' }]);
+  assert.ok(renderReport(r).includes('재량 판단'));
+});
+
+test('재량 판단: 증적이 모자라도 위반이 아니다(양쪽 플랫폼 요건은 목록 PR만)', () => {
+  const r = discretionJudge(discretionRow('재량 판단: 이유', '통과', 'Android ![a](u)'));
+  assert.equal(r.status, 'pass');
+});
+
+test('재량 판단: 이유가 비어 있으면 위반', () => {
+  const r = discretionJudge(discretionRow('재량 판단:'));
+  assert.deepEqual(messages(r), [FINDING.NO_DISCRETION_REASON]);
+});
+
+test('재량 판단: 목록에 걸린 PR에서는 표기가 요건을 풀어 주지 않는다', () => {
+  const r = nativeJudge([logicRow, discretionRow('재량 판단: 이유', '통과', 'Android 통과')]);
+  assert.ok(messages(r).includes(FINDING.NATIVE_NO_IOS));
+  assert.deepEqual(r.discretions, []);
+});
+
+test('재량 판단: 표기 없는 네이티브 OS 행은 목록 밖 PR에서 요건을 검사하지 않는다', () => {
+  const r = discretionJudge(discretionRow('로컬', '통과', 'x'));
+  assert.equal(r.status, 'pass');
+  assert.deepEqual(r.discretions, []);
+});

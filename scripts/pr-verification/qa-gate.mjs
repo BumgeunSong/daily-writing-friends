@@ -39,15 +39,26 @@ function prFacts(pr) {
     author: view.author.login === 'dependabot' ? 'dependabot[bot]' : view.author.login,
     files: view.files.map((f) => f.path),
     comments: view.comments.map((c) => c.body),
-    changedLines: parseChangedLines(gh(['pr', 'diff', pr])),
   };
+}
+
+/** GitHub은 너무 큰 PR의 diff를 주지 않는다. 그때는 `undefined`를 돌려 경로만으로 판정하게 한다. */
+function prChangedLines(pr) {
+  try {
+    return parseChangedLines(gh(['pr', 'diff', pr]));
+  } catch (error) {
+    console.error(`PR ${pr}의 diff를 받지 못해 네이티브 OS 판정을 건너뜀: ${error.message}`);
+    return undefined;
+  }
 }
 
 const COMMANDS = {
   // 새 push 이벤트마다 부른다. 출력의 sha를 타이머 프롬프트에 적어 둔다.
+  // nativeOsChecked가 false이면 diff를 못 읽어 네이티브 OS 변경을 놓쳤을 수 있다.
   decide: (pr) => {
     const f = prFacts(pr);
-    return { needsQa: needsQa(f), sha: f.headSha };
+    const changedLines = prChangedLines(pr);
+    return { needsQa: needsQa({ ...f, changedLines }), sha: f.headSha, nativeOsChecked: changedLines !== undefined };
   },
   // 타이머가 깼을 때 부른다. settled가 true일 때만 QA봇에 넘긴다.
   settled: (pr, recordedSha) => {

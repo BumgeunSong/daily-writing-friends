@@ -12,7 +12,7 @@
 
 /** @type {NativeOsApi[]} */
 export const NATIVE_OS_APIS = [
-  { id: 'file-picker', label: '파일 선택기', pattern: /\btype\s*[=:]\s*\{?\s*['"]?file\b|['"]type['"]\s*,\s*['"]file['"]|\bshow(OpenFile|SaveFile|Directory)Picker\b|\bwebkitdirectory\b/ },
+  { id: 'file-picker', label: '파일 선택기', pattern: /\btype\s*[=:]\s*\{?\s*['"]file['"]|\[type=['"]?file\b|['"]type['"]\s*,\s*['"]file['"]|\bshow(OpenFile|SaveFile|Directory)Picker\b|\bwebkitdirectory\b/ },
   { id: 'capture', label: '카메라 촬영 속성(capture)', pattern: /\bcapture\s*[=:]\s*\{?\s*['"]/ },
   { id: 'media-devices', label: '카메라·마이크·화면 녹화', pattern: /\b(getUserMedia|getDisplayMedia|enumerateDevices|MediaRecorder)\b/ },
   { id: 'clipboard', label: '클립보드', pattern: /\bnavigator\.clipboard\b|\bClipboardItem\b|\bexecCommand\(\s*['"](copy|cut|paste)['"]/ },
@@ -29,8 +29,9 @@ export const NATIVE_OS_APIS = [
 const SCANNED_PATH = /^apps\/web\/(src|public)\/.+\.[cm]?[jt]sx?$/;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)__tests__\//;
 
-/** 주석 줄은 API 이름을 설명으로 언급할 뿐이라 센다면 오탐이다. */
+/** 주석은 API 이름을 설명으로 언급할 뿐이라 센다면 오탐이다. 줄 끝 `// ...`는 앞에 공백이 있을 때만 주석으로 본다(URL의 `//`를 피한다). */
 const isCommentLine = (line) => /^\s*(\/\/|\/\*|\*|\{\s*\/\*)/.test(line);
+const withoutTrailingComment = (line) => line.replace(/\s\/\/.*$/, '');
 
 /**
  * 변경 줄에서 네이티브 OS API 사용을 찾는다.
@@ -41,7 +42,7 @@ export function findNativeOsUsage(changedLines) {
   const hits = [];
   for (const [path, lines] of Object.entries(changedLines)) {
     if (!SCANNED_PATH.test(path) || TEST_FILE.test(path)) continue;
-    const code = lines.filter((l) => !isCommentLine(l));
+    const code = lines.filter((l) => !isCommentLine(l)).map(withoutTrailingComment);
     for (const api of NATIVE_OS_APIS) {
       if (code.some((l) => api.pattern.test(l))) hits.push({ path, id: api.id, label: api.label });
     }

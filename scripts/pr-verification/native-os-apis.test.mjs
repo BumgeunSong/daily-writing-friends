@@ -39,6 +39,9 @@ test('안 걸리는 코드: 일반 UI와 이름만 비슷한 코드', () => {
     'const capture = createCapture();',
     'const fileName = file.name;',
     'navigator.userAgent.includes("iPhone")',
+    'const type = file.type;',
+    'type: file.type,',
+    'const x = file; // type = file 같은 설명',
     'className="flex items-center"',
   ];
   for (const line of plain) assert.deepEqual(idsOf(line), [], line);
@@ -80,4 +83,39 @@ test('parseChangedLines: 추가 줄과 맥락 줄을 파일별로 뽑고 삭제 
     '-deleted',
   ].join('\n');
   assert.deepEqual(parseChangedLines(diff), { 'apps/web/src/a.ts': ['keep', 'added one', 'added two'] });
+});
+
+test('parseChangedLines: `++ x`를 추가한 줄을 파일 헤더로 오인하지 않는다', () => {
+  const diff = [
+    'diff --git a/apps/web/src/a.ts b/apps/web/src/a.ts',
+    '--- a/apps/web/src/a.ts',
+    '+++ b/apps/web/src/a.ts',
+    '@@ -1,1 +1,2 @@',
+    ' navigator.share(url);',
+    '+++ x',
+  ].join('\n');
+  assert.deepEqual(parseChangedLines(diff), { 'apps/web/src/a.ts': ['navigator.share(url);', '++ x'] });
+});
+
+test('parseChangedLines: 따옴표로 감싼 한글 경로를 푼다', () => {
+  const diff = [
+    'diff --git "a/apps/web/src/\\355\\225\\234.ts" "b/apps/web/src/\\355\\225\\234.ts"',
+    '--- "a/apps/web/src/\\355\\225\\234.ts"',
+    '+++ "b/apps/web/src/\\355\\225\\234.ts"',
+    '@@ -0,0 +1 @@',
+    '+navigator.share(url);',
+  ].join('\n');
+  assert.deepEqual(Object.keys(parseChangedLines(diff)), ['apps/web/src/한.ts']);
+});
+
+test('parseChangedLines: 이름만 바뀐 파일과 바이너리는 줄이 없다', () => {
+  const diff = [
+    'diff --git a/a.png b/a.png',
+    'Binary files a/a.png and b/a.png differ',
+    'diff --git a/old.ts b/new.ts',
+    'similarity index 100%',
+    'rename from old.ts',
+    'rename to new.ts',
+  ].join('\n');
+  assert.deepEqual(parseChangedLines(diff), {});
 });

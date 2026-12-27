@@ -39,10 +39,10 @@ jobs:
           REPORT_PATH: ${{ runner.temp }}/report.md
         run: |
           gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[].filename' > "$RUNNER_TEMP/files.txt"
-          # diff를 못 받으면(너무 큰 PR) `네이티브 OS` 판정만 건너뛴다. 경고를 남긴다.
+          # diff를 못 받으면(너무 큰 PR) 파일을 지운다. run.mjs가 리포트에 `네이티브 OS 판정 안 함`을 적는다.
           gh pr diff "$PR_NUMBER" --repo "${{ github.repository }}" > "$RUNNER_TEMP/pr.diff" || {
             echo "::warning::PR diff를 받지 못해 네이티브 OS 판정을 건너뜀"
-            : > "$RUNNER_TEMP/pr.diff"
+            rm -f "$RUNNER_TEMP/pr.diff"
           }
           node scripts/pr-verification/run.mjs "$RUNNER_TEMP/files.txt" "$RUNNER_TEMP/pr.diff"
       - name: Upsert comment

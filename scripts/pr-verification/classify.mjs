@@ -35,18 +35,19 @@ export function classifyFile(path) {
 /**
  * PR 전체 판정.
  * @param {{ files: string[], author?: string, changedLines?: Record<string, string[]> }} pr
- *   changedLines: 파일별 변경 줄(추가 줄과 맥락 줄). 없으면 경로만으로 종류를 정하고 `네이티브 OS`는 걸지 않는다.
- * @returns {{ required: string[], exempt: boolean, nativeOsUsage: { path: string, id: string, label: string }[] }}
+ *   changedLines: 파일별 변경 줄(추가 줄과 맥락 줄). 없으면 diff를 못 읽은 것이라 경로만으로 종류를 정하고 `네이티브 OS`는 판정하지 않는다(`nativeOsChecked: false`).
+ * @returns {{ required: string[], exempt: boolean, nativeOsUsage: { path: string, id: string, label: string }[], nativeOsChecked: boolean }}
  *   exempt: 모든 파일이 면제이거나 작성자가 dependabot이다. 자동 `해당 없음`.
  */
-export function classifyPr({ files, author = '', changedLines = {} }) {
-  if (author === 'dependabot[bot]') return { required: [], exempt: true, nativeOsUsage: [] };
+export function classifyPr({ files, author = '', changedLines }) {
+  const nativeOsChecked = changedLines !== undefined;
+  if (author === 'dependabot[bot]') return { required: [], exempt: true, nativeOsUsage: [], nativeOsChecked };
   const required = new Set();
   for (const f of files) classifyFile(f).forEach((k) => required.add(k));
   const exempt = files.length > 0 && files.every(isExempt);
-  const nativeOsUsage = exempt ? [] : findNativeOsUsage(changedLines);
+  const nativeOsUsage = exempt ? [] : findNativeOsUsage(changedLines ?? {});
   if (nativeOsUsage.length) required.add(NATIVE_OS_KIND);
-  return { required: KINDS.filter((k) => required.has(k)), exempt, nativeOsUsage };
+  return { required: KINDS.filter((k) => required.has(k)), exempt, nativeOsUsage, nativeOsChecked };
 }
 
 /** 종류별 필수 증적 안내문. 리포트에 쓴다. */
