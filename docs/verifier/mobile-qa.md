@@ -1,6 +1,6 @@
 # 모바일 QA 런타임 (스파이크)
 
-시스템 사진 선택기가 얽힌 변경을 시뮬레이터와 에뮬레이터에서 자동으로 재현할 수 있는지 확인한 기록이다. 범위는 에디터 이미지 버튼으로 여러 장을 고르는 시나리오(#514) 하나다. 일반 UI 검증은 [browser-verification.md](./browser-verification.md)의 브라우저 검증으로 충분하다. 이 문서는 그 위에 더하지 않는다.
+시스템 사진 선택기가 얽힌 변경을 시뮬레이터와 에뮬레이터에서 자동으로 재현할 수 있는지 확인한 기록이다. 범위는 에디터 이미지 버튼으로 여러 장을 고르는 시나리오(#514) 하나다. 일반 UI 검증은 [browser-verification.md](./browser-verification.md)의 브라우저 검증으로 충분하다. 이 문서는 브라우저 검증을 대체하거나 확장하지 않는다.
 
 도구는 `agent-device`다. 접근성 트리에서 요소를 잡고, 탭하고, 스크린샷을 찍는다.
 
@@ -12,9 +12,9 @@
 | 여러 장 선택 | 된다 (접근성 선택자) | 확인 못 함 |
 | 사진 시드 | 된다 (`adb push` + 미디어 스캔) | 된다 (`simctl addmedia`) |
 | 권한 부여 | 된다 (`adb shell pm grant`) | 된다 (`simctl privacy grant photos`) |
-| 본문 3장 단언 | 된다 (토스트 문구 + 로컬 Storage 객체 3개) | 못 한다 |
+| 업로드 3장 단언 | 된다 (토스트 문구 + 로컬 Storage 객체 3개) | 못 한다 |
 | 스크린샷, 영상 | 된다 | 스크린샷만 된다 |
-| 재생 스크립트 | `flows/editor-multi-image.android.ad`, 14단계 통과 | 없음 |
+| 재생 스크립트 | `flows/editor-multi-image.android.ad`, 14단계. 연속 두 번 통과했다 | 없음 |
 
 iOS가 막힌 이유는 한 가지다. agent-device의 iOS 러너는 XCUITest 프로젝트인데, Xcode 16 이상 형식(`objectVersion = 77`, synchronized group)이다. 이 머신의 Xcode는 15.0이라 `xcodebuild build-for-testing`이 `project is damaged`로 실패한다. 0.5.5, 0.7.22, 0.10.3, 0.14.0, 0.22.15를 모두 확인했고 같았다. 탭을 보내는 수단이 러너뿐이라 Safari를 열고 스크린샷을 찍는 것 너머로 못 간다.
 
@@ -26,7 +26,7 @@ iOS가 막힌 이유는 한 가지다. agent-device의 iOS 러너는 XCUITest �
 
 ## 환경 (스파이크에서 쓴 값)
 
-- agent-device 0.22.15, `@agent-device/replay` 0.22.15 플러그인(`.ad` 재생에 필요하다). 버전을 고정한다.
+- agent-device 0.22.15, `@agent-device/replay` 0.22.15 플러그인(`.ad` 재생에 필요하다). 스파이크는 이 버전에서만 확인했다. `npm i -g agent-device@0.22.15`와 `agent-device plugins add @agent-device/replay`로 맞춘다.
 - Android: system image `android-34;google_apis;arm64-v8a` r14, AVD `dwf-qa-android`(Pixel 6 해상도 1080x2400, 램 3GB), Chrome 113.
 - iOS: Xcode 15.0, iOS 17.0 런타임, 시뮬레이터 `dwf-qa-ios`(iPhone 15).
 - 로컬 Supabase와 `apps/web` dev 서버(5174). 운영 DB와 운영 서비스는 쓰지 않는다.
@@ -35,7 +35,7 @@ Android SDK에 `cmdline-tools`가 없어 `sdkmanager`와 `avdmanager`를 못 썼
 
 ## 실행
 
-서버를 먼저 올린다. 로컬 로그인은 [local-supabase.md](./local-supabase.md)를 따른다.
+서버를 먼저 올린다. 로그인은 시드된 `e2e@example.com`(비밀번호 `test1234`)로 한다. 시드 방법은 [E2E_SETUP.md](../E2E_SETUP.md)에 있다. 계정이 없으면 `run.sh`가 로그인 단계에서 시간 초과로 멈춘다. Supabase 기동은 [local-supabase.md](./local-supabase.md)를 본다.
 
 ```sh
 supabase start   # 이미 떠 있으면 생략
@@ -57,7 +57,7 @@ scripts/qa-mobile/run.sh ios       # 부팅, 시드, 로그인, 에디터 열기
 1. 에뮬레이터가 없으면 부팅한다. `-feature -Vulkan`이 필요하다(아래 함정).
 2. `fixtures/dwf-qa-*.png` 3장을 `/sdcard/Pictures`에 넣고 미디어 스캔을 보낸다.
 3. Chrome에 사진 권한을 `pm grant`로 준다. `adb reverse`로 5174와 54321을 연다.
-4. `__e2e-login.html`로 로그인한다.
+4. `__e2e-login.html`로 로그인한다. 그 전에 dev 서버가 로컬 Supabase로 떠 있는지 확인하고, 아니면 멈춘다.
 5. `adb screenrecord`를 켜고 `flows/editor-multi-image.android.ad`를 재생한다.
 6. 로컬 DB의 `storage.objects`에 이번 실행 이후 생긴 `post-images` 객체가 3개인지 센다.
 
@@ -73,7 +73,7 @@ scripts/qa-mobile/run.sh ios       # 부팅, 시드, 로그인, 에디터 열기
 ## 알려진 함정
 
 - **Chrome이 죽는다.** 에뮬레이터 33.1.24와 API 34 이미지 조합에서 Chrome GPU 프로세스가 `libvulkan_enc.so`에서 SIGABRT로 죽는다. 이미지가 요구하는 에뮬레이터는 34.2.16 이상이다. 에뮬레이터를 `-feature -Vulkan`으로 띄우면 안 죽는다. 에뮬레이터를 올리면 이 옵션은 필요 없을 수 있다.
-- **`settings permission grant photos`는 한 번만 유효하다.** 권한이 `ONE_TIME`으로 들어가 Chrome 프로세스가 죽거나 에뮬레이터를 다시 켜면 시스템 권한 창이 다시 뜬다. 재생은 그 창을 앱 밖으로 새 것으로 보고 실패한다. `adb shell pm grant`는 유지된다.
+- **`settings permission grant photos`는 한 번만 유효하다.** 권한이 `ONE_TIME`으로 들어가 Chrome 프로세스가 죽거나 에뮬레이터를 다시 켜면 시스템 권한 창이 다시 뜬다. 재생은 그 창을 앱 밖의 낯선 화면으로 보고 실패한다. `adb shell pm grant`는 유지된다.
 - **웹 내용은 늦게 보인다.** 페이지를 연 직후 스냅샷에는 제목만 있고, 몇 초 뒤에 툴바가 나온다. 재생은 `wait`로 기다린다.
 - **툴바 이미지 버튼이 화면 밖이다.** 390 폭 모바일 툴바는 가로 스크롤이고 이미지 버튼이 오른쪽 끝이다. `swipe 900 2320 200 2320`으로 밀고 `wait`한 뒤 누른다. 좌표는 1080x2400 AVD 기준이다.
 - **선택기 타일 라벨은 `<MediaStore _id> <날짜>`다.** 파일 이름이 아니다. 같은 화면에 라벨이 같은 타일은 없지만 `_id`는 실행마다 다를 수 있어서 `run.sh`가 `_id`를 읽어 `AD_VAR_PHOTO_1..3`으로 넘긴다. 좌표 탭은 타일 배치가 바뀌어 2장만 골라지는 일이 있었다.
@@ -85,7 +85,7 @@ scripts/qa-mobile/run.sh ios       # 부팅, 시드, 로그인, 에디터 열기
 
 시뮬레이터와 에뮬레이터는 아래를 못 잡는다. 실기기는 owner가 수동으로 본다.
 
-- iCloud 사진과 "사진 최적화" 로컬 사본이 없는 원본. 실기기에서만 지연과 실패가 난다.
+- iCloud 사진과 사진 최적화로 기기에서 내려받아야 하는 원본이 없는 원본. 실기기에서만 지연과 실패가 난다.
 - HEIC 변환. 시뮬레이터 Safari는 실기기와 변환 경로가 다르다. 이번 시나리오는 PNG만 썼다.
 - 카메라 촬영 선택지. 시뮬레이터에는 카메라가 없다.
 - 메모리 부족. 큰 사진 여러 장을 동시에 처리할 때 실기기 Safari가 탭을 죽이는 경우.
@@ -98,3 +98,5 @@ scripts/qa-mobile/run.sh ios       # 부팅, 시드, 로그인, 에디터 열기
 - Xcode를 못 올리면 Maestro를 시험한다. 자체 iOS 드라이버를 쓰므로 Xcode 15에서 도는지부터 본다. `.ad`를 Maestro YAML로 내보내는 `replay export`가 있어 시나리오를 옮기기 쉽다.
 - Appium(XCUITest 드라이버 + WebDriverAgent)은 설치와 설정이 가장 무겁다. 위 둘이 안 될 때 쓴다.
 - 실기기 확인은 owner 수동이다. 시뮬레이터 증적은 그것을 대신하지 않는다.
+
+에뮬레이터는 `run.sh`가 띄우고 끄지 않는다. 쓰고 나면 `adb emu kill`로 끈다.

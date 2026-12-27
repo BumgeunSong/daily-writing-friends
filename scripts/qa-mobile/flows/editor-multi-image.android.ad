@@ -1,5 +1,5 @@
 context platform=android
-open "http://localhost:5174/test/editor"
+open "http://localhost:${WEB_PORT}/test/editor"
 wait 'label="Italic"' 15000
 swipe 900 2320 200 2320
 wait 'label="Insert Image"' 5000
