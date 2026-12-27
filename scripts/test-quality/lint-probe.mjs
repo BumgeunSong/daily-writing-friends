@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // 타입 정보 린트는 프로젝트에 있는 파일만 받는다. 내용은 lintText가 덮어쓴다.
-const EXISTING_TEST_FILE = 'src/test/tier-separation.test.ts';
+const EXISTING_TEST_FILE = 'src/shared/utils/dateUtils.test.ts';
 export const webDir = resolve(here, '../../apps/web');
 
 /** 테스트 config로 코드 조각을 린트하고 걸린 규칙 id를 돌려준다. */

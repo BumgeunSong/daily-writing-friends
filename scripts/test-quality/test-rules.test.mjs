@@ -34,3 +34,16 @@ test('이유와 함께 끈 규칙은 실제로 꺼져 있다', async () => {
   const renderNaming = "import { render } from '@testing-library/react';\nit('a', () => { const user = render(null); expect(user).toBeTruthy(); });";
   assert.ok(!(await ruleIdsFor(renderNaming)).includes('testing-library/render-result-naming-convention'));
 });
+
+test('테스트의 raw vi는 호출과 import 모두 잡는다', async () => {
+  const called = "import { vi } from 'vitest';\nit('a', () => { vi.fn(); });";
+  const ids = await ruleIdsFor(called);
+  assert.equal(ids.filter((id) => id === 'no-restricted-syntax').length, 2);
+  assert.ok(!(await ruleIdsFor("it('a', () => { expect(1).toBe(1); });")).includes('no-restricted-syntax'));
+});
+
+test('공인 double 경로의 vi는 통과시킨다', async () => {
+  const code = "import { vi } from 'vitest';\nexport const f = () => vi.fn();";
+  assert.ok(!(await ruleIdsFor(code, 'src/test/doubles/fake.ts')).includes('no-restricted-syntax'));
+  assert.ok(!(await ruleIdsFor(code, 'src/setupTest.ts')).includes('no-restricted-syntax'));
+});

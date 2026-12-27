@@ -9,7 +9,7 @@ import vitest from '@vitest/eslint-plugin';
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments';
 import { PROJECT_BOUNDARY_CONFIGS } from './eslint.project-boundaries.js';
 import { PROJECT_RULES } from './eslint.project-rules.js';
-import { TEST_FILE_GLOBS } from './eslint.test-scope.js';
+import { AUTHORIZED_DOUBLE_GLOBS, TEST_FILE_GLOBS } from './eslint.test-scope.js';
 import { turnOffWithReasons } from './eslint.turn-off-with-reasons.js';
 
 // 테스트 영역 전용 설정. 영역의 정의는 eslint.test-scope.js 한 곳이다.
@@ -31,6 +31,25 @@ const MAX_LINES_PER_TEST_FUNCTION = 150;
 const TEST_RULE_OVERRIDES = {
   'testing-library/prefer-user-event': 'error',
   'max-lines-per-function': ['warn', { max: MAX_LINES_PER_TEST_FUNCTION, skipBlankLines: true, skipComments: true }],
+};
+
+const RAW_VI_MESSAGE =
+  '테스트에서 raw vi는 쓰지 않는다. 호출 횟수와 인자를 단언하면 구현에 묶인다. 서버는 msw로, 나머지는 src/test/doubles의 공인 double로 대체하고 결과는 화면으로 단언한다.';
+
+/**
+ * raw `vi` 금지. `vi` 사용은 호출 지점과 import 지점 모두 잡아 별칭 import로 우회하지 못하게 한다.
+ * 공인 double 경로(AUTHORIZED_DOUBLE_GLOBS)는 이 설정에서 빠진다.
+ */
+const NO_RAW_VI = {
+  files: TEST_FILE_GLOBS,
+  ignores: AUTHORIZED_DOUBLE_GLOBS,
+  rules: {
+    'no-restricted-syntax': [
+      'warn',
+      { selector: "MemberExpression > Identifier.object[name='vi']", message: RAW_VI_MESSAGE },
+      { selector: "ImportSpecifier[imported.name='vi']", message: RAW_VI_MESSAGE },
+    ],
+  },
 };
 
 const configs = [
@@ -59,4 +78,4 @@ const configs = [
   { rules: turnOffWithReasons(RULES_TURNED_OFF_IN_TESTS) },
 ];
 
-export default tseslint.config(configs.map((config) => ({ ...config, files: TEST_FILE_GLOBS })));
+export default tseslint.config([...configs.map((config) => ({ ...config, files: TEST_FILE_GLOBS })), NO_RAW_VI]);
