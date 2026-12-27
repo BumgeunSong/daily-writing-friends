@@ -38,4 +38,9 @@ describe('PrivacyPolicyPage', () => {
     const { container } = render(<PrivacyPolicyPage />);
     expect(container.textContent).not.toMatch(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/);
   });
+
+  it('미확정 표시를 싣지 않는다', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    expect(container.textContent).not.toContain('확인 필요');
+  });
 });
