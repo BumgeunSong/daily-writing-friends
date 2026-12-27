@@ -1,7 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { EnvironmentFailure } from '@/shared/model/EnvironmentFailure';
 import { getSupabaseClient } from '@/shared/external/supabaseClient';
+import { EnvironmentFailure } from '@/shared/model/EnvironmentFailure';
 import { type EmailChangeRejection, REJECTED_OUTCOMES } from '@/user/utils/newsletterEmail';
 
 const FUNCTION_NAME = 'newsletter-email-change';

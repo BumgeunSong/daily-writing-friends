@@ -1,5 +1,8 @@
 import * as Sentry from '@sentry/react';
 import { useCallback, useEffect, useState } from 'react';
+import type { Defect } from '@/shared/model/Defect';
+import type { EnvironmentFailure } from '@/shared/model/EnvironmentFailure';
+import { classifyFailure } from '@/shared/model/failureKind';
 import { inspectNewsletterLink, submitNewsletterLinkAction } from '@/user/external/newsletter.api';
 import {
   type NewsletterLinkAction,
@@ -24,9 +27,12 @@ export interface NewsletterLinkState {
   reload: () => void;
 }
 
-/** 이 훅은 쿼리 캐시를 거치지 않아 전역 핸들러가 못 본다. 서버 장애와 네트워크 실패를 직접 보고한다. */
-function reportLinkFailure(cause: unknown) {
-  Sentry.captureException(cause, { tags: { feature: 'newsletter-link' } });
+/** 이 훅은 쿼리 캐시를 거치지 않아 전역 핸들러가 못 본다. 전역과 같은 기준(환경 실패는 경고)으로 직접 보고한다. */
+function reportLinkFailure(failure: Defect | EnvironmentFailure) {
+  Sentry.captureException(failure, {
+    level: classifyFailure(failure) === 'environment' ? 'warning' : 'error',
+    tags: { feature: 'newsletter-link' },
+  });
 }
 
 /**
@@ -52,7 +58,7 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
         setEmail(result.email ?? null);
         setView(resolveInitialLinkView(expectedPurpose, result.status));
       } else if (result.kind === 'failed') {
-        reportLinkFailure(result.cause);
+        reportLinkFailure(result.failure);
         setView('retry');
       } else {
         setView('invalid');
@@ -74,7 +80,7 @@ export function useNewsletterLink(token: string | null, expectedPurpose: Newslet
       else if (result.kind === 'invalid') setView('invalid');
       else if (result.kind === 'no_email') setView('no_email');
       else {
-        reportLinkFailure(result.cause);
+        reportLinkFailure(result.failure);
         setHasActionError(true);
       }
     },

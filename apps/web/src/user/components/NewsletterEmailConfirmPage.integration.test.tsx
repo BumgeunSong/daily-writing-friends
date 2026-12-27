@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import * as Sentry from '@sentry/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import NewsletterEmailConfirmPage from './NewsletterEmailConfirmPage';
+import { classifyFailure } from '@/shared/model/failureKind';
 import { server } from '@/test/msw/server';
 import { withProviders } from '@/test/utils/withProviders';
 
@@ -30,6 +32,8 @@ function renderPage() {
 }
 
 describe('NewsletterEmailConfirmPage', () => {
+  beforeEach(() => vi.mocked(Sentry.captureException).mockClear());
+
   it('상태 확인이 서버 오류(500)로 실패하면 정해진 문구와 다시 시도를 보인다', async () => {
     server.use(http.get(FUNCTION_URL, () => HttpResponse.json({ error: 'internal' }, { status: 500 })));
     renderPage();
@@ -60,5 +64,34 @@ describe('NewsletterEmailConfirmPage', () => {
 
     expect(await screen.findByText(DEFECT_MESSAGE, undefined, FIRST_PAINT)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '이 주소로 받기' })).toBeEnabled();
+  });
+
+  it('서버 오류는 상태 코드만 담은 결함으로 보고하고 토큰이 든 URL은 싣지 않는다', async () => {
+    server.use(http.get(FUNCTION_URL, () => HttpResponse.json({ error: 'internal' }, { status: 500 })));
+    renderPage();
+    await screen.findByText(DEFECT_MESSAGE, undefined, FIRST_PAINT);
+
+    const [failure, hint] = vi.mocked(Sentry.captureException).mock.calls[0];
+    expect(classifyFailure(failure)).toBe('defect');
+    expect(hint).toMatchObject({ level: 'error' });
+    expect(String((failure as Error).message)).toBe('newsletter-subscription: server error status=500');
+  });
+
+  it('응답 없이 끊긴 요청은 환경 실패로 경고 수준 보고하고 같은 문구를 보인다', async () => {
+    server.use(http.get(FUNCTION_URL, () => HttpResponse.error()));
+    renderPage();
+
+    expect(await screen.findByText(DEFECT_MESSAGE, undefined, FIRST_PAINT)).toBeInTheDocument();
+    const [failure, hint] = vi.mocked(Sentry.captureException).mock.calls[0];
+    expect(classifyFailure(failure)).toBe('environment');
+    expect(hint).toMatchObject({ level: 'warning' });
+  });
+
+  it('링크 문제(4xx)는 보고하지 않는다', async () => {
+    server.use(http.get(FUNCTION_URL, () => HttpResponse.json({ error: 'invalid_token' }, { status: 400 })));
+    renderPage();
+    await screen.findByText('링크를 열 수 없어요', undefined, FIRST_PAINT);
+
+    expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 });

@@ -18,7 +18,7 @@ async function failureOf(status: number, body: Record<string, string>) {
   );
 }
 
-describe('sendEmailChangeCommand', () => {
+describe('이메일 변경 함수 호출의 실패 분류', () => {
   it('도메인 거절(422)은 던지지 않고 값으로 돌려준다', async () => {
     server.use(http.post(FUNCTION_URL, () => HttpResponse.json({ error: 'invalid_email' }, { status: 422 })));
     await expect(sendEmailChangeCommand({ action: 'request', email: 'x@y.z' })).resolves.toBe('invalid_email');
