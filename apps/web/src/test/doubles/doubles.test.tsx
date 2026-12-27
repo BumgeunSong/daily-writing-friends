@@ -16,11 +16,7 @@ describe('registeredLookup', () => {
   });
 
   it('던진 에러를 삼켜도 미등록 입력은 기록으로 남는다', () => {
-    try {
-      lookup('c');
-    } catch {
-      expect(sink).toHaveLength(1);
-    }
+    expect(() => lookup('c')).toThrow();
     expect(sink.some((message) => message.includes('c'))).toBe(true);
   });
 
