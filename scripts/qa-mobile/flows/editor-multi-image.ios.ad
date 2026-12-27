@@ -34,6 +34,7 @@ screenshot ./ios-multi-image-done.png
 press 125 166
 fill 125 166 "모바일 QA 실제 흐름"
 press 'label="글 저장"'
+wait text "다른 글 보러 가기" 60000
 wait 4000
 screenshot ./ios-post-saved.png
 close

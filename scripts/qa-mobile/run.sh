@@ -10,6 +10,8 @@ PORT="${QA_WEB_PORT:-5174}"
 SUPABASE_PORT=54321
 AVD="${QA_AVD:-dwf-qa-android}"
 SERIAL="${QA_SERIAL:-emulator-5554}"
+# pm clear 로 Chrome 데이터를 지우므로 실기기에는 돌리지 않는다.
+case "$SERIAL" in emulator-*) ;; *) echo "QA_SERIAL 은 에뮬레이터(emulator-*)만 허용한다: $SERIAL" >&2; exit 2 ;; esac
 export ANDROID_SERIAL="$SERIAL"
 SIM_NAME="${QA_SIM_NAME:-iPhone 18 Pro}"
 CHROME=com.android.chrome
@@ -30,7 +32,10 @@ check_server() {
   [ -n "$entry" ] || die "빌드된 번들을 찾지 못했다. vite build 후 vite preview 로 띄운다."
   local bundle; bundle="$(curl -fsS "http://localhost:$PORT$entry")"
   grep -q "http://127.0.0.1:$SUPABASE_PORT" <<<"$bundle" \
-    || die "번들이 로컬 Supabase를 가리키지 않는다. VITE_SUPABASE_URL을 명령에 직접 넘겨 다시 빌드한다."
+    || die "번들이 로컬 Supabase를 가리키지 않는다. scripts/qa-mobile/build-web.sh 로 다시 빌드한다."
+  if grep -q "\.supabase\.co" <<<"$bundle"; then
+    die "번들에 운영 Supabase 주소가 들어 있다. scripts/qa-mobile/build-web.sh 로 다시 빌드한다."
+  fi
 }
 
 boot_android() {
@@ -103,7 +108,7 @@ run_android() {
   export AD_VAR_WEB_PORT="$PORT"
 
   adb shell rm -f /sdcard/qa.mp4
-  adb shell screenrecord --time-limit 170 /sdcard/qa.mp4 >/dev/null 2>&1 &
+  adb shell screenrecord --time-limit 180 /sdcard/qa.mp4 >/dev/null 2>&1 &
   REC_PID=$!
   sleep 2
   # replay 는 .ad 안의 screenshot 경로를 현재 디렉터리 기준으로 푼다.
