@@ -1,16 +1,20 @@
 // CI 진입점. PR 본문은 환경변수로만 받는다(셸 보간 없음).
-// 입력 env: PR_BODY, HEAD_SHA, PR_AUTHOR. 인자: 변경 파일 목록(줄바꿈 구분) 경로.
+// 입력 env: PR_BODY, HEAD_SHA, PR_AUTHOR. 인자: 변경 파일 목록(줄바꿈 구분) 경로, PR diff 경로(선택).
+// diff가 없으면 `네이티브 OS` 종류는 판정하지 못하고 건너뛴다.
 // 섀도 모드: 판정이 fail이어도 종료 코드는 0이다. ENFORCE=1이면 fail에 1.
 import { readFileSync, appendFileSync, writeFileSync } from 'node:fs';
 import { judge } from './judge.mjs';
+import { parseChangedLines } from './diff.mjs';
 import { renderReport } from './report.mjs';
 
 const files = readFileSync(process.argv[2], 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
+const diffPath = process.argv[3];
 const result = judge({
   body: process.env.PR_BODY ?? '',
   headSha: process.env.HEAD_SHA ?? '',
   files,
   author: process.env.PR_AUTHOR ?? '',
+  changedLines: diffPath ? parseChangedLines(readFileSync(diffPath, 'utf8')) : {},
 });
 const enforce = process.env.ENFORCE === '1';
 const report = renderReport(result, { shadow: !enforce });

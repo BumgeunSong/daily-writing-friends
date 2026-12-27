@@ -44,3 +44,8 @@ test('feedback 3회째에 에스컬레이션한다', () => {
   const bodies = Array(3).fill(`${FEEDBACK_MARKER}\nx`);
   assert.equal(shouldEscalate(bodies), true);
 });
+
+test('OS API를 새로 쓰는 PR은 QA 대상이다', () => {
+  const files = ['apps/web/src/post/hooks/useUpload.ts'];
+  assert.equal(needsQa({ files, author: 'x', changedLines: { [files[0]]: ['navigator.share({ url })'] } }), true);
+});

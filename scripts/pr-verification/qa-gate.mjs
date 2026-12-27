@@ -3,13 +3,14 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { classifyPr } from './classify.mjs';
+import { parseChangedLines } from './diff.mjs';
 
 export const FEEDBACK_MARKER = '<!-- qa-feedback -->';
 export const MAX_FIX_ATTEMPTS = 3;
 
 /** QA가 필요한 PR인가. 면제 PR과 종류에 안 걸리는 PR은 건너뛴다. */
-export function needsQa({ files, author }) {
-  const { required, exempt } = classifyPr({ files, author });
+export function needsQa({ files, author, changedLines }) {
+  const { required, exempt } = classifyPr({ files, author, changedLines });
   return !exempt && required.length > 0;
 }
 
@@ -38,6 +39,7 @@ function prFacts(pr) {
     author: view.author.login === 'dependabot' ? 'dependabot[bot]' : view.author.login,
     files: view.files.map((f) => f.path),
     comments: view.comments.map((c) => c.body),
+    changedLines: parseChangedLines(gh(['pr', 'diff', pr])),
   };
 }
 
