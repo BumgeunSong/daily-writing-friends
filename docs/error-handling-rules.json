@@ -1,5 +1,5 @@
 {
-  "$comment": "에러 핸들링 규칙 11개의 판정 방법 단일 출처. docs/ERROR_HANDLING.md와 이슈 1의 verifier가 읽는다. 판정 값은 통과/위반/적용 불가(이유 한 줄)/대상 없음 넷 중 하나이고 빈 행은 없다.",
+  "$comment": "에러 핸들링 규칙의 판정 방법 단일 출처. docs/ERROR_HANDLING.md와 이슈 1의 verifier가 읽는다. 판정 값은 통과/위반/적용 불가(이유 한 줄)/대상 없음 넷 중 하나이고 빈 행은 없다.",
   "verdicts": ["통과", "위반", "적용 불가", "대상 없음"],
   "rules": [
     { "id": 1, "title": "catch는 던지거나 값으로 바꾸거나 이유를 단다", "kind": "partial", "lint": null, "method": "catch 본문에 throw나 에러 반환이 없고 null/[]/false/문자열 리터럴을 반환하는 후보를 ast-grep으로 뽑는다. 삼키는 이유는 swallowError/swallowSync 인자로 남았는지 본다.", "question": "이 catch는 호출처가 실패를 알 수 있는 값을 돌려주는가, 아니면 swallowError/swallowSync로 이유를 남겼는가" },

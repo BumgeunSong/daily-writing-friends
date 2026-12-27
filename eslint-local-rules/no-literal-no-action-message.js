@@ -5,6 +5,7 @@
  */
 const FAILURE_FLAG_NAME = /^(is|has)?\w*error$/i;
 const FAILURE_MESSAGE_NAME = /^error(message|note|text)$/i;
+const TEXT_TAGS = new Set(['p', 'span', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const TOAST_FAILURE_METHODS = new Set(['error', 'warning']);
 
 function isFunction(node) {
@@ -48,7 +49,7 @@ function isToastFailureCall(node) {
 function isTextElement(element) {
   if (element.type !== 'JSXElement') return false;
   const name = element.openingElement.name;
-  return name.type === 'JSXIdentifier' && /^[a-z]/.test(name.name);
+  return name.type === 'JSXIdentifier' && TEXT_TAGS.has(name.name);
 }
 
 function isPlainText(node) {
