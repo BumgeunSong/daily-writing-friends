@@ -42,6 +42,8 @@ export const ROUTES = {
   NEWSLETTER_EMAIL_CONFIRM: '/newsletter/email',
   /** 메일의 수신 거부 링크가 여는 공개 페이지 (로그인 없음) */
   NEWSLETTER_UNSUBSCRIBE: '/newsletter/unsubscribe',
+  /** 개인정보 처리방침 공개 페이지 (로그인 없음) */
+  PRIVACY: '/privacy',
 } as const;
 
 /** 특정 사용자의 프로필 페이지 경로. userId를 인코딩해 URL에 안전하게 삽입한다. */

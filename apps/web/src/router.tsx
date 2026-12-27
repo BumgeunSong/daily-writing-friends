@@ -100,6 +100,13 @@ const publicRoutes = {
       },
     },
     {
+      path: 'privacy',
+      lazy: async () => {
+        const { default: PrivacyPolicyPage } = await import('@/user/components/PrivacyPolicyPage');
+        return { Component: PrivacyPolicyPage };
+      },
+    },
+    {
       path: 'signup',
       lazy: async () => {
         const { default: SignupPage } = await import('@/login/components/SignupPage');
