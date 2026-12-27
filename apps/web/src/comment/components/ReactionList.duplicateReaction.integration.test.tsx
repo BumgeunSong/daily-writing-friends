@@ -40,8 +40,14 @@ const COMMENT = makeCommentRow({ id: 'c1', post_id: 'p1' });
  * user's other device insert the identical reaction right after our
  * "already reacted?" lookup answers, i.e. before our own insert lands.
  */
-function reactionsTable({ otherDeviceReactsOnNextLookup }: { otherDeviceReactsOnNextLookup: boolean }) {
-  const rows: ReactionRowWire[] = [];
+function reactionsTable({
+  otherDeviceReactsOnNextLookup,
+  existingRows = [],
+}: {
+  otherDeviceReactsOnNextLookup: boolean;
+  existingRows?: ReactionRowWire[];
+}) {
+  const rows: ReactionRowWire[] = [...existingRows];
   let raceArmed = otherDeviceReactsOnNextLookup;
 
   server.use(
@@ -56,7 +62,11 @@ function reactionsTable({ otherDeviceReactsOnNextLookup }: { otherDeviceReactsOn
           rows.push(makeReactionRow({ id: 'other-device', comment_id: 'c1', user_id: 'alice', reaction_type: '👍' })),
         );
       }
-      return HttpResponse.json(isLookupForUser ? snapshot.filter((r) => r.user_id === 'alice') : snapshot);
+      if (!isLookupForUser) return HttpResponse.json(snapshot);
+      const wantedEmoji = params.get('reaction_type')?.replace(/^eq\./, '');
+      return HttpResponse.json(
+        snapshot.filter((r) => r.user_id === 'alice' && (!wantedEmoji || r.reaction_type === wantedEmoji)),
+      );
     }),
     http.post(REACTIONS_URL, async ({ request }) => {
       const row = (await request.json()) as ReactionRowWire;
@@ -69,7 +79,7 @@ function reactionsTable({ otherDeviceReactsOnNextLookup }: { otherDeviceReactsOn
             code: '23505',
             details: null,
             hint: null,
-            message: 'duplicate key value violates unique constraint "idx_reactions_comment_user"',
+            message: 'duplicate key value violates unique constraint "idx_reactions_comment_user_type"',
           },
           { status: 409 },
         );
@@ -81,7 +91,13 @@ function reactionsTable({ otherDeviceReactsOnNextLookup }: { otherDeviceReactsOn
   );
 }
 
-async function reactWithThumbsUp() {
+async function pickEmoji(emoji: string) {
+  const user = userEvent.setup({ delay: null });
+  await user.click(await screen.findByTestId('reaction-button'));
+  await user.click(await screen.findByRole('button', { name: emoji }));
+}
+
+function renderReactionList() {
   const { Wrapper } = withProviders();
   render(
     <MemoryRouter>
@@ -90,9 +106,11 @@ async function reactWithThumbsUp() {
       </Wrapper>
     </MemoryRouter>,
   );
-  const user = userEvent.setup({ delay: null });
-  await user.click(await screen.findByTestId('reaction-button'));
-  await user.click(await screen.findByRole('button', { name: '👍' }));
+}
+
+async function reactWithThumbsUp() {
+  renderReactionList();
+  await pickEmoji('👍');
 }
 
 const myThumbsUpChip = () => screen.findByRole('button', { name: '👍 1' });
@@ -113,6 +131,38 @@ describe('reacting to a comment', () => {
     await reactWithThumbsUp();
 
     expect(await myThumbsUpChip()).toBeInTheDocument();
+    expect(screen.queryByTestId('emoji-picker')).not.toBeInTheDocument();
+  });
+});
+
+describe('reacting with a second, different emoji', () => {
+  it('shows both my 👍 and my 🔥 on the comment', async () => {
+    reactionsTable({
+      otherDeviceReactsOnNextLookup: false,
+      existingRows: [makeReactionRow({ id: 'mine-thumbs', comment_id: 'c1', user_id: 'alice', reaction_type: '👍' })],
+    });
+    renderReactionList();
+    expect(await myThumbsUpChip()).toBeInTheDocument();
+
+    await pickEmoji('🔥');
+
+    expect(await screen.findByRole('button', { name: '🔥 1' })).toBeInTheDocument();
+    expect(await myThumbsUpChip()).toBeInTheDocument();
+    expect(screen.queryByTestId('emoji-picker')).not.toBeInTheDocument();
+  });
+});
+
+describe('picking the same emoji again', () => {
+  it('keeps a single 👍 and closes the picker', async () => {
+    reactionsTable({ otherDeviceReactsOnNextLookup: false });
+    renderReactionList();
+    await pickEmoji('👍');
+    expect(await myThumbsUpChip()).toBeInTheDocument();
+
+    await pickEmoji('👍');
+
+    expect(await myThumbsUpChip()).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '👍 2' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('emoji-picker')).not.toBeInTheDocument();
   });
 });
