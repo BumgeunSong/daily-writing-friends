@@ -56,7 +56,7 @@ Edge Functions(`supabase secrets set`):
 | `NEWSLETTER_TOKEN_SECRET` | 동의, 수신 거부 토큰 서명(#872에서 이미 설정) | 없음(필수) |
 | `RESEND_API_KEY` | SMTP 비밀번호(발송 전용 키). 이미 설정됨 | 없음 |
 | `NEWSLETTER_WEBHOOK_SECRET` | Resend 웹훅 서명 비밀(`whsec_`로 시작) | 없음(필수, 웹훅 함수) |
-| `NEWSLETTER_FROM` | 발신 주소 | `매글프 <news@dailywritingfriends.com>` |
+| `NEWSLETTER_FROM` | 발신 주소 | `매글프 <news@mail.dailywritingfriends.com>` |
 | `NEWSLETTER_REPLY_TO` | 답장 주소. 있을 때만 `Reply-To`를 붙인다 | 없음 |
 | `NEWSLETTER_APP_URL` | 동의, 수신 거부 페이지가 있는 웹 앱 주소 | `https://dailywritingfriends.com` |
 | `NEWSLETTER_FUNCTIONS_BASE_URL` | 원클릭 수신 거부가 POST 하는 함수 공개 주소 | `$SUPABASE_URL/functions/v1` |

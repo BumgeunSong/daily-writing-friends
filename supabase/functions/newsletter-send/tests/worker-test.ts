@@ -152,7 +152,7 @@ Deno.test('buildMail: 건별로 고정된 Message-ID 를 붙인다', async () =>
   const config = messageConfigFromEnv(env(BASE_ENV));
   const a = await buildMail(delivery(), config, NOW);
   const b = await buildMail(delivery(), config, NOW + 5);
-  assertEquals(a.messageId, `<c1.${USER}@dailywritingfriends.com>`);
+  assertEquals(a.messageId, `<c1.${USER}@mail.dailywritingfriends.com>`);
   assertEquals(a.messageId, b.messageId);
 });
 
@@ -170,4 +170,8 @@ Deno.test('describeSendError: 거부 사유는 남기고 주소는 가린다', (
   assertEquals(describeSendError({ response: 'x'.repeat(500) }).length, 'response=""'.length + 300);
   assertEquals(describeSendError(new TypeError('x')), 'name=TypeError');
   assertEquals(describeSendError(null), 'name=object');
+});
+
+Deno.test('기본 발신 주소는 Resend 에서 검증된 mail 서브도메인이다', () => {
+  assertEquals(DEFAULT_NEWSLETTER_FROM, '매글프 <news@mail.dailywritingfriends.com>');
 });

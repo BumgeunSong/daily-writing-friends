@@ -3,7 +3,8 @@
 import { signConsentToken, signUnsubscribeToken } from '../newsletter-subscription/_token.ts';
 import type { OutgoingMail } from './mailer.ts';
 
-export const DEFAULT_NEWSLETTER_FROM = '매글프 <news@dailywritingfriends.com>';
+/** Resend 에서 도메인 검증을 마친 mail 서브도메인이다. 검증되지 않은 도메인으로 보내면 수신 서버가 메시지 단계에서 거부한다. */
+export const DEFAULT_NEWSLETTER_FROM = '매글프 <news@mail.dailywritingfriends.com>';
 export const DEFAULT_NEWSLETTER_APP_URL = 'https://dailywritingfriends.com';
 
 export interface MessageConfig {
