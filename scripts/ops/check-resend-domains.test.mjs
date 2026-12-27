@@ -52,6 +52,17 @@ describe('Resend CLI 래퍼는', () => {
     assert.equal(calls.length, 0);
   });
 
+  it('자격을 바꾸는 플래그와 뒤에 붙은 낯선 인자는 거부한다', () => {
+    for (const args of [['domains', 'list', '--api-key', 'k'], ['domains', 'list', '--profile', 'p'], ['--api-key', 'k', 'domains', 'list'], ['domains', 'get', 'a', 'b'], ['logs', 'list', '--limit']]) {
+      assert.equal(isReadOnlyCommand(args), false, args.join(' '));
+    }
+    for (const args of [['domains', 'list', '--limit', '100', '--after', 'x'], ['domains', 'get', 'id1']]) assert.equal(isReadOnlyCommand(args), true, args.join(' '));
+  });
+
+  it('거부 오류에 인자 내용을 담지 않는다', () => {
+    assert.throws(() => runResendReadOnly(['--api-key', 'SECRET-VALUE'], { exec: () => '{}' }), (e) => !e.message.includes('SECRET-VALUE'));
+  });
+
   it('--json을 붙이고 키를 인자로 넘기지 않는다', () => {
     let seen;
     runResendReadOnly(['domains', 'list'], { exec: (bin, args, opts) => ((seen = { args, opts }), '{}'), env: { RESEND_API_KEY: 'x' } });
@@ -88,5 +99,33 @@ describe('점검을 실행할 때', () => {
     });
     assert.equal(code, 0);
     assert.deepEqual(seenAfter, [null, 'a']);
+  });
+});
+
+describe('--logs 점검을 실행할 때', () => {
+  const now = new Date('2026-12-27T12:00:00Z');
+  const okDomain = { name: 'mail.dailywritingfriends.com', status: 'verified', capabilities: { sending: 'enabled' } };
+  const rejected = (id, createdAt) => ({ id, endpoint: '/emails', method: 'POST', response_status: 403, created_at: createdAt });
+
+  it('거부 건이 있으면 1로 끝난다', () => {
+    const run = (args) => (args[0] === 'domains' ? { data: [okDomain], has_more: false } : { data: [rejected('l1', '2026-12-27 11:00:00+00')], has_more: false });
+    assert.equal(main({ argv: ['--logs'], run, now, log: () => {} }), 1);
+  });
+
+  it('로그가 100건을 넘어도 시간 창을 지날 때까지 이어 읽는다', () => {
+    const pages = [
+      { data: [rejected('l1', '2026-12-27 11:00:00+00'), rejected('l2', '2026-12-27 10:00:00+00')], has_more: true },
+      { data: [rejected('l3', '2026-12-20 10:00:00+00')], has_more: true },
+    ];
+    let logCalls = 0;
+    const run = (args) => (args[0] === 'domains' ? { data: [okDomain], has_more: false } : pages[logCalls++]);
+    assert.equal(main({ argv: ['--logs'], run, now, log: () => {} }), 1);
+    assert.equal(logCalls, 2);
+  });
+
+  it('--since-hours가 숫자가 아니면 거짓 통과하지 않고 던진다', () => {
+    const run = () => ({ data: [okDomain], has_more: false });
+    assert.throws(() => main({ argv: ['--logs', '--since-hours'], run, now, log: () => {} }), /0보다 큰 숫자/);
+    assert.throws(() => main({ argv: ['--logs', '--since-hours', 'abc'], run, now, log: () => {} }), /0보다 큰 숫자/);
   });
 });
