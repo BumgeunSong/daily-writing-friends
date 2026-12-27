@@ -12,6 +12,15 @@ export function renderReport(result, { shadow = true } = {}) {
     for (const k of result.required) out.push(`- ${k}: ${REQUIRED_EVIDENCE[k]}`);
     out.push('');
   }
+  if (!result.nativeOsChecked) {
+    out.push('네이티브 OS 판정 안 함: PR diff를 받지 못했다. 이 종류는 사람이 확인해야 한다.');
+    out.push('');
+  }
+  if (result.nativeOsUsage.length) {
+    out.push('네이티브 OS 근거(변경 줄에서 찾은 API):');
+    for (const u of result.nativeOsUsage) out.push(`- ${u.path}: ${u.label}`);
+    out.push('');
+  }
   if (result.findings.length) {
     out.push('위반:');
     for (const f of result.findings) out.push(`- ${f.kind ? `[${f.kind}] ` : ''}${f.message}`);
@@ -20,6 +29,11 @@ export function renderReport(result, { shadow = true } = {}) {
   if (result.omissions.length) {
     out.push('생략 기록(법 개정 근거로 집계):');
     for (const o of result.omissions) out.push(`- ${o.kind}: ${o.reason}`);
+    out.push('');
+  }
+  if (result.discretions.length) {
+    out.push('재량 판단(기준 목록 밖, 표시만 함):');
+    for (const d of result.discretions) out.push(`- ${d.kind}: ${d.reason}`);
     out.push('');
   }
   return out.join('\n');

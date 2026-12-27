@@ -142,3 +142,151 @@ test('renderReport: 섀도 문구와 마커', () => {
   assert.ok(md.includes('섀도 모드'));
   assert.ok(md.includes('pr-verification-judge'));
 });
+
+// 네이티브 OS 요건
+const NATIVE_FILES = ['apps/web/src/post/hooks/useUpload.ts'];
+const NATIVE_ADDED = { 'apps/web/src/post/hooks/useUpload.ts': ["input.type = 'file';"] };
+const DEVICE_LINE = '실기기 수동 확인 필요: iCloud 원본, HEIC';
+const MOBILE_EVIDENCE = 'Android Chrome ![a](https://x/a.png), iOS Safari ![i](https://x/i.png)';
+const nativeBody = (rows, deviceLine = DEVICE_LINE) => `${table(...rows)}\n${deviceLine}\n`;
+const nativeJudge = (rows, deviceLine) => judge({ body: nativeBody(rows, deviceLine), headSha: HEAD, files: NATIVE_FILES, changedLines: NATIVE_ADDED });
+const nativeRow = (result, sha, evidence) => row('네이티브 OS', result, sha, evidence);
+const logicRow = row('로직', '통과', 'abcdef1', 'vitest 3 passed');
+const messages = (r) => r.findings.map((f) => f.message);
+
+test('네이티브 OS: OS API를 쓰는 diff는 필수 종류에 `네이티브 OS`가 들어간다', () => {
+  const r = classifyPr({ files: NATIVE_FILES, changedLines: NATIVE_ADDED });
+  assert.deepEqual(r.required, ['로직', '네이티브 OS']);
+  assert.equal(r.nativeOsUsage[0].id, 'file-picker');
+});
+
+test('네이티브 OS: 일반 UI diff는 모바일 증적을 요구하지 않는다', () => {
+  const r = classifyPr({ files: UI_FILES, changedLines: { [UI_FILES[0]]: ['<button className="px-4">저장</button>'] } });
+  assert.deepEqual(r.required, ['UI']);
+  const judged = judge({ body: table(row('UI', '통과', 'abcdef1', 'x')), headSha: HEAD, files: UI_FILES, changedLines: { [UI_FILES[0]]: ['<button>저장</button>'] } });
+  assert.equal(judged.status, 'pass');
+});
+
+test('네이티브 OS: diff가 없으면 판정하지 않는다(경로만으로는 알 수 없음)', () => {
+  assert.deepEqual(classifyPr({ files: NATIVE_FILES }).required, ['로직']);
+});
+
+test('네이티브 OS: 면제 PR은 걸리지 않는다', () => {
+  const r = classifyPr({ files: ['docs/a.md'], changedLines: { 'docs/a.md': ['navigator.share'] } });
+  assert.deepEqual(r.nativeOsUsage, []);
+});
+
+test('네이티브 OS 미충족: 행이 없으면 필수 종류 행 없음', () => {
+  const r = nativeJudge([logicRow]);
+  assert.equal(r.status, 'fail');
+  assert.deepEqual(r.findings.filter((f) => f.message === FINDING.MISSING_KIND).map((f) => f.kind), ['네이티브 OS']);
+});
+
+test('네이티브 OS 미충족: 브라우저 증적만 있고 Android만 있으면 iOS 없음', () => {
+  const r = nativeJudge([logicRow, nativeRow('통과', 'abcdef1', 'Android Chrome ![a](https://x/a.png)')]);
+  assert.deepEqual(messages(r), [FINDING.NATIVE_NO_IOS]);
+});
+
+test('네이티브 OS 미충족: 플랫폼은 있고 스크린샷이나 영상이 없으면 미디어 없음', () => {
+  const r = nativeJudge([logicRow, nativeRow('통과', 'abcdef1', 'Android 통과, iOS 통과')]);
+  assert.deepEqual(messages(r), [FINDING.NATIVE_NO_MEDIA]);
+});
+
+test('네이티브 OS 미충족: 실기기 줄이 없으면 위반', () => {
+  const r = nativeJudge([logicRow, nativeRow('통과', 'abcdef1', MOBILE_EVIDENCE)], '');
+  assert.deepEqual(messages(r), [FINDING.NO_DEVICE_LINE]);
+});
+
+test('네이티브 OS 미충족: 실기기 줄에 내용이 비어 있으면 위반', () => {
+  const r = nativeJudge([logicRow, nativeRow('통과', 'abcdef1', MOBILE_EVIDENCE)], '실기기 수동 확인 필요:');
+  assert.deepEqual(messages(r), [FINDING.NO_DEVICE_LINE]);
+});
+
+test('네이티브 OS 미충족: 생략은 안 된다', () => {
+  const r = nativeJudge([logicRow, nativeRow('생략', '', '시간이 없음')]);
+  assert.deepEqual(messages(r), [FINDING.NATIVE_NO_SKIP]);
+});
+
+test('네이티브 OS 미충족: 검증 SHA가 head와 다르면 검증 뒤 코드 바뀜', () => {
+  const r = nativeJudge([logicRow, nativeRow('통과', '1234567', MOBILE_EVIDENCE)]);
+  assert.deepEqual(messages(r), [FINDING.STALE_SHA]);
+});
+
+test('네이티브 OS 충족: 양쪽 플랫폼 증적, 검증 SHA, 실기기 줄', () => {
+  const r = nativeJudge([logicRow, nativeRow('통과', 'abcdef1', MOBILE_EVIDENCE)]);
+  assert.equal(r.status, 'pass');
+  assert.deepEqual(r.findings, []);
+});
+
+test('네이티브 OS 충족: 영상 링크도 미디어로 센다', () => {
+  const r = nativeJudge([logicRow, nativeRow('통과', 'abcdef1', 'Android https://github.com/user-attachments/assets/1, iOS https://github.com/user-attachments/assets/2')]);
+  assert.equal(r.status, 'pass');
+});
+
+test('네이티브 OS 충족: 오탐은 해당 없음과 사유, 실기기 줄은 없음으로 쓴다', () => {
+  const r = nativeJudge([logicRow, nativeRow('해당 없음', '', '문자열 상수에 type file이 들어간 매치')], '실기기 수동 확인 필요: 없음');
+  assert.equal(r.status, 'pass');
+});
+
+test('네이티브 OS: 표기 변형(네이티브OS)도 같은 종류로 읽는다', () => {
+  const r = nativeJudge([logicRow, row('네이티브OS', '통과', 'abcdef1', MOBILE_EVIDENCE)]);
+  assert.equal(r.status, 'pass');
+});
+
+test('네이티브 OS: 리포트에 근거 API를 보인다', () => {
+  const md = renderReport(nativeJudge([logicRow]));
+  assert.ok(md.includes('파일 선택기'));
+  assert.ok(md.includes('네이티브 OS'));
+});
+
+test('네이티브 OS 미충족: Android가 없으면 Android 없음', () => {
+  const r = nativeJudge([logicRow, nativeRow('통과', 'abcdef1', 'iOS Safari ![i](https://x/i.png)')]);
+  assert.deepEqual(messages(r), [FINDING.NATIVE_NO_ANDROID]);
+});
+
+test('네이티브 OS: diff를 못 읽으면 판정 안 함을 리포트에 적는다', () => {
+  const r = judge({ body: table(logicRow), headSha: HEAD, files: NATIVE_FILES });
+  assert.equal(r.nativeOsChecked, false);
+  assert.ok(renderReport(r).includes('네이티브 OS 판정 안 함'));
+});
+
+test('네이티브 OS: 빈 diff는 판정한 것이다', () => {
+  const r = judge({ body: table(logicRow), headSha: HEAD, files: NATIVE_FILES, changedLines: {} });
+  assert.equal(r.nativeOsChecked, true);
+  assert.ok(!renderReport(r).includes('네이티브 OS 판정 안 함'));
+});
+
+// 재량 판단: 기준 목록 밖인데 verifier가 모바일 검증을 한 경우
+const discretionRow = (reasonCell, result = '통과', evidence = 'Android ![a](u), iOS ![i](u)') =>
+  `| 네이티브 OS | ${reasonCell} | ${result} | abcdef1 | ${evidence} |`;
+const PLAIN_LOGIC = ['apps/web/src/post/api.ts'];
+const discretionJudge = (rowText, files = PLAIN_LOGIC) => judge({ body: table(logicRow, rowText), headSha: HEAD, files, changedLines: { [files[0]]: ['fetchPost(id)'] } });
+
+test('재량 판단: 목록 밖 PR의 재량 행은 미충족이 아니고 표시만 한다', () => {
+  const r = discretionJudge(discretionRow('재량 판단: 서드파티 위젯이 내부에서 카메라를 연다'));
+  assert.equal(r.status, 'pass');
+  assert.deepEqual(r.discretions, [{ kind: '네이티브 OS', reason: '서드파티 위젯이 내부에서 카메라를 연다' }]);
+  assert.ok(renderReport(r).includes('재량 판단'));
+});
+
+test('재량 판단: 증적이 모자라도 위반이 아니다(양쪽 플랫폼 요건은 목록 PR만)', () => {
+  const r = discretionJudge(discretionRow('재량 판단: 이유', '통과', 'Android ![a](u)'));
+  assert.equal(r.status, 'pass');
+});
+
+test('재량 판단: 이유가 비어 있으면 위반', () => {
+  const r = discretionJudge(discretionRow('재량 판단:'));
+  assert.deepEqual(messages(r), [FINDING.NO_DISCRETION_REASON]);
+});
+
+test('재량 판단: 목록에 걸린 PR에서는 표기가 요건을 풀어 주지 않는다', () => {
+  const r = nativeJudge([logicRow, discretionRow('재량 판단: 이유', '통과', 'Android 통과')]);
+  assert.ok(messages(r).includes(FINDING.NATIVE_NO_IOS));
+  assert.deepEqual(r.discretions, []);
+});
+
+test('재량 판단: 표기 없는 네이티브 OS 행은 목록 밖 PR에서 요건을 검사하지 않는다', () => {
+  const r = discretionJudge(discretionRow('로컬', '통과', 'x'));
+  assert.equal(r.status, 'pass');
+  assert.deepEqual(r.discretions, []);
+});
