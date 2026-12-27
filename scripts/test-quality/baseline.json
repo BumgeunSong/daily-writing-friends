@@ -33,8 +33,7 @@
     "src/post/hooks/__tests__/useTiptapEditor.inputRules.integration.test.tsx": 1,
     "src/post/hooks/__tests__/useTiptapEditor.test.ts": 3,
     "src/post/hooks/__tests__/useTiptapEditor.underline.integration.test.tsx": 2,
-    "src/stats/hooks/useCohortPostCount.test.tsx": 1,
-    "src/test/doubles/installBrowserFakes.ts": 8
+    "src/stats/hooks/useCohortPostCount.test.tsx": 1
   },
   "@typescript-eslint/no-non-null-assertion": {
     "src/board/components/RecentPostCardList.integration.test.tsx": 2,
