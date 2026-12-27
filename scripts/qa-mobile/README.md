@@ -1,6 +1,6 @@
 # 모바일 QA 실행기
 
-`scripts/qa-mobile/run.sh android|ios`의 준비 절차와 대기 시간 기준이다. 실행 절차와 함정의 배경은 모바일 QA 문서에 있다.
+`scripts/qa-mobile/run.sh android|ios`의 준비 절차와 대기 시간 기준이다. 실행 절차와 함정의 배경은 [mobile-qa 스킬](../../.agents/skills/mobile-qa/SKILL.md)에 있다.
 
 ## Android 준비 순서
 

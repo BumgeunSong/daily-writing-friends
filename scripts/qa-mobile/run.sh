@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 모바일 QA 초안. 사용법은 docs/verifier/mobile-qa.md.
+# 모바일 QA 실행기. 사용법은 .agents/skills/mobile-qa/SKILL.md.
 # 예: scripts/qa-mobile/run.sh android   (부팅, 시드, 연결, 시나리오, 증적, 단언)
 set -euo pipefail
 
@@ -32,7 +32,7 @@ die_env() { log "환경 실패: $*"; exit 3; }
 
 check_server() {
   curl -fsS -o /dev/null "http://localhost:$PORT/" \
-    || die_env "웹 앱이 localhost:$PORT 에 없다. docs/verifier/mobile-qa.md 의 서버 기동 절을 먼저 한다."
+    || die_env "웹 앱이 localhost:$PORT 에 없다. .agents/skills/mobile-qa/SKILL.md 의 서버 기동 절을 먼저 한다."
   curl -fsS -o /dev/null "http://127.0.0.1:$SUPABASE_PORT/auth/v1/health" -H 'apikey: x' \
     || die_env "로컬 Supabase가 127.0.0.1:$SUPABASE_PORT 에 없다."
   # 번들이 운영 Supabase로 빌드됐으면 여기서 멈춘다. 운영 요청은 하지 않는다.
