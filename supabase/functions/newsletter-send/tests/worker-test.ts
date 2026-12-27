@@ -1,5 +1,5 @@
 import { assertEquals, assertStringIncludes } from 'jsr:@std/assert@1';
-import { classifySendError, smtpConfigFromEnv } from '../../_shared/mailer.ts';
+import { classifySendError, describeSendError, smtpConfigFromEnv } from '../../_shared/mailer.ts';
 import { buildMail, DEFAULT_NEWSLETTER_FROM, messageConfigFromEnv } from '../../_shared/newsletterMessage.ts';
 import { verifyToken } from '../../newsletter-subscription/_token.ts';
 import { BATCH_SIZE, type ClaimedDelivery, runTick, type WorkerDeps } from '../_worker.ts';
@@ -152,6 +152,26 @@ Deno.test('buildMail: 건별로 고정된 Message-ID 를 붙인다', async () =>
   const config = messageConfigFromEnv(env(BASE_ENV));
   const a = await buildMail(delivery(), config, NOW);
   const b = await buildMail(delivery(), config, NOW + 5);
-  assertEquals(a.messageId, `<c1.${USER}@dailywritingfriends.com>`);
+  assertEquals(a.messageId, `<c1.${USER}@mail.dailywritingfriends.com>`);
   assertEquals(a.messageId, b.messageId);
+});
+
+Deno.test('describeSendError: 거부 사유는 남기고 주소는 가린다', () => {
+  const described = describeSendError({
+    code: 'EMESSAGE',
+    command: 'DATA',
+    responseCode: 550,
+    response: '550 Domain not verified for owner@example.com, try again',
+    message: 'raw message with owner@example.com',
+  });
+  assertEquals(described, 'code=EMESSAGE command=DATA responseCode=550 response="550 Domain not verified for <address>, try again"');
+  assertEquals(described.includes('@'), false);
+  assertEquals(describeSendError({ code: 'ETIMEDOUT', response: 42 }), 'code=ETIMEDOUT');
+  assertEquals(describeSendError({ response: 'x'.repeat(500) }).length, 'response=""'.length + 300);
+  assertEquals(describeSendError(new TypeError('x')), 'name=TypeError');
+  assertEquals(describeSendError(null), 'name=object');
+});
+
+Deno.test('기본 발신 주소는 Resend 에서 검증된 mail 서브도메인이다', () => {
+  assertEquals(DEFAULT_NEWSLETTER_FROM, '매글프 <news@mail.dailywritingfriends.com>');
 });
