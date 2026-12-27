@@ -1,5 +1,6 @@
-// PR 본문 `## 검증` 표를 판정한다. 순수 함수. 결정적.
+// PR 본문의 증적 표를 판정한다. 순수 함수. 결정적.
 // 타당성은 판정하지 않는다. 형식, 사유 유무, 검증 SHA만 본다.
+// 본문은 두 형식을 받는다. 옛 형식은 `## 검증`, 새 형식은 `## 증적`이다. 열린 PR이 옛 형식으로 남아 있어서 둘 다 읽는다.
 import { classifyPr, KINDS, NATIVE_OS_KIND } from './classify.mjs';
 
 export const RESULTS = ['통과', '실패', '해당 없음', '생략'];
@@ -7,9 +8,12 @@ const NEEDS_REASON = new Set(['해당 없음', '생략']);
 const NEEDS_SHA = new Set(['통과', '실패']);
 
 export const FINDING = {
-  NO_SECTION: '`## 검증` 섹션 없음',
-  NO_TABLE: '`## 검증` 표 없음',
-  NO_UNPROVEN: '`### 증명하지 못한 것` 섹션 없음',
+  NO_SECTION: '`## 증적` 섹션 없음 (옛 형식은 `## 검증`)',
+  NO_TABLE: '증적 표 없음',
+  NO_UNPROVEN: '`증명하지 못한 것` 항목 없음',
+  NO_WHY: '`## 왜 했는지` 섹션이 없거나 비어 있음',
+  TOO_LONG: '본문이 30줄을 넘음 (`details` 블록과 빈 줄은 뺀 줄 수)',
+  NO_CASE: '새 형식 표의 `케이스` 칸이 비어 있음',
   NO_CONVENTION: '컨벤션 요약 줄 없음',
   BAD_RESULT: '결과 값이 `통과` `실패` `해당 없음` `생략` 중 하나가 아님',
   NO_REASON: '`해당 없음`과 `생략`에는 사유 한 줄이 필요함',
@@ -29,6 +33,11 @@ export const FINDING = {
 const MEDIA_EVIDENCE = /!\[|<img\b|<video\b|user-attachments|\.(png|jpe?g|gif|webp|mp4|mov|webm)\b/i;
 const DISCRETION_MARK = /^재량 판단\s*:/;
 const DISCRETION_REASON = /^재량 판단\s*:\s*(\S.*)$/;
+const UNPROVEN_HEADING = /^###\s+증명하지 못한 것\s*$/m;
+const UNPROVEN_LINE = /^\s*[-*]?\s*증명하지 못한 것\s*:/m;
+const SHA_LINE = /^\s*[-*]?\s*검증 SHA\s*:\s*`?([0-9a-fA-F]{7,40})`?\s*$/m;
+export const MAX_BODY_LINES = 30;
+const COLUMN_BY_HEADER = { '변경 종류': 'kind', '케이스': 'case', '검증 환경': 'env', '결과': 'result', '검증 SHA': 'sha', '증적': 'evidence' };
 const DEVICE_LINE = /^\s*[-*]?\s*실기기 수동 확인 필요\s*:\s*\S/m;
 
 /**
@@ -68,38 +77,64 @@ function splitRow(line) {
   return inner.split(/(?<!\\)\|/).map((c) => c.trim());
 }
 
-/** `## 검증` 섹션 본문. 하위 `###`는 포함한다. 없으면 null. */
+/** 증적 섹션 본문. 하위 `###`는 포함한다. 새 형식(`## 증적`)이 옛 형식(`## 검증`)보다 먼저다. 없으면 null. */
 export function extractSection(body) {
   const lines = stripComments(body).split(/\r?\n/);
-  const start = lines.findIndex((l) => /^##\s+검증\s*$/.test(l));
+  const findStart = (title) => lines.findIndex((l) => new RegExp(`^##\\s+${title}\\s*$`).test(l));
+  const newStart = findStart('증적');
+  const start = newStart === -1 ? findStart('검증') : newStart;
   if (start === -1) return null;
   let end = lines.length;
   for (let i = start + 1; i < lines.length; i++) {
     if (/^##\s+(?!#)/.test(lines[i])) { end = i; break; }
   }
-  return lines.slice(start + 1, end).join('\n');
+  return { text: lines.slice(start + 1, end).join('\n'), format: newStart === -1 ? 'old' : 'new' };
 }
 
-/** 표 행 파싱. 헤더와 구분선은 건너뛴다. */
+/** 표 행 파싱. 열 위치는 헤더 이름으로 정한다. 헤더와 구분선은 건너뛴다. */
 export function parseRows(section) {
   const rows = [];
-  let seenHeader = false;
+  let columns = null;
   for (const line of section.split('\n')) {
     if (!line.trim().startsWith('|')) continue;
     const cells = splitRow(line);
     if (/^:?-{2,}:?$/.test(cells[0] ?? '')) continue;
-    if (!seenHeader && clean(cells[0]) === '변경 종류') { seenHeader = true; continue; }
-    if (!seenHeader) continue;
-    const [kind = '', env = '', result = '', sha = '', evidence = ''] = cells;
-    if (!clean(kind)) continue;
-    rows.push({ kind: normalizeKind(kind), env: clean(env), result: clean(result), sha: clean(sha), evidence: evidence.trim() });
+    if (!columns) {
+      if (clean(cells[0]) === '변경 종류') columns = cells.map((c) => COLUMN_BY_HEADER[clean(c)] ?? null);
+      continue;
+    }
+    const cell = Object.fromEntries(columns.map((name, i) => [name, cells[i] ?? '']));
+    if (!clean(cell.kind ?? '')) continue;
+    rows.push({
+      kind: normalizeKind(cell.kind),
+      env: clean(cell.env ?? ''),
+      result: clean(cell.result ?? ''),
+      sha: clean(cell.sha ?? ''),
+      evidence: (cell.evidence ?? '').trim(),
+      case: clean(cell.case ?? ''),
+    });
   }
-  return { rows, hasHeader: seenHeader };
+  return { rows, hasHeader: columns !== null };
 }
 
 function normalizeKind(raw) {
   const squash = (text) => text.replace(/[\s/・.·]/g, '');
   return KINDS.find((kind) => squash(kind) === squash(clean(raw))) ?? clean(raw);
+}
+
+/** `<details>` 블록과 빈 줄을 뺀 본문 줄 수. 접힌 판정표와 로그는 읽는 부담이 아니라서 센다고 하지 않는다. */
+export function countBodyLines(body) {
+  const withoutDetails = stripComments(body).replace(/<details[\s\S]*?<\/details>/gi, '');
+  return withoutDetails.split(/\r?\n/).filter((l) => l.trim()).length;
+}
+
+/** `## 왜 했는지` 섹션에 글자가 있는지. 주석 안내문만 남은 빈 템플릿은 비어 있다고 본다. */
+function hasWhySection(body) {
+  const lines = stripComments(body).split(/\r?\n/);
+  const start = lines.findIndex((l) => /^##\s+왜 했는지\s*$/.test(l));
+  if (start === -1) return false;
+  const next = lines.findIndex((l, i) => i > start && /^##\s+(?!#)/.test(l));
+  return lines.slice(start + 1, next === -1 ? undefined : next).some((l) => l.replace(/^\s*[-*]\s*/, '').trim());
 }
 
 function shaMatchesHead(sha, head) {
@@ -120,21 +155,28 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
 
   if (exempt) return { status: 'exempt', findings, ...empty };
 
-  const section = extractSection(body ?? '');
-  if (section === null) {
+  const extracted = extractSection(body ?? '');
+  if (extracted === null) {
     if (required.length === 0) return { status: 'pass', findings, ...empty };
     add(null, FINDING.NO_SECTION);
     return { status: 'fail', findings, ...empty };
   }
 
+  const { text: section, format } = extracted;
+  const isNewFormat = format === 'new';
   const { rows, hasHeader } = parseRows(section);
+  const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
   if (!hasHeader) add(null, FINDING.NO_TABLE);
-  if (!/^###\s+증명하지 못한 것\s*$/m.test(section)) add(null, FINDING.NO_UNPROVEN);
+  if (!UNPROVEN_HEADING.test(section) && !UNPROVEN_LINE.test(section)) add(null, FINDING.NO_UNPROVEN);
+  if (isNewFormat && !hasWhySection(body)) add(null, FINDING.NO_WHY);
+  if (isNewFormat && countBodyLines(body) > MAX_BODY_LINES) add(null, FINDING.TOO_LONG);
   if (!/컨벤션\s*\d+개\s*중/.test(section)) add(null, FINDING.NO_CONVENTION);
 
   const omissions = [];
   const discretions = [];
-  for (const row of rows) {
+  for (const parsed of rows) {
+    const row = { ...parsed, sha: parsed.sha || pageSha };
+    if (isNewFormat && !row.case) add(row.kind, FINDING.NO_CASE);
     if (!RESULTS.includes(row.result)) { add(row.kind, FINDING.BAD_RESULT); continue; }
     if (row.result === '실패') add(row.kind, FINDING.FAILED);
     if (NEEDS_REASON.has(row.result)) {

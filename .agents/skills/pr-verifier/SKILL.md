@@ -1,6 +1,6 @@
 ---
 name: pr-verifier
-description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검증 절차, 증적 배치, PR 본문 `## 검증` 표 작성, 컨벤션 판정표, 실패 feedback 형식, 3회 상한 에스컬레이션을 다룬다. 구현 worker는 쓰지 않는다.
+description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검증 절차, 증적 배치, PR 본문 `## 증적` 표 작성, 컨벤션 판정표, 실패 feedback 형식, 3회 상한 에스컬레이션을 다룬다. 구현 worker는 쓰지 않는다.
 ---
 
 # PR verifier
@@ -45,7 +45,7 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 - 로컬 Mailpit에 도착한 메일을 캡처한다. 수신자, 제목, 본문을 보여야 한다.
 - 메일의 링크가 여는 페이지(`/newsletter/*`)를 건드린 PR은 Mailpit에서 읽은 링크를 브라우저로 열고 버튼을 누른 직후 화면을 캡처한다. 요청이 성공했다는 로그만으로는 부족하다. 완료 화면이 보이고 "링크를 열 수 없어요"가 없어야 한다.
 - 뉴스레터 함수나 발신 코드를 건드렸으면 `deno test --allow-read` 출력에 응답 계약(`newsletter-subscription/tests/contract.test.ts`)과 발신 도메인(`_shared/senderDomains.test.ts`)이 통과로 들어 있어야 한다.
-- 로컬 Mailpit은 발신 도메인 검증을 보지 못한다. 도메인은 위 `deno test`가 코드 쪽을 지키고, Resend 쪽 검증 상태는 이 PR의 증적으로 증명할 수 없다. 이 한계는 `### 증명하지 못한 것`에 적는다.
+- 로컬 Mailpit은 발신 도메인 검증을 보지 못한다. 도메인은 위 `deno test`가 코드 쪽을 지키고, Resend 쪽 검증 상태는 이 PR의 증적으로 증명할 수 없다. 이 한계는 `증명하지 못한 것:`에 적는다.
 
 ### 로직
 
@@ -70,13 +70,14 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 - 로그와 SQL 결과는 본문의 `<details><summary>증적 (로그, SQL 결과)</summary>` 안에 둔다.
 - 증적은 기계 산출물만 인정한다. 설명문은 증적이 아니다.
 
-## 본문 `## 검증` 표
+## 본문 `## 증적`
 
-- 걸린 종류마다 한 행이다. 열은 변경 종류, 검증 환경, 결과, 검증 SHA, 증적이다.
+- 걸린 종류마다 한 행 이상이다. 열은 변경 종류, 케이스, 검증 환경, 결과, 증적이다. 케이스 칸에는 상태를 명확한 말로 쓴다.
 - 결과는 `통과`, `실패`, `해당 없음`, `생략`이다. 뒤 둘은 증적 칸에 사유 한 줄이 필수다.
-- 검증 SHA는 7자 이상이고 PR head와 같아야 한다.
-- 한 줄 요약과 `### 증명하지 못한 것`을 둔다. 비어도 둔다. 못 돌린 환경은 숨기지 말고 여기에 쓴다.
-- 본문 편집은 `gh pr edit <PR> --body-file <파일>`로 한다. 구현 worker가 쓴 `## 요약`과 `impl-worker` 주석은 보존한다.
+- 표 아래에 `검증 SHA:`, 컨벤션 요약, `증명하지 못한 것:` 줄을 둔다. 검증 SHA는 7자 이상이고 PR head와 같아야 한다.
+- `증명하지 못한 것:`은 비어도 `없음`으로 둔다. 못 돌린 환경은 숨기지 말고 여기에 쓴다.
+- 구현 worker가 쓴 `## 왜 했는지`는 고치지 않는다. 비어 있으면 구현 worker에게 feedback으로 돌려보낸다. 이유는 verifier가 의도를 추측해 쓰면 검증 기준이 흐려지기 때문이다.
+- 본문 편집은 `gh pr edit <PR> --body-file <파일>`로 한다. 구현 worker가 쓴 `## 왜 했는지`와 `impl-worker` 주석은 보존한다.
 - 쓰고 나면 `gh pr diff <PR> --name-only > /tmp/files.txt`와 `gh pr diff <PR> > /tmp/pr.diff` 뒤 `PR_BODY="$(gh pr view <PR> --json body -q .body)" HEAD_SHA=<SHA> PR_AUTHOR=<작성자> node scripts/pr-verification/run.mjs /tmp/files.txt /tmp/pr.diff`로 자기 본문을 한 번 판정해 형식 오류를 먼저 잡는다.
 
 ## 컨벤션 판정표
