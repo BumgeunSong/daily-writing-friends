@@ -1,11 +1,10 @@
 import { AlertTriangle, ChevronLeft, Clock, Mail, RotateCw, X } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { NO_ACTION_ERROR_MESSAGE } from '@/shared/constants/errorMessages';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAuth } from '@/shared/hooks/useAuth';
-import { useNavigate } from '@/shared/navigation';
+import { useNavigate, useSearchParams } from '@/shared/navigation';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
