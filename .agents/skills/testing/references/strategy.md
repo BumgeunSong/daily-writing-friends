@@ -53,6 +53,10 @@ Two axes:
 - Verify: indirectly from an integration test above ("from this state, where does it transition") — nothing more.
 - Avoid: hook-mock call counts, navigate mocks, snapshots.
 
+### Hooks are rarely the SUT
+
+`renderHook` is allowed only when all four hold: the hook has no fetch of its own, every policy input is a parameter, the output is a return value or an outside effect, and the caller only wires it. If any fails, make the unit that calls the hook the SUT. Testing the hook tests wiring, and splitting or merging the hook breaks the test without any behavior change. A new `renderHook` test file must be added to the audit list with all four conditions true.
+
 ## 5. Quadrant 3 — Integration
 
 - Code wiring query/model/container/component/callback together.

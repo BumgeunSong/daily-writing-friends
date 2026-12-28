@@ -109,4 +109,8 @@ Mutation leaves no trace in code; record only that you ran it. Before commit, co
 - no mutation diff remains; the original test is green again
 - related unit/integration tests pass as intended
 
+Record it in the PR body's `### 1. 검증` table as one row, kind `변이 검증`. Evidence gives the count of all three states, e.g. `killed 3, survived 0, uncovered 1`. A reversal of the key input field goes in the same row. `uncovered` is the NoCoverage leaf of [§3](#3-classify). If no assertion changed, write the row as `해당 없음` with the reason. The judge only checks that the row exists and has the format; the quality is the verifier's call.
+
+If a call assertion (`toHaveBeenCalledWith` and similar) remains in the PR, add one more row, kind `호출 단언 사유`, whose evidence is one line on why the user cannot observe it (an external boundary, a next-step signal).
+
 > The final question of a good test: **does this test give real grounds to trust the (AI-written) implementation?** The good output is not a kill count but: which bug it blocks, which failure surfaces it caught, which mutations survived and why, and therefore how far to trust it.
