@@ -8,7 +8,9 @@ import { getSupabaseClient, throwOnError } from '@/shared/external/supabaseClien
 import { fetchUserFromSupabase, fetchAllUsersFromSupabase, fetchUsersWithBoardPermissionFromSupabase } from './user.reads';
 import type { User, UserOptionalFields, UserRequiredFields } from '@/user/model/User';
 import type { AuthUser } from '@/shared/auth/authTypes';
+import { queryClient } from '@/shared/lib/queryClient';
 import { mapUserToSupabaseUpdate } from '@/user/utils/userMappers';
+import { userQueryKey } from '@/user/utils/userQueryKeys';
 import { resizeImageBlob } from '@/shared/utils/resizeImageBlob';
 import { AVATAR_CACHE_CONTROL_SECONDS } from '@/shared/utils/storageConstants';
 
@@ -84,10 +86,14 @@ export async function uploadUserProfilePhoto(userId: string, file: File): Promis
  * Supabase에 User가 없으면 생성하는 함수입니다.
  * 이미 존재하는 경우 아무 작업도 수행하지 않습니다.
  * 이 함수는 Auth에서 로그인된 유저가 Users 테이블에도 존재해야 할 때 사용됩니다.
+ * @param lookup 존재 확인에 쓰는 조회 함수. 쿼리 캐시를 거치는 함수를 넘기면 같은 시점의 다른 조회와 요청 하나를 공유한다.
  * @returns 새 행을 만들었으면 true, 이미 있어 건드리지 않았으면 false
  */
-export async function createUserIfNotExists(user: AuthUser): Promise<boolean> {
-    const existing = await fetchUser(user.uid);
+export async function createUserIfNotExists(
+    user: AuthUser,
+    lookup: (uid: string) => Promise<User | null> = fetchUser,
+): Promise<boolean> {
+    const existing = await lookup(user.uid);
     if (existing) return false;
 
     const requiredFields: UserRequiredFields = {
@@ -113,6 +119,19 @@ export async function createUserIfNotExists(user: AuthUser): Promise<boolean> {
         ...defaultUserFields,
     });
     return true;
+}
+
+/**
+ * 로그인 직후 AuthProvider가 호출한다. 같은 시점에 라우트 로더도 같은 유저를 조회하므로
+ * 쿼리 캐시를 거쳐 users + user_board_permissions 요청을 하나로 합친다.
+ * 새 행을 만들면 캐시에 남은 null을 무효화한다.
+ */
+export async function createUserIfNotExistsViaCache(user: AuthUser): Promise<boolean> {
+    const created = await createUserIfNotExists(user, (uid) =>
+        queryClient.fetchQuery({ queryKey: userQueryKey(uid), queryFn: () => fetchUser(uid) }),
+    );
+    if (created) await queryClient.invalidateQueries(userQueryKey(user.uid));
+    return created;
 }
 
 /**

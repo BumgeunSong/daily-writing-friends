@@ -29,7 +29,9 @@ vi.mock('@/sentry', () => ({
   addSentryBreadcrumb: vi.fn(),
 }));
 
-import { createUserIfNotExists } from './user.api';
+import { queryClient } from '@/shared/lib/queryClient';
+import { userQueryKey } from '@/user/utils/userQueryKeys';
+import { createUserIfNotExists, createUserIfNotExistsViaCache, fetchUser } from './user.api';
 
 const authUser: AuthUser = {
   uid: 'test-uid',
@@ -124,5 +126,78 @@ describe('createUserIfNotExists', () => {
       expect.objectContaining({ onConflict: 'id', ignoreDuplicates: true }),
     );
     expect(mockUsersInsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('createUserIfNotExists 존재 확인 조회', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetSupabaseClient.mockReturnValue({
+      from: () => ({ upsert: mockUsersUpsert }),
+    });
+    mockUsersUpsert.mockResolvedValue({ error: null });
+  });
+
+  it('주입한 조회 함수로 존재를 확인하고 직접 users를 읽지 않는다', async () => {
+    const lookup = vi.fn().mockResolvedValue({ uid: authUser.uid });
+
+    expect(await createUserIfNotExists(authUser, lookup)).toBe(false);
+
+    expect(lookup).toHaveBeenCalledWith(authUser.uid);
+    expect(mockFetchUserFromSupabase).not.toHaveBeenCalled();
+  });
+
+  it('주입한 조회가 null이면 새 행을 만든다', async () => {
+    const lookup = vi.fn().mockResolvedValue(null);
+
+    expect(await createUserIfNotExists(authUser, lookup)).toBe(true);
+
+    expect(mockUsersUpsert).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createUserIfNotExistsViaCache', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryClient.clear();
+    mockGetSupabaseClient.mockReturnValue({
+      from: () => ({ upsert: mockUsersUpsert }),
+    });
+    mockUsersUpsert.mockResolvedValue({ error: null });
+  });
+
+  it('같은 유저를 동시에 조회하는 로더와 users 요청 하나를 나눠 쓴다', async () => {
+    mockFetchUserFromSupabase.mockResolvedValue({ uid: authUser.uid });
+
+    await Promise.all([
+      createUserIfNotExistsViaCache(authUser),
+      queryClient.ensureQueryData({
+        queryKey: userQueryKey(authUser.uid),
+        queryFn: () => fetchUser(authUser.uid),
+      }),
+    ]);
+
+    expect(mockFetchUserFromSupabase).toHaveBeenCalledTimes(1);
+  });
+
+  it('이미 캐시된 유저가 있으면 users를 다시 읽지 않는다', async () => {
+    queryClient.setQueryData(userQueryKey(authUser.uid), { uid: authUser.uid });
+
+    expect(await createUserIfNotExistsViaCache(authUser)).toBe(false);
+
+    expect(mockFetchUserFromSupabase).not.toHaveBeenCalled();
+  });
+
+  it('새 행을 만들면 캐시된 null이 남지 않아 다음 조회가 새로 읽는다', async () => {
+    mockFetchUserFromSupabase.mockResolvedValueOnce(null);
+
+    expect(await createUserIfNotExistsViaCache(authUser)).toBe(true);
+
+    mockFetchUserFromSupabase.mockResolvedValueOnce({ uid: authUser.uid });
+    const loaded = await queryClient.fetchQuery({
+      queryKey: userQueryKey(authUser.uid),
+      queryFn: () => fetchUser(authUser.uid),
+    });
+    expect(loaded).toEqual({ uid: authUser.uid });
   });
 });
