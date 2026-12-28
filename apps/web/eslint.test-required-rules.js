@@ -3,6 +3,8 @@ export const REQUIRED_TEST_RULES = [
   'local/await-before-absence-assertion',
   'vitest/no-conditional-in-test',
   'vitest/no-conditional-tests',
+  'vitest/no-restricted-matchers',
+  '@typescript-eslint/no-explicit-any',
   'vitest/no-conditional-expect',
   'vitest/expect-expect',
   'testing-library/prefer-user-event',
