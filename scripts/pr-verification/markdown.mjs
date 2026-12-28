@@ -18,7 +18,7 @@ export function shaMatchesHead(sha, head) {
 export function fencedLineFlags(lines) {
   let open = null;
   return lines.map((line) => {
-    const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const fence = /^(?:[ \t]*>)* {0,3}(`{3,}|~{3,})([^\r]*)\r?$/.exec(line);
     if (!open) {
       if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) { open = fence[1]; return true; }
       return false;
@@ -35,7 +35,8 @@ const DETAILS_BLOCK = /(?<=^ {0,3}(?:[-*>][ \t]+)*)<details\b[\s\S]*?<\/details>
 export function stripDetails(s) {
   const lines = s.split('\n');
   const fenced = fencedLineFlags(lines);
-  const lineStart = lines.map((_, i) => lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0));
+  const lineStart = [];
+  lines.reduce((n, l) => { lineStart.push(n); return n + l.length + 1; }, 0);
   const lineOf = (index) => lineStart.findLastIndex((start) => start <= index);
   let out = '';
   let last = 0;

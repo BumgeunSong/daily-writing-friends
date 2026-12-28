@@ -796,3 +796,50 @@ ${HEADER}
 ${FAIL_ROW}`);
   assert.ok(unread(after));
 });
+
+test('버려져 pass 나는 경로: 목록 안에서 열린 펜스가 뒤 표를 코드로 만들지 않는다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+
+### 1-1. 메모
+- 메모
+  ${FENCE}
+
+${HEADER}
+${FAIL_ROW}`);
+  assert.ok(unread(r));
+});
+
+test('버려져 pass 나는 경로: 인용 안 펜스 속 details가 실제 행을 삼키지 않는다', () => {
+  const r = bodyOf(`> ${FENCE}
+> <details>
+> ${FENCE}
+
+${HEADER}
+${FAIL_ROW}
+
+<details><summary>l</summary>x</details>`);
+  assert.ok(failed(r));
+});
+
+test('버려져 pass 나는 경로: 영역 밖 인용 표와 파이프 없는 표도 올린다', () => {
+  const quoted = bodyOf(`${VERIFICATION_TABLE}
+
+### 1-1. 추가
+> ${HEADER.split('\n')[0]}
+> ${HEADER.split('\n')[1]}
+> ${FAIL_ROW}`);
+  assert.ok(unread(quoted));
+  const bare = bodyOf(`${VERIFICATION_TABLE}
+
+### 1-1. 추가
+변경 종류 | 케이스 | 검증 환경 | 결과 | 증적
+---|---|---|---|---
+UI | 숨은 행 | 로컬 | 실패 | x`);
+  assert.ok(unread(bare));
+});
+
+test('stripDetails: 줄 수가 많아도 오래 걸리지 않는다', () => {
+  const start = Date.now();
+  stripDetails('줄\n'.repeat(60000));
+  assert.ok(Date.now() - start < 1000);
+});
