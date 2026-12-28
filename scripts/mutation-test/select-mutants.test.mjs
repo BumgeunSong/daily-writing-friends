@@ -35,7 +35,8 @@ test('상한을 넘으면 같은 간격으로 뽑고 같은 입력이면 같은 
   const mutants = Array.from({ length: 10 }, (_, i) => mutant(`m${i}`, i + 1, ['t1']));
   const first = selectMutants({ tests, mutants, blocks: [firstIt], cap: 4 });
   const second = selectMutants({ tests, mutants: [...mutants].reverse(), blocks: [firstIt], cap: 4 });
-  assert.deepEqual(first.selected.map((m) => m.id), ['m0', 'm2', 'm5', 'm7']);
+  assert.equal(first.selected.length, 4);
+  assert.deepEqual(first.selected.map((m) => m.id), ['m0', 'm1', 'm4', 'm7']);
   assert.deepEqual(second.selected.map((m) => m.id), first.selected.map((m) => m.id));
   assert.equal(first.coveredTotal, 10);
 });
@@ -68,4 +69,28 @@ test('survived나 uncovered가 있으면 통과가 아니다', () => {
 
 test('PR 본문 증적 칸 형식으로 출력한다', () => {
   assert.equal(formatCounts({ killed: 3, survived: 0, uncovered: 1 }), 'killed 3, survived 0, uncovered 1');
+});
+
+test('시험하기로 한 변이의 결과를 받지 못하면 undecided로 세고 통과가 아니다', () => {
+  const changedIts = [{ name: '실행함', mutantIds: ['m1', 'm2'] }];
+  const summary = classifyResults({ changedIts, selectedIds: ['m1', 'm2'], results: [{ id: 'm1', status: 'Killed' }] });
+  assert.equal(summary.undecided, 1);
+  assert.equal(isPassing(summary), false);
+  const ignored = classifyResults({ changedIts, selectedIds: ['m1', 'm2'], results: [{ id: 'm1', status: 'Killed' }, { id: 'm2', status: 'Ignored' }] });
+  assert.equal(ignored.undecided, 1);
+});
+
+test('변이가 많은 it이 변이가 적은 it을 표본에서 밀어내지 못한다', () => {
+  const many = Array.from({ length: 10 }, (_, i) => mutant(`a${i}`, i + 1, ['t1']));
+  const few = mutant('b0', 50, ['t2']);
+  const { selected } = selectMutants({ tests, mutants: [...many, few], blocks: [firstIt, secondIt], cap: 3 });
+  assert.equal(selected.length, 3);
+  assert.ok(selected.some((m) => m.id === 'b0'));
+  assert.ok(selected.some((m) => m.id.startsWith('a')));
+});
+
+test('한 줄짜리 it도 자기 줄의 테스트로 찾는다', () => {
+  const oneLine = { file: FILE, name: '한 줄', startLine: 5, endLine: 5 };
+  const { changedIts } = selectMutants({ tests, mutants: [mutant('m1', 1, ['t1'])], blocks: [oneLine], cap: 10 });
+  assert.deepEqual(changedIts[0].testIds, ['t1']);
 });

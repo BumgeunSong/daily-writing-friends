@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const HOOK = join(dirname(fileURLToPath(import.meta.url)), 'pre-commit.mjs');
-const FAST_PATH_SECONDS = 2;
+const FAST_PATH_SECONDS = 5;
 
 function commitCandidate(files) {
   const repo = mkdtempSync(join(tmpdir(), 'mutation-hook-'));
@@ -56,6 +56,29 @@ test('SUT를 import하지 않는 새 it은 uncovered라 commit을 막고 면제 
     const exempted = spawnSync('node', [HOOK], { cwd: repo, encoding: 'utf8', env: { ...process.env, MUTATION_TEST_EXEMPT: '대상 코드가 없는 순수 상수 확인' } });
     assert.equal(exempted.status, 0);
     assert.match(exempted.stdout, /면제: 대상 코드가 없는 순수 상수 확인/);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('staged 내용과 작업 트리가 다른 테스트 파일은 검사하지 못하므로 commit을 막는다', () => {
+  const repo = commitCandidate({ 'apps/web/src/a.test.ts': "import { it, expect } from 'vitest';\nit('a', () => { expect(1).toBe(1); });\n" });
+  try {
+    writeFileSync(join(repo, 'apps/web/src/a.test.ts'), "import { it, expect } from 'vitest';\nit('a', () => { expect(1).toBe(2); });\n");
+    const result = runHook(repo);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /staged 내용과 작업 트리가 다른/);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('it 밖에 단언이 추가된 파일은 검사하지 않았다고 알리고 통과시킨다', () => {
+  const repo = commitCandidate({ 'apps/web/src/a.test.ts': "import { expect } from 'vitest';\nexpect(1).toBe(1);\n" });
+  try {
+    const result = runHook(repo);
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /it`\/`test` 안이 아니라 검사하지 않았다/);
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }

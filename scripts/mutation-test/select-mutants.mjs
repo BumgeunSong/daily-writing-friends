@@ -8,19 +8,29 @@ const KILLED_STATUSES = new Set(['Killed', 'Timeout', 'RuntimeError']);
 const byLocation = (a, b) =>
   a.fileName.localeCompare(b.fileName) || a.location.start.line - b.location.start.line || a.location.start.column - b.location.start.column;
 
-const sameFile = (a, b) => a === b;
-
 /** 새로 쓴 `it` 블록마다 그 `it`이 실행하는 테스트 id를 찾는다. */
 function testIdsOf(block, tests) {
   return tests
-    .filter((test) => sameFile(test.fileName, block.file) && test.line + ZERO_BASED_TO_SOURCE_LINE >= block.startLine && test.line + ZERO_BASED_TO_SOURCE_LINE <= block.endLine)
+    .filter((test) => test.fileName === block.file && test.line + ZERO_BASED_TO_SOURCE_LINE >= block.startLine && test.line + ZERO_BASED_TO_SOURCE_LINE <= block.endLine)
     .map((test) => test.id);
 }
 
-/** 정렬한 목록에서 같은 간격으로 `cap`개를 뽑는다. 같은 입력이면 같은 선택이다. */
-function sample(sorted, cap) {
+/** 정렬한 목록에서 같은 간격으로 `count`개를 뽑는다. */
+function evenly(sorted, count) {
+  return Array.from({ length: count }, (_, i) => sorted[Math.floor((i * sorted.length) / count)]);
+}
+
+/**
+ * `cap`개를 뽑는다. 새 `it`마다 변이 하나는 반드시 넣고, 남은 자리는 같은 간격으로 채운다.
+ * 같은 입력이면 같은 선택이다. 변이가 많은 `it`이 변이가 적은 `it`을 표본에서 밀어내면 안 되기 때문이다.
+ */
+function sample(sorted, changedIts, cap) {
   if (sorted.length <= cap) return sorted;
-  return Array.from({ length: cap }, (_, i) => sorted[Math.floor((i * sorted.length) / cap)]);
+  const firstOfEachIt = changedIts.map((it) => sorted.find((mutant) => it.mutantIds.includes(mutant.id))).filter(Boolean);
+  const guaranteed = new Set(firstOfEachIt.slice(0, cap));
+  const rest = sorted.filter((mutant) => !guaranteed.has(mutant));
+  const filler = evenly(rest, Math.min(rest.length, cap - guaranteed.size));
+  return sorted.filter((mutant) => guaranteed.has(mutant) || filler.includes(mutant));
 }
 
 /**
@@ -35,7 +45,7 @@ export function selectMutants({ tests, mutants, blocks, cap }) {
   });
   const covered = new Set(changedIts.flatMap((it) => it.mutantIds));
   const coveredMutants = mutants.filter((mutant) => covered.has(mutant.id)).sort(byLocation);
-  return { changedIts, selected: sample(coveredMutants, cap), coveredTotal: coveredMutants.length };
+  return { changedIts, selected: sample(coveredMutants, changedIts, cap), coveredTotal: coveredMutants.length };
 }
 
 /**
@@ -46,15 +56,18 @@ export function classifyResults({ changedIts, selectedIds, results }) {
   const selected = new Set(selectedIds);
   const judged = results.filter((result) => selected.has(result.id));
   const survivors = judged.filter((result) => result.status === 'Survived');
+  const uncoveredIts = changedIts.filter((it) => it.mutantIds.length === 0).map((it) => it.name);
   return {
     killed: judged.filter((result) => KILLED_STATUSES.has(result.status)).length,
     survived: survivors.length,
-    uncovered: changedIts.filter((it) => it.mutantIds.length === 0).length,
+    undecided: selectedIds.length - judged.filter((result) => KILLED_STATUSES.has(result.status) || result.status === 'Survived').length,
+    uncovered: uncoveredIts.length,
     survivors,
-    uncoveredIts: changedIts.filter((it) => it.mutantIds.length === 0).map((it) => it.name),
+    uncoveredIts,
   };
 }
 
-export const isPassing = ({ survived, uncovered }) => survived === 0 && uncovered === 0;
+/** 시험하기로 한 변이 중 결과를 받지 못했거나 죽지도 살지도 않은 것(`undecided`)이 있으면 통과가 아니다. */
+export const isPassing = ({ survived, uncovered, undecided = 0 }) => survived === 0 && uncovered === 0 && undecided === 0;
 
 export const formatCounts = ({ killed, survived, uncovered }) => `killed ${killed}, survived ${survived}, uncovered ${uncovered}`;

@@ -1,6 +1,6 @@
 // 새 `it`이 든 테스트 파일에 대해 Stryker를 돌리고 분류 결과를 읽어 온다. 입출력 담당.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,9 +11,21 @@ const PLUGIN_PATH = fileURLToPath(new URL('./plan-reporter.mjs', import.meta.url
 const INTEGRATION_TEST = /\.integration\.test\.[jt]sx?$/;
 export const MUTANT_CAP = 60;
 const STRYKER_CONCURRENCY = 4;
+const STRYKER_TIMEOUT_MS = 100_000;
+const ORIGINALS_FILE = 'originals.json';
 
 /** 변이를 넣기 전 첫 실행이나 설정이 실패했다. 대개 테스트 자체가 실패한 것이다. */
 export class StrykerFailure extends Error {}
+
+/** 이전 실행이 SIGKILL 등으로 죽어 변이된 소스가 남았으면 백업으로 되돌린다. */
+export function restoreInterruptedRun(workDir) {
+  const backup = join(workDir, ORIGINALS_FILE);
+  if (existsSync(backup)) {
+    for (const [file, source] of JSON.parse(readFileSync(backup, 'utf8'))) writeFileSync(file, source);
+    console.warn('이전 mutation test가 중간에 끊겨 변이된 소스를 원래대로 되돌렸다.');
+  }
+  rmSync(workDir, { recursive: true, force: true });
+}
 
 const vitestConfigSource = ({ include, setupFiles }) => `import { defineConfig } from 'vitest/config';
 import base from '../vite.config';
@@ -39,8 +51,9 @@ export function runStryker({ repoRoot, testFile, sutFiles, blocks }) {
   process.once('SIGTERM', onSignal);
   const webRoot = join(repoRoot, 'apps/web');
   const workDir = join(webRoot, '.mutation-test');
-  rmSync(workDir, { recursive: true, force: true });
+  restoreInterruptedRun(workDir);
   mkdirSync(workDir, { recursive: true });
+  writeFileSync(join(workDir, ORIGINALS_FILE), JSON.stringify(originals));
   const files = {
     vitest: join(workDir, 'vitest.config.ts'),
     stryker: join(workDir, 'stryker.json'),
@@ -67,9 +80,13 @@ export function runStryker({ repoRoot, testFile, sutFiles, blocks }) {
     const run = spawnSync(join(repoRoot, 'node_modules/.bin/stryker'), ['run', files.stryker], {
       cwd: webRoot,
       encoding: 'utf8',
+      timeout: STRYKER_TIMEOUT_MS,
+      killSignal: 'SIGKILL',
       env: { ...process.env, ...TEST_ENV, MUTATION_SELECTION_FILE: files.selection, MUTATION_RESULT_FILE: files.result },
     });
+    if (run.error?.code === 'ETIMEDOUT') throw new StrykerFailure(`mutation test가 ${STRYKER_TIMEOUT_MS / 1000}초 안에 끝나지 않았다.`);
     if (run.status !== 0) throw new StrykerFailure(`${[run.stdout, run.stderr].filter(Boolean).join('\n')}`);
+    if (!existsSync(files.result)) throw new StrykerFailure('Stryker가 결과를 쓰지 않았다.');
     return JSON.parse(readFileSync(files.result, 'utf8'));
   } finally {
     restoreSources();

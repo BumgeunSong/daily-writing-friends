@@ -7,13 +7,16 @@ import { sutFilesOf } from './sut-files.mjs';
 
 const ts = createRequire(import.meta.url)('typescript');
 
-const NO_SUT = { killed: 0, survived: 0, mutantsTested: 0, coveredTotal: 0, survivors: [] };
+const NO_SUT = { killed: 0, survived: 0, undecided: 0, mutantsTested: 0, coveredTotal: 0, survivors: [] };
 
 function checkFile({ repoRoot, path, added, exists, read }) {
   const file = join(repoRoot, path);
   const source = read(path);
   const blocks = changedItBlocks({ ts, source, file, added });
-  if (blocks.length === 0) return null;
+  if (blocks.length === 0) {
+    console.log(`  ${path}: 단언이 추가됐지만 \`it\`/\`test\` 안이 아니라 검사하지 않았다.`);
+    return null;
+  }
   const sutFiles = sutFilesOf({ ts, source, file, srcRoot: join(repoRoot, 'apps/web/src'), exists });
   if (sutFiles.length === 0) {
     const summary = classifyResults({ changedIts: blocks.map((block) => ({ name: block.name, mutantIds: [] })), selectedIds: [], results: [] });
@@ -23,7 +26,8 @@ function checkFile({ repoRoot, path, added, exists, read }) {
 }
 
 const describeResult = (repoRoot) => (result) => {
-  const lines = [`  ${result.path}: ${formatCounts(result)} (변이 ${result.mutantsTested}개 시험${result.mutantsTested < result.coveredTotal ? `, 실행된 ${result.coveredTotal}개 중 표본` : ''})`];
+  const lines = result.undecided > 0 ? [`    undecided: 시험하기로 한 변이 ${result.undecided}개의 결과를 받지 못했다.`] : [];
+  lines.unshift(`  ${result.path}: ${formatCounts(result)} (변이 ${result.mutantsTested}개 시험${result.mutantsTested < result.coveredTotal ? `, 실행된 ${result.coveredTotal}개 중 표본` : ''})`);
   for (const name of result.uncoveredIts) lines.push(`    uncovered: it('${name}')이 대상 코드의 변이 가능한 줄을 실행하지 않는다.`);
   for (const s of [...result.survivors].sort((a, b) => a.location.start.line - b.location.start.line)) lines.push(`    survived: ${relative(repoRoot, s.fileName)}:${s.location.start.line} ${s.mutatorName} → ${s.replacement}`);
   return lines;
@@ -46,7 +50,7 @@ export async function run({ repoRoot, files, exempt, exists, read }) {
   }
   if (results.length === 0) return 0;
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
-  const total = results.reduce((sum, r) => ({ killed: sum.killed + r.killed, survived: sum.survived + r.survived, uncovered: sum.uncovered + r.uncovered }), { killed: 0, survived: 0, uncovered: 0 });
+  const total = results.reduce((sum, r) => ({ killed: sum.killed + r.killed, survived: sum.survived + r.survived, uncovered: sum.uncovered + r.uncovered, undecided: sum.undecided + r.undecided }), { killed: 0, survived: 0, uncovered: 0, undecided: 0 });
   results.flatMap(describeResult(repoRoot)).forEach((line) => console.log(line));
   console.log(`  합계: ${formatCounts(total)} (${seconds}초)`);
   if (isPassing(total)) return 0;
@@ -54,6 +58,6 @@ export async function run({ repoRoot, files, exempt, exists, read }) {
     console.log(`  면제: ${exempt.trim()} (PR 본문 증적의 \`증명하지 못한 것\`에도 이유를 적는다)`);
     return 0;
   }
-  console.error('mutation test 실패: survived나 uncovered가 있다. 단언을 고치거나, 이유가 있으면 MUTATION_TEST_EXEMPT="<이유>" git commit 으로 면제한다.');
+  console.error('mutation test 실패: survived나 uncovered가 있거나 변이 결과를 다 받지 못했다. 단언을 고치거나, 이유가 있으면 MUTATION_TEST_EXEMPT="<이유>" git commit 으로 면제한다.');
   return 1;
 }

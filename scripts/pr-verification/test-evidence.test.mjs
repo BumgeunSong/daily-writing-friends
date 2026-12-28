@@ -90,7 +90,7 @@ test('mutation test 증적에 세 상태의 개수가 모두 없으면 섀도 �
   }
 });
 
-test('mutation test이 해당 없음이면 사유가 있는 행으로 인정한다', () => {
+test('mutation test가 해당 없음이면 사유가 있는 행으로 인정한다', () => {
   const row = `| ${MUTATION_KIND} | 단언 변경 없음 | 로컬 | 해당 없음 | 이름만 바꾸고 단언은 그대로다 |`;
   assert.deepEqual(judgeWith([LOGIC_ROW, row], NEW_ASSERTION).shadowFindings, []);
 });
