@@ -27,6 +27,18 @@ export function restoreInterruptedRun(workDir) {
   rmSync(workDir, { recursive: true, force: true });
 }
 
+/**
+ * 끊긴 이전 실행을 먼저 되돌린 뒤에 원본을 읽고 백업한다. 순서가 거꾸로면 변이된 내용이 원본으로 기록된다.
+ * @returns {[string, string][]} 파일과 원본 내용
+ */
+export function snapshotSources(workDir, sutFiles) {
+  restoreInterruptedRun(workDir);
+  const originals = sutFiles.map((file) => [file, readFileSync(file, 'utf8')]);
+  mkdirSync(workDir, { recursive: true });
+  writeFileSync(join(workDir, ORIGINALS_FILE), JSON.stringify(originals));
+  return originals;
+}
+
 const vitestConfigSource = ({ include, setupFiles }) => `import { defineConfig } from 'vitest/config';
 import base from '../vite.config';
 
@@ -44,16 +56,14 @@ const setupFilesFor = (integration) => (integration ? ['./src/setupTest.ts', './
  * @returns 분류 결과. Stryker가 결과를 쓰지 못하면 던진다.
  */
 export function runStryker({ repoRoot, testFile, sutFiles, blocks }) {
-  const originals = sutFiles.map((file) => [file, readFileSync(file, 'utf8')]);
+  const webRoot = join(repoRoot, 'apps/web');
+  const workDir = join(webRoot, '.mutation-test');
+  const originals = snapshotSources(workDir, sutFiles);
   const restoreSources = () => originals.forEach(([file, source]) => writeFileSync(file, source));
   const onSignal = () => { restoreSources(); process.exit(130); };
   process.once('SIGINT', onSignal);
   process.once('SIGTERM', onSignal);
-  const webRoot = join(repoRoot, 'apps/web');
-  const workDir = join(webRoot, '.mutation-test');
-  restoreInterruptedRun(workDir);
-  mkdirSync(workDir, { recursive: true });
-  writeFileSync(join(workDir, ORIGINALS_FILE), JSON.stringify(originals));
+
   const files = {
     vitest: join(workDir, 'vitest.config.ts'),
     stryker: join(workDir, 'stryker.json'),
