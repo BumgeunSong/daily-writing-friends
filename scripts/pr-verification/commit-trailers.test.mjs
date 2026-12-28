@@ -166,6 +166,21 @@ test('면제 PR은 commit trailer도 판정하지 않는다', () => {
   assert.match(renderReport(result), /^(?!.*commit trailer 판정 안 함)/s);
 });
 
+test('addedLines 값의 모양이 틀린 commit 목록은 판정하지 않았다고 적는다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'judge-commits-'));
+  try {
+    const filesPath = join(dir, 'files.txt');
+    const commitsPath = join(dir, 'commits.json');
+    writeFileSync(filesPath, `apps/web/src/comment/replyCount.ts\n${TEST_PATH}\n`);
+    writeFileSync(commitsPath, JSON.stringify([{ sha: 'a', message: 'm', addedLines: { [TEST_PATH]: 'expect(' } }]));
+    const result = runCli([filesPath, join(dir, 'no.diff'), commitsPath]);
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /commit trailer 판정 안 함/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('배열이 아닌 commit 목록 JSON은 판정하지 않았다고 적는다', () => {
   const dir = mkdtempSync(join(tmpdir(), 'judge-commits-'));
   try {

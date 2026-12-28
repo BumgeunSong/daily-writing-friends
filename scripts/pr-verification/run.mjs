@@ -12,7 +12,8 @@ const files = readFileSync(process.argv[2], 'utf8').split('\n').map((s) => s.tri
 const diffPath = process.argv[3];
 const diffText = diffPath && existsSync(diffPath) ? readFileSync(diffPath, 'utf8') : undefined;
 const commitsPath = process.argv[4];
-const isCommit = (c) => typeof c?.sha === 'string' && typeof c.message === 'string' && typeof c.addedLines === 'object' && c.addedLines !== null;
+const isAddedLines = (v) => typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((lines) => Array.isArray(lines) && lines.every((l) => typeof l === 'string'));
+const isCommit = (c) => typeof c?.sha === 'string' && typeof c.message === 'string' && isAddedLines(c.addedLines);
 const readCommits = () => {
   if (!commitsPath || !existsSync(commitsPath)) return undefined;
   try {
