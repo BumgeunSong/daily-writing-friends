@@ -47,7 +47,11 @@ const BY_TEST_ID_MESSAGE =
 
 /** 테스트 영역 전체에 적용되는 no-restricted-syntax 항목. 규칙 설정은 블록 사이에서 합쳐지지 않으므로 raw vi 블록도 이 목록을 함께 쓴다. */
 const COMMON_RESTRICTED_SYNTAX = [
-  { selector: 'TSAsExpression > TSAsExpression.expression[typeAnnotation.type="TSUnknownKeyword"]', message: FAKE_INPUT_MESSAGE },
+  {
+    selector:
+      ':matches(TSAsExpression, TSTypeAssertion) > :matches(TSSatisfiesExpression, TSNonNullExpression, TSAsExpression, TSTypeAssertion)[typeAnnotation.type="TSUnknownKeyword"], :matches(TSAsExpression, TSTypeAssertion) > :matches(TSSatisfiesExpression, TSNonNullExpression) > :matches(TSAsExpression, TSTypeAssertion)[typeAnnotation.type="TSUnknownKeyword"]',
+    message: FAKE_INPUT_MESSAGE,
+  },
   {
     selector: ':matches(CallExpression > Identifier.callee, CallExpression > MemberExpression.callee > Identifier.property)[name=/^(get|query|find)(All)?ByTestId$/]',
     message: BY_TEST_ID_MESSAGE,

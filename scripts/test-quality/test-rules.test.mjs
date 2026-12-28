@@ -101,6 +101,13 @@ test('가짜 입력의 as unknown as와 as any는 잡고 일반 단언은 통과
   assert.ok(!(await ruleIdsFor(plainCast)).includes('no-restricted-syntax'));
 });
 
+test('as unknown as의 우회 모양도 잡는다', async () => {
+  const bypasses = ['<number><unknown>{}', '<number>({} as unknown)', '({} as unknown satisfies unknown) as number', '({} as unknown)! as number'];
+  for (const expression of bypasses) {
+    assert.ok((await ruleIdsFor(`it('a', () => { const v = ${expression}; expect(v).toBe(1); });`)).includes('no-restricted-syntax'), expression);
+  }
+});
+
 test('ByTestId 질의는 모든 변형과 호출 방식을 잡고 role 질의는 통과시킨다', async () => {
   const header = "import { screen } from '@testing-library/react';\n";
   const queries = ['getByTestId', 'queryByTestId', 'findByTestId', 'getAllByTestId', 'queryAllByTestId', 'findAllByTestId'];
