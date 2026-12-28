@@ -63,6 +63,18 @@
     "src/stats/components/UserPostingStatsCard.test.tsx": 4,
     "src/test/doubles/fakes.test.tsx": 1
   },
+  "local/no-shared-spread-in-test": {
+    "src/login/hooks/useOnboardingSubmit.test.tsx": 1,
+    "src/login/utils/onboardingSchema.test.ts": 1,
+    "src/login/utils/onboardingSubmit.test.ts": 2,
+    "src/notification/external/notification.parser.test.ts": 18,
+    "src/notification/utils/notificationLink.test.ts": 6,
+    "src/post/hooks/__tests__/useCreatePostAction.test.ts": 9,
+    "src/post/utils/bubbleMenuVisibility.test.ts": 4,
+    "src/post/utils/imageDecodeDiagnostics.test.ts": 1,
+    "src/shared/hooks/decideScrollDirection.test.ts": 9,
+    "src/user/external/user.api.test.ts": 1
+  },
   "max-lines-per-function": {
     "src/login/utils/loginUtils.test.ts": 1,
     "src/notification/external/notification.parser.test.ts": 1,

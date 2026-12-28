@@ -4,6 +4,7 @@ export const REQUIRED_TEST_RULES = [
   'vitest/no-conditional-in-test',
   'vitest/no-conditional-tests',
   'vitest/no-restricted-matchers',
+  'local/no-shared-spread-in-test',
   '@typescript-eslint/no-explicit-any',
   'vitest/no-conditional-expect',
   'vitest/expect-expect',
