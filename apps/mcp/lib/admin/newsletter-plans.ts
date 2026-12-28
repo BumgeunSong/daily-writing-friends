@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { withConsentRequestDefaults } from '../newsletter/consent-request-copy';
+import { consentRequestInputProblem, withConsentRequestDefaults } from '../newsletter/consent-request-copy';
 import {
   defaultCampaignKey,
   hasVisibleBody,
@@ -50,6 +50,8 @@ function dbFailure(what: string, error: { message: string; code?: string }): Use
 }
 
 function render(input: Pick<NewsletterArgs, 'kind' | 'subject' | 'bodyHtml'>): RenderedMail {
+  const problem = consentRequestInputProblem(input);
+  if (problem) throw new UserError(problem);
   const args = withConsentRequestDefaults(input);
   if (/[\r\n]/.test(args.subject)) throw new UserError('제목에 줄바꿈을 넣을 수 없습니다.');
   if (!args.subject.trim()) throw new UserError('제목이 비어 있습니다.');

@@ -32,3 +32,10 @@ export function withConsentRequestDefaults(input: MailInput): { kind: Newsletter
   }
   return { kind: input.kind, subject: input.subject ?? '', bodyHtml: input.bodyHtml ?? '' };
 }
+
+/** 재동의 요청에서 제목과 본문 중 하나만 준 경우의 안내. 문제가 없으면 null. */
+export function consentRequestInputProblem(input: MailInput): string | null {
+  if (input.kind !== 'consent_request') return null;
+  if ((input.subject === undefined) === (input.bodyHtml === undefined)) return null;
+  return '재동의 요청은 제목과 본문을 둘 다 생략해 확정 문구를 쓰거나, 둘 다 직접 줘야 합니다. 하나만 줄 수 없습니다.';
+}
