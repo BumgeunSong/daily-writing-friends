@@ -28,26 +28,23 @@
     <meta name="twitter:image" content="/writing_girl.png" />
   </head>
   <body>
-    <script>
+    <script id="theme-init">
       (function () {
-        try {
-          var pref = localStorage.getItem('theme-preference-v2');
-          var dark = pref === 'dark' || ((pref !== 'light') && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var c = document.documentElement.classList;
-          c.remove('light', 'dark');
-          c.add(dark ? 'dark' : 'light');
-        } catch (e) {}
+        var pref = null;
+        try { pref = localStorage.getItem('theme-preference-v2'); } catch (e) {}
+        var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var c = document.documentElement.classList;
+        c.remove('light', 'dark');
+        c.add(dark ? 'dark' : 'light');
       })();
     </script>
     <style>
       html { background: hsl(0 0% 100%); }
       html.dark { background: hsl(180 4% 12%); }
-      #app-shell { min-height: 100vh; color: hsl(0 0% 9%); font-family: ui-sans-serif, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif; }
+      #app-shell { display: flex; align-items: center; justify-content: center; min-height: 100vh; color: hsl(0 0% 9%); }
       .dark #app-shell { color: hsl(180 3% 92%); }
-      #app-shell header { display: flex; align-items: center; height: 56px; padding: 0 16px; border-bottom: 1px solid hsl(0 0% 90%); font-size: 18px; font-weight: 600; }
-      .dark #app-shell header { border-color: hsl(180 4% 22%); }
     </style>
-    <div id="root"><div id="app-shell"><header>매일 글쓰기 프렌즈</header></div></div>
+    <div id="root"><div id="app-shell" role="status" aria-busy="true" aria-label="불러오는 중"><svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6.28513 13.091L14.2831 3.60745L15.3286 3.32997L18.1738 5.72949L18.0767 6.80681L10.0788 16.2904L5.89683 17.4003L6.28513 13.091Z"/><path d="M12.7844 5.15353L16.6778 8.61429"/><path d="M5.5 19H19.5" stroke-linecap="round"/></svg></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

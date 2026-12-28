@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RootRedirect } from './RootRedirect';
@@ -46,11 +46,21 @@ describe('로딩 중 라우트 가드', () => {
     expect(screen.getByRole('status', { name: '불러오는 중' })).toBeInTheDocument();
   });
 
-  it('PrivateRoutes는 로그아웃 상태면 로딩 셸을 그리지 않고 로그인으로 보낸다', () => {
+  it('PrivateRoutes는 로그아웃 상태면 로딩 셸 없이 로그인 화면으로 보낸다', () => {
     authMock.value = { authState: { status: 'signedOut' }, currentUser: null, loading: false };
 
-    renderAt(<PrivateRoutes />);
+    render(
+      <MemoryRouter initialEntries={['/boards']}>
+        <Routes>
+          <Route element={<PrivateRoutes />}>
+            <Route path="/boards" element={<div>보드</div>} />
+          </Route>
+          <Route path="/login" element={<div>로그인 화면</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
 
+    expect(screen.getByText('로그인 화면')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: '불러오는 중' })).not.toBeInTheDocument();
   });
 });
