@@ -168,7 +168,7 @@ shift left가 원칙이다. 빠른 로컬 feedback이 가장 싸다. 각 법은 
 
 - pre-push: 구현 쪽 독립 리뷰어. after PR: 독립 verifier.
 - 이유: 구현한 쪽과 검증하는 쪽을 나눠야 합리화가 줄어든다.
-- 세부: [독립 리뷰](./judiciary/independent-review.md)
+- 세부: [독립 리뷰](./judiciary/independent-review.md), 렌즈 목록은 [독립 리뷰 렌즈](./legislation/review-lenses.md)
 
 ### 에스컬레이션
 

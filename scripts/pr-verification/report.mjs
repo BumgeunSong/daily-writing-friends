@@ -7,6 +7,9 @@ const LABEL = { pass: '통과', fail: '위반 있음', exempt: '면제(자동 �
 
 export function renderReport(result, { shadow = true } = {}) {
   const out = [MARKER, `### 검증 판정: ${LABEL[result.status]}${shadow ? ' (섀도 모드, PR을 막지 않음)' : ''}`, ''];
+  if (result.independentReview) {
+    out.push(`독립 리뷰: ${result.independentReview.done ? '했다' : '안 했다'}`, '');
+  }
   if (result.required.length) {
     out.push('필수 증적:');
     for (const k of result.required) out.push(`- ${k}: ${REQUIRED_EVIDENCE[k]}`);
