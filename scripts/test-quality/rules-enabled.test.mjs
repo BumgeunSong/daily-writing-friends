@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { webDir } from './lint-probe.mjs';
 import { REQUIRED_TEST_RULES } from '../../apps/web/eslint.test-required-rules.js';
 
-const probePath = resolve(webDir, 'src/test/tier-separation.test.ts');
+const probePath = resolve(webDir, 'src/sentry.test.ts');
 const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8'));
 
 async function resolvedRules() {
