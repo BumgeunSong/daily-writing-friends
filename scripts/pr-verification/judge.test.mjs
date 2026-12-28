@@ -1006,3 +1006,11 @@ ${FAIL_ROW}
 | a | b | c | 보류 | e |`);
   assert.ok(messages(r).includes(FINDING.HIDDEN_FAILURE));
 });
+
+test('버려져 pass 나는 경로: 닫는 details 뒤에 글자가 붙은 줄의 실패 행도 올린다', () => {
+  const tail = `${HEADER}\n| UI | 숨은 | 로컬 | 실패 | x |</details>x`;
+  const withDiv = bodyOf(`${VERIFICATION_TABLE}\n\n<div>\n\n<details>\n\n</div>\n\n${tail}`);
+  assert.ok(messages(withDiv).includes(FINDING.HIDDEN_FAILURE));
+  const plainBlock = bodyOf(`${VERIFICATION_TABLE}\n\n<details>\n\n${tail}`);
+  assert.ok(messages(plainBlock).includes(FINDING.HIDDEN_FAILURE));
+});

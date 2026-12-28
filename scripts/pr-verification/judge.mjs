@@ -155,9 +155,10 @@ function suspectLines({ rows, unread, unreadAt }) {
   return [...bad, ...failedUnread];
 }
 
-/** 걷기 전 본문에서 판정에 걸릴 행 중 `<details>`로 걷힌 줄에 있던 것이 있는가. 줄 번호로 짝지어 다른 행과 상쇄되지 않는다. */
+/** 걷기 전 본문에서 판정에 걸릴 행 중 `<details>`로 일부라도 걷힌 줄에 있던 것이 있는가. 줄 번호로 짝지어 다른 행과 상쇄되지 않는다. */
 function hidesSuspect(section) {
-  const removed = stripDetails(section, true).split('\n').map((l) => !l.trim());
+  const original = section.split('\n');
+  const removed = stripDetails(section, true).split('\n').map((l, i) => l !== original[i]);
   return suspectLines(parseRows(section)).some((line) => removed[line]);
 }
 
