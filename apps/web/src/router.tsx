@@ -20,6 +20,7 @@ function LocationAwareToaster() {
 // Critical-path eager imports (always rendered on first paint or referenced
 // by errorElement / RouterProvider — adding a dynamic-import round trip would
 // pay zero bundle savings). See design.md Decision 3.
+import { AppShellSkeleton } from '@/shared/components/AppShellSkeleton';
 import { AppWithTracking } from '@/shared/components/AppWithTracking';
 import { RootRedirect } from '@/shared/components/auth/RootRedirect';
 import { PrivateRoutes, PublicRoutes } from '@/shared/components/auth/RouteGuards';
@@ -458,6 +459,7 @@ export const router = sentryCreateBrowserRouter([
   {
     path: '/',
     element: <RootLayout />,
+    HydrateFallback: AppShellSkeleton,
     errorElement: (
       <ErrorBoundary
         fallback={
