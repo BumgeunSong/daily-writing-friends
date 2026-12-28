@@ -1015,11 +1015,20 @@ test('버려져 pass 나는 경로: 닫는 details 뒤에 글자가 붙은 줄�
   assert.ok(messages(plainBlock).includes(FINDING.HIDDEN_FAILURE));
 });
 
+const hiddenOnly = (row, page = true) => judge({
+  body: newFormatBody('- 걷힌 곳의 행.', `### 1. 검증\n${VERIFICATION_TABLE}\n\n<div>\n\n<details>\n\n</div>\n\n${HEADER}\n${row}\n\n</details>`).replace(page ? '' : '검증 SHA: abcdef1\n', ''),
+  headSha: HEAD, files: UI_FILES });
+
 test('버려져 pass 나는 경로: 걷힌 곳의 사유 없는 생략·케이스 없는 행·SHA 없는 통과도 올린다', () => {
   for (const row of ['| 로직 | 숨은 | 로컬 | 생략 |  |', '| 로직 |  | 로컬 | 통과 | x |']) {
-    const r = hiddenCase(`<div>\n\n<details>\n\n</div>\n\n${HEADER}\n${row}`).findings;
-    assert.ok(r.some((f) => f.message === FINDING.HIDDEN_FAILURE), row);
+    assert.ok(messages(hiddenOnly(row)).includes(FINDING.HIDDEN_FAILURE), row);
   }
+  assert.ok(messages(hiddenOnly('| 로직 | 숨은 | 로컬 | 통과 | x |', false)).includes(FINDING.HIDDEN_FAILURE));
+});
+
+test('재량 판단 행의 결과 값이 틀리면 재량 판단으로 기록하지 않는다', () => {
+  const r = judge({ body: table('| 네이티브 OS | 로컬 | 미완 | abcdef1 | x |'.replace('로컬', '재량 판단: 이유')), headSha: HEAD, files: UI_FILES });
+  assert.deepEqual(r.discretions, []);
 });
 
 test('버려져 pass 나는 경로: 공백이 낀 닫는 태그도 details를 닫는다', () => {

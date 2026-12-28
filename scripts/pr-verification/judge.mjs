@@ -263,6 +263,7 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   for (const parsed of rows) {
     const row = { ...parsed, sha: parsed.sha || pageSha };
     rowProblems(row, rowContext).forEach((message) => add(row.kind, message));
+    if (!RESULTS.includes(row.result)) continue;
     if (row.result === '생략' && row.evidence) omissions.push({ kind: row.kind, reason: row.evidence });
     if (isDiscretion(row, listed)) {
       const reason = DISCRETION_REASON.exec(row.env)?.[1];
