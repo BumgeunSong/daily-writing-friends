@@ -1,5 +1,8 @@
+export { defineFake, respondOnlyTo, type FakeDefinition } from './defineFake';
 export { fakeClock, type FakeClock } from './fakeClock';
-export { installBrowserFakes, type BrowserFakes, type BrowserFakesConfig } from './installBrowserFakes';
-export { installDouble, registeredLookup, type DoubleDefinition } from './installDouble';
-export { renderToaster } from './renderToaster';
-export { withEnv } from './withEnv';
+export { fakeEnv } from './fakeEnv';
+export { fakeImageDecoder } from './fakeImageDecoder';
+export { fakeIntersectionObserver, type FakeIntersectionObserver } from './fakeIntersectionObserver';
+export { fakeMediaQuery } from './fakeMediaQuery';
+export { fakeResizeObserver } from './fakeResizeObserver';
+export { fakeToaster } from './fakeToaster';

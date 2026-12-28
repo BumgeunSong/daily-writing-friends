@@ -1,11 +1,11 @@
 import { screen } from '@testing-library/react';
 import { toast } from 'sonner';
 import { describe, expect, it } from 'vitest';
-import { fakeClock, installBrowserFakes, registeredLookup, renderToaster, withEnv } from '.';
+import { fakeClock, fakeEnv, fakeIntersectionObserver, fakeMediaQuery, fakeToaster, respondOnlyTo } from '.';
 
-describe('registeredLookup', () => {
+describe('respondOnlyTo', () => {
   const sink: string[] = [];
-  const lookup = registeredLookup('테스트', { a: 1 }, sink);
+  const lookup = respondOnlyTo('테스트', { a: 1 }, sink);
 
   it('등록된 입력에는 답한다', () => {
     expect(lookup('a')).toBe(1);
@@ -26,7 +26,7 @@ describe('registeredLookup', () => {
 });
 
 describe('fakeClock', () => {
-  const clock = fakeClock('2026-01-01T00:00:00Z');
+  const clock = fakeClock({ now: '2026-01-01T00:00:00Z' });
 
   it('시작 시각에서 멈춰 있다가 advance만큼 흐른다', () => {
     expect(clock.now().toISOString()).toBe('2026-01-01T00:00:00.000Z');
@@ -46,48 +46,39 @@ describe('fakeClock', () => {
 });
 
 
-describe('withEnv', () => {
-  withEnv({ DEV: false });
+describe('fakeEnv', () => {
+  fakeEnv({ DEV: false });
 
   it('환경 값을 바꾼다', () => {
     expect(import.meta.env.DEV).toBe(false);
   });
 });
 
-describe('installBrowserFakes', () => {
-  const fakes = installBrowserFakes({ matchMedia: { '(max-width: 640px)': true } });
+describe('fakeMediaQuery', () => {
+  fakeMediaQuery({ '(max-width: 640px)': true });
 
   it('등록된 미디어 쿼리에 답한다', () => {
     expect(window.matchMedia('(max-width: 640px)').matches).toBe(true);
   });
+});
 
-  it('관찰 중인 대상의 교차를 구동한다', () => {
+describe('fakeIntersectionObserver', () => {
+  const observer = fakeIntersectionObserver();
+
+  it('관찰 중인 대상의 들어오고 나감을 구동한다', () => {
     const target = document.createElement('div');
-    let visible = false;
+    const states: boolean[] = [];
     new IntersectionObserver((entries) => {
-      visible = entries[0].isIntersecting;
+      states.push(entries[0].isIntersecting);
     }).observe(target);
-    fakes.intersect(target, true);
-    expect(visible).toBe(true);
+    observer.enter(target);
+    observer.leave(target);
+    expect(states).toEqual([true, false]);
   });
 
-  it('관찰하지 않는 대상의 교차는 던진다', () => {
-    expect(() => fakes.intersect(document.createElement('div'), true)).toThrow();
+  it('관찰하지 않는 대상은 던진다', () => {
+    expect(() => observer.enter(document.createElement('div'))).toThrow();
   });
-});
-
-describe('renderToaster', () => {
-  installBrowserFakes({ matchMedia: { '(prefers-color-scheme: dark)': false } });
-  renderToaster();
-
-  it('토스트가 화면에 나타난다', async () => {
-    toast('저장했다');
-    expect(await screen.findByText('저장했다')).toBeInTheDocument();
-  });
-});
-
-describe('observer 격리', () => {
-  const fakes = installBrowserFakes();
 
   it('한 observer의 disconnect가 다른 observer의 대상을 지우지 않는다', () => {
     const target = document.createElement('div');
@@ -98,7 +89,17 @@ describe('observer 격리', () => {
     const other = new IntersectionObserver(() => undefined);
     other.observe(document.createElement('div'));
     other.disconnect();
-    fakes.intersect(target, true);
+    observer.enter(target);
     expect(seen).toBe(true);
+  });
+});
+
+describe('fakeToaster', () => {
+  fakeMediaQuery({ '(prefers-color-scheme: dark)': false });
+  fakeToaster();
+
+  it('토스트가 화면에 나타난다', async () => {
+    toast('저장했다');
+    expect(await screen.findByText('저장했다')).toBeInTheDocument();
   });
 });

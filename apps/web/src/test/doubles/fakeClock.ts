@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { installDouble } from './installDouble';
+import { defineFake } from './defineFake';
 
 export interface FakeClock {
   /** 시계를 앞으로 보내 예약된 타이머를 실행한다. */
@@ -8,11 +8,11 @@ export interface FakeClock {
 }
 
 /** 시작 시각은 필수다. 실제 시계에 기대는 테스트는 실행 시점마다 결과가 달라진다. */
-export function fakeClock(startAt: Date | string): FakeClock {
-  return installDouble<FakeClock>({
+export function fakeClock({ now }: { readonly now: Date | string }): FakeClock {
+  return defineFake<FakeClock>({
     install: () => {
       vi.useFakeTimers();
-      vi.setSystemTime(new Date(startAt));
+      vi.setSystemTime(new Date(now));
       return {
         advance: (ms) => vi.advanceTimersByTime(ms),
         now: () => new Date(),

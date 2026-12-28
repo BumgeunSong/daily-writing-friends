@@ -124,7 +124,7 @@
     "src/post/utils/slashCommandExtension.test.ts": 5,
     "src/preview/components/PreviewBoardPage.integration.test.tsx": 3,
     "src/preview/components/PreviewPostDetailPage.integration.test.tsx": 3,
-    "src/sentry.test.ts": 6,
+    "src/sentry.test.ts": 8,
     "src/shared/auth/supabaseAuth.test.ts": 3,
     "src/shared/components/PermissionErrorBoundary.integration.test.tsx": 2,
     "src/shared/components/PermissionErrorBoundary.test.tsx": 5,

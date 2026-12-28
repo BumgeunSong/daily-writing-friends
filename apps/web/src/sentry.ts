@@ -84,13 +84,20 @@ function sanitizeEvent(event: Sentry.Event): void {
 }
 
 /**
+ * Sentry 전송 여부. 개발 모드이거나 `VITE_SENTRY_DISABLED=true`로 빌드했으면 보내지 않는다.
+ * 프로덕션 빌드를 로컬에서 서빙하는 QA 실행이 운영 Sentry에 이벤트를 쌓지 않게 하는 끄기 스위치다.
+ */
+export const isSentryEnabled = (env: { DEV: boolean; VITE_SENTRY_DISABLED?: string }): boolean =>
+  !env.DEV && env.VITE_SENTRY_DISABLED !== 'true';
+
+/**
  * Initialize Sentry with comprehensive error tracking configuration
  */
 export const initSentry = (): void => {
   Sentry.init({
     dsn: SENTRY_CONFIG.DSN,
     // 개발 환경(로컬, dev 서버로 띄우는 e2e)의 결함은 로컬에서 바로 드러나므로 Sentry로 보내지 않는다.
-    enabled: !import.meta.env.DEV,
+    enabled: isSentryEnabled(import.meta.env),
     environment: 'production',
     release: import.meta.env.VITE_SENTRY_RELEASE || undefined,
     sendDefaultPii: true,
