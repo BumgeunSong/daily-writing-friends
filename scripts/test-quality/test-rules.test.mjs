@@ -44,7 +44,7 @@ test('테스트의 raw vi는 호출과 import 모두 잡는다', async () => {
 
 test('공인 double 경로의 vi는 통과시킨다', async () => {
   const code = "import { vi } from 'vitest';\nexport const f = () => vi.fn();";
-  assert.ok(!(await ruleIdsFor(code, 'src/test/doubles/fake.ts')).includes('no-restricted-syntax'));
+  assert.ok(!(await ruleIdsFor(code, 'src/test/doubles/fakeEnv.ts')).includes('no-restricted-syntax'));
   assert.ok(!(await ruleIdsFor(code, 'src/setupTest.ts')).includes('no-restricted-syntax'));
 });
 
@@ -81,4 +81,55 @@ test('테스트 본문의 조건문은 잡는다', async () => {
   assert.ok(!(await ruleIdsFor(straight)).includes('vitest/no-conditional-in-test'));
   const conditionalTest = "if (process.env.CI) { it('a', () => { expect(1).toBe(1); }); }";
   assert.ok((await ruleIdsFor(conditionalTest)).includes('vitest/no-conditional-tests'));
+});
+
+test('호출 횟수, 호출 인자, 약한 단언은 기준선에 세는 규칙에 걸린다', async () => {
+  const matchers = ['toHaveBeenCalledTimes(1)', 'toHaveBeenCalledOnce()', 'toHaveBeenCalledWith(1)', 'toBeTruthy()', 'toBeDefined()'];
+  for (const matcher of matchers) {
+    const code = `it('a', () => { expect(1).${matcher}; });`;
+    assert.ok((await ruleIdsFor(code)).includes('vitest/no-restricted-matchers'), matcher);
+  }
+  assert.ok(!(await ruleIdsFor("it('a', () => { expect(1).toBe(1); });")).includes('vitest/no-restricted-matchers'));
+});
+
+test('가짜 입력의 as unknown as와 as any는 잡고 일반 단언은 통과시킨다', async () => {
+  const fakeInput = "it('a', () => { const v = { id: 1 } as unknown as { id: string }; expect(v.id).toBe('1'); });";
+  const anyCast = "it('a', () => { const v = { id: 1 } as any; expect(v.id).toBe(1); });";
+  const plainCast = "it('a', () => { const v = { id: 1 } as { id: number }; expect(v.id).toBe(1); });";
+  assert.ok((await ruleIdsFor(fakeInput)).includes('no-restricted-syntax'));
+  assert.ok((await ruleIdsFor(anyCast)).includes('@typescript-eslint/no-explicit-any'));
+  assert.ok(!(await ruleIdsFor(plainCast)).includes('no-restricted-syntax'));
+});
+
+test('as unknown as의 우회 모양도 잡는다', async () => {
+  const bypasses = ['<number><unknown>{}', '<number>({} as unknown)', '({} as unknown satisfies unknown) as number', '({} as unknown)! as number'];
+  for (const expression of bypasses) {
+    assert.ok((await ruleIdsFor(`it('a', () => { const v = ${expression}; expect(v).toBe(1); });`)).includes('no-restricted-syntax'), expression);
+  }
+});
+
+test('ByTestId 질의는 모든 변형과 호출 방식을 잡고 role 질의는 통과시킨다', async () => {
+  const header = "import { screen } from '@testing-library/react';\n";
+  const queries = ['getByTestId', 'queryByTestId', 'findByTestId', 'getAllByTestId', 'queryAllByTestId', 'findAllByTestId'];
+  for (const query of queries) {
+    const code = `${header}it('a', async () => { await screen.${query}('x'); });`;
+    assert.ok((await ruleIdsFor(code)).includes('no-restricted-syntax'), query);
+  }
+  const destructured = "it('a', () => { const { getByTestId } = render(); getByTestId('x'); });";
+  assert.ok((await ruleIdsFor(destructured)).includes('no-restricted-syntax'));
+  const byRole = `${header}it('a', () => { screen.getByRole('button'); });`;
+  assert.ok(!(await ruleIdsFor(byRole)).includes('no-restricted-syntax'));
+});
+
+test('공인 double 경로에서도 가짜 입력과 ByTestId도 잡는다', async () => {
+  const doubleFile = 'src/test/doubles/fakeEnv.ts';
+  const fakeInput = 'export const f = () => ({}) as unknown as string;';
+  const byTestId = "export const f = (s: { getByTestId: (id: string) => void }) => s.getByTestId('x');";
+  assert.ok((await ruleIdsFor(fakeInput, doubleFile)).includes('no-restricted-syntax'));
+  assert.ok((await ruleIdsFor(byTestId, doubleFile)).includes('no-restricted-syntax'));
+});
+
+test('ByTestId는 이유를 적은 disable로만 쓸 수 있다', async () => {
+  const described = "// eslint-disable-next-line no-restricted-syntax -- 접근성 트리에 없는 캔버스\nconst a = (s: { getByTestId: (id: string) => void }) => s.getByTestId('x');\nexport { a };";
+  assert.ok(!(await ruleIdsFor(described)).includes('no-restricted-syntax'));
 });

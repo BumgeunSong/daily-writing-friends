@@ -25,6 +25,39 @@ const RULES_TURNED_OFF_IN_TESTS = {
 /** describe 블록은 케이스 수만큼 길어진다. it 하나나 헬퍼가 이 줄 수를 넘으면 잡는다. */
 const MAX_LINES_PER_TEST_FUNCTION = 150;
 
+const CALL_COUNT_MESSAGE =
+  '호출 횟수는 내부 구조를 고정한다. 합치거나 쪼개기만 해도 깨지고 버그에는 안 깨진다. 사용자가 관찰하는 결과(화면, msw가 받은 요청 본문)로 단언한다.';
+const CALL_ARGS_MESSAGE =
+  '호출 인자 단언은 외부 경계 호출일 때만 정당하다. 경계 호출이 아니면 화면이나 받은 요청 본문으로 단언한다.';
+const WEAK_MATCHER_MESSAGE = '값의 모양을 보지 않는 단언은 틀린 값에도 통과한다. toBe, toEqual, toMatchObject로 기대 값을 적는다.';
+
+/** 기준선에 세는 단언. toHaveBeenCalledWith는 금지가 아니라 계수 대상이다. */
+const RESTRICTED_MATCHERS = {
+  toHaveBeenCalledTimes: CALL_COUNT_MESSAGE,
+  toHaveBeenCalledOnce: CALL_COUNT_MESSAGE,
+  toHaveBeenCalledWith: CALL_ARGS_MESSAGE,
+  toBeTruthy: WEAK_MATCHER_MESSAGE,
+  toBeDefined: WEAK_MATCHER_MESSAGE,
+};
+
+const FAKE_INPUT_MESSAGE =
+  '`as unknown as`는 프로덕션 타입이 바뀌어도 컴파일이 통과해 낡은 모양의 데이터로 테스트가 돈다. 타입을 따라가는 테스트용 팩토리로 만든다.';
+const BY_TEST_ID_MESSAGE =
+  '*ByTestId는 최후 수단이다. 역할과 이름(getByRole)으로 찾는다. 접근성 트리에 없는 요소만 이유를 적어 disable한다.';
+
+/** 테스트 영역 전체에 적용되는 no-restricted-syntax 항목. 규칙 설정은 블록 사이에서 합쳐지지 않으므로 raw vi 블록도 이 목록을 함께 쓴다. */
+const COMMON_RESTRICTED_SYNTAX = [
+  {
+    selector:
+      ':matches(TSAsExpression, TSTypeAssertion) > :matches(TSSatisfiesExpression, TSNonNullExpression, TSAsExpression, TSTypeAssertion)[typeAnnotation.type="TSUnknownKeyword"], :matches(TSAsExpression, TSTypeAssertion) > :matches(TSSatisfiesExpression, TSNonNullExpression) > :matches(TSAsExpression, TSTypeAssertion)[typeAnnotation.type="TSUnknownKeyword"]',
+    message: FAKE_INPUT_MESSAGE,
+  },
+  {
+    selector: ':matches(CallExpression > Identifier.callee, CallExpression > MemberExpression.callee > Identifier.property)[name=/^(get|query|find)(All)?ByTestId$/]',
+    message: BY_TEST_ID_MESSAGE,
+  },
+];
+
 // fireEvent은 디스패치할 이벤트를 테스트가 직접 고르게 해서, 실제 조작이라면 함께 일어났을
 // 포커스·키다운·pointer 이벤트를 조용히 빠뜨린다. 컴포넌트는 안 돌아가는데 테스트만 초록이 된다.
 // prefer-user-event는 recommended에 없어서 메인 config에서 옮겨 왔다.
@@ -33,6 +66,7 @@ const TEST_RULE_OVERRIDES = {
   'local/await-before-absence-assertion': 'error',
   'vitest/no-conditional-in-test': 'error',
   'vitest/no-conditional-tests': 'error',
+  'vitest/no-restricted-matchers': ['warn', RESTRICTED_MATCHERS],
   'max-lines-per-function': ['warn', { max: MAX_LINES_PER_TEST_FUNCTION, skipBlankLines: true, skipComments: true }],
 };
 
@@ -50,6 +84,7 @@ const NO_RAW_VI = {
   rules: {
     'no-restricted-syntax': [
       'warn',
+      ...COMMON_RESTRICTED_SYNTAX,
       { selector: ':matches(ImportSpecifier[imported.name=/^(vi|vitest)$/], ImportSpecifier[imported.value=/^(vi|vitest)$/])', message: RAW_VI_MESSAGE },
       {
         selector: ':matches(MemberExpression[computed=true] > Literal.property, ObjectPattern > Property > Literal.key)[value=/^(vi|vitest)$/]',
@@ -65,6 +100,12 @@ const NO_RAW_VI = {
       },
     ],
   },
+};
+
+/** 공인 double 경로는 NO_RAW_VI에서 빠지므로, 영역 공통 항목을 따로 건다. */
+const COMMON_RESTRICTED_SYNTAX_IN_DOUBLES = {
+  files: AUTHORIZED_DOUBLE_GLOBS,
+  rules: { 'no-restricted-syntax': ['warn', ...COMMON_RESTRICTED_SYNTAX] },
 };
 
 const configs = [
@@ -93,4 +134,4 @@ const configs = [
   { rules: turnOffWithReasons(RULES_TURNED_OFF_IN_TESTS) },
 ];
 
-export default tseslint.config([...configs.map((config) => ({ ...config, files: TEST_FILE_GLOBS })), NO_RAW_VI]);
+export default tseslint.config([...configs.map((config) => ({ ...config, files: TEST_FILE_GLOBS })), NO_RAW_VI, COMMON_RESTRICTED_SYNTAX_IN_DOUBLES]);
