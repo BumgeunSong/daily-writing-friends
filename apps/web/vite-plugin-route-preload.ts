@@ -20,13 +20,16 @@ export default function routePreloadPlugin(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
+        const warn = (message: string) => console.warn(`[route-preload] ${message}`);
         if (!ctx.bundle) return;
-        const entries = buildRoutePreloadMap(ctx.bundle as never, ROUTE_PRELOAD_RULES);
+        const entries = buildRoutePreloadMap(ctx.bundle, ROUTE_PRELOAD_RULES, warn);
         return [
           {
             tag: 'script',
             children: renderPreloadScript(entries, base),
-            injectTo: 'head-prepend',
+            // 'head'는 진입 모듈 script와 vendor preload 뒤에 붙는다. 진입 JS 다운로드를 앞지르지 않게 한다.
+            // charset meta보다 뒤라서 첫 1024바이트 규칙도 지킨다.
+            injectTo: 'head',
           },
         ];
       },
