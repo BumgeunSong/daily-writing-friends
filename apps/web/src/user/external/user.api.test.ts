@@ -63,7 +63,7 @@ describe('createUserIfNotExists', () => {
   it('skips insert when user already exists', async () => {
     mockFetchUserFromSupabase.mockResolvedValue({ uid: 'test-uid' });
 
-    await createUserIfNotExists(authUser);
+    expect(await createUserIfNotExists(authUser)).toBe(false);
 
     expect(mockUsersInsert).not.toHaveBeenCalled();
     expect(mockUsersUpsert).not.toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe('createUserIfNotExists', () => {
     mockFetchUserFromSupabase.mockResolvedValue(null);
     mockUsersUpsert.mockResolvedValue({ data: null, error: null });
 
-    await expect(createUserIfNotExists(authUser)).resolves.toBeUndefined();
+    await expect(createUserIfNotExists(authUser)).resolves.toBe(true);
     expect(mockUsersUpsert).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'test-uid' }),
       expect.objectContaining({ onConflict: 'id', ignoreDuplicates: true }),

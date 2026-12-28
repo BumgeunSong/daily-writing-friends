@@ -1,5 +1,5 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { addUserToBoardWaitingList } from '@/board/utils/boardUtils';
 import { UPCOMING_BOARD_QUERY_KEY } from '@/login/hooks/useUpcomingBoard';
@@ -12,6 +12,7 @@ import {
   type SubmitStepKind,
 } from '@/login/utils/onboardingSubmit';
 import type { AuthUser } from '@/shared/hooks/useAuth';
+import { trackJoinSubmitted } from '@/shared/lib/joinFunnelAnalytics';
 import { useNavigate } from '@/shared/navigation';
 import { setMyNewsletterSubscription } from '@/user/external/newsletter.api';
 import { invalidateNewsletterState } from '@/user/hooks/useNewsletterSubscription';
@@ -46,7 +47,8 @@ async function runSubmitStep(
 ): Promise<void> {
   switch (step) {
     case 'createUser':
-      return createUserIfNotExists(user);
+      await createUserIfNotExists(user);
+      return;
     case 'writeProfile':
       return updateUser(action.uid, action.profilePayload);
     case 'joinWaitlist':
@@ -82,6 +84,7 @@ export function useOnboardingSubmit({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const hasTrackedSubmit = useRef(false);
 
   const runWrites = useCallback(async (action: OnboardingSubmitAction, user: AuthUser) => {
     for (const step of getSubmitStepOrder(action)) {
@@ -111,6 +114,10 @@ export function useOnboardingSubmit({
         await runWrites(action, currentUser);
         if (values.newsletter) await subscribeToNewsletter(queryClient, currentUser.uid);
         if (action.kind === 'updateThenWaitlist') {
+          if (!hasTrackedSubmit.current) {
+            hasTrackedSubmit.current = true;
+            trackJoinSubmitted({ isMember: false, cohort: action.cohort });
+          }
           navigate(action.navigateTo.path, { state: action.navigateTo.state });
           // 이동한 뒤에 무효화한다. 온보딩 화면이 남은 채로 명단이 갱신되면 대기자 가드가 끼어든다.
           void queryClient.invalidateQueries({ queryKey: UPCOMING_BOARD_QUERY_KEY, refetchType: 'all' });

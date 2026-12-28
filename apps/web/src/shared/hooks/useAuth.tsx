@@ -15,6 +15,7 @@ import {
 } from '@/shared/auth/authState';
 import type { AuthUser } from '@/shared/auth/authTypes';
 import { mapToAuthUser } from '@/shared/auth/supabaseAuth';
+import { resolveSignupMethod, trackSignupCompleted } from '@/shared/lib/joinFunnelAnalytics';
 import { STORAGE_KEYS, storage } from '@/shared/lib/storage';
 import { UUID_RE, parseStoredAuthUser } from '@/shared/utils/authUserParser';
 import { createUserIfNotExists } from '@/user/external/user.api';
@@ -63,10 +64,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Create user on actual sign-ins and initial session restore (OAuth redirect)
       if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && authUser && !userCreationAttempted.current) {
         userCreationAttempted.current = true;
-        createUserIfNotExists(authUser).catch((error) => {
-          console.error(error);
-          userCreationAttempted.current = false;
-        });
+        createUserIfNotExists(authUser)
+          .then((isNewUser) => {
+            if (!isNewUser) return;
+            const provider = user?.app_metadata?.provider ?? user?.identities?.[0]?.provider;
+            trackSignupCompleted(resolveSignupMethod(provider));
+          })
+          .catch((error) => {
+            console.error(error);
+            userCreationAttempted.current = false;
+          });
       }
       // Reset flag on sign-out so a different user can trigger creation
       if (!authUser) {

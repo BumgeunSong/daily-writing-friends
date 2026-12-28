@@ -2,8 +2,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { initAnalytics } from '@/shared/lib/analytics';
+import { fakeEnv, fakePosthog } from '@/test/doubles';
 import { supabaseFallthrough } from '@/test/msw/handlers/supabaseFallthrough';
 import { server } from '@/test/msw/server';
 import { withProviders } from '@/test/utils/withProviders';
@@ -11,6 +13,17 @@ import { withProviders } from '@/test/utils/withProviders';
 import JoinFormPageForActiveUser from './JoinFormPageForActiveUser';
 
 const ALICE = { uid: 'alice', email: 'alice@test.local', displayName: 'Alice', photoURL: null };
+
+fakeEnv({
+  PROD: true,
+  VITE_POSTHOG_KEY: 'phc_test_key',
+  VITE_POSTHOG_HOST: 'https://eu.i.posthog.com',
+});
+const posthog = fakePosthog();
+
+beforeEach(async () => {
+  await initAnalytics();
+});
 
 vi.mock('@/shared/hooks/useAuth', async () => {
   const actual = await vi.importActual('@/shared/hooks/useAuth');
@@ -109,6 +122,10 @@ describe('다음 기수 신청 폼 제출', { timeout: 20000 }, () => {
 
     expect(await screen.findByText('신청 완료 화면')).toBeInTheDocument();
     expect(waiting.filter((r) => r.user_id === 'alice')).toHaveLength(1);
+    expect(posthog.sentEvents).toEqual([
+      { event: 'join_form_viewed', properties: { is_member: true, cohort: 12 } },
+      { event: 'join_submitted', properties: { is_member: true, cohort: 12 } },
+    ]);
   });
 
   it('이미 대기자인 사용자가 다시 제출해도 오류 없이 신청 완료 화면을 보고 기록은 하나만 남는다', async () => {
