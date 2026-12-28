@@ -19,7 +19,12 @@ function isModuleLevelObjectConstant(variable) {
   if (definition?.type !== 'Variable') return false;
   const declaration = definition.parent;
   const atModuleLevel = declaration.parent.type === 'Program' || declaration.parent.type === 'ExportNamedDeclaration';
-  return atModuleLevel && declaration.kind === 'const' && unwrap(definition.node.init)?.type === 'ObjectExpression';
+  return (
+    atModuleLevel &&
+    declaration.kind === 'const' &&
+    definition.node.id.type === 'Identifier' &&
+    unwrap(definition.node.init)?.type === 'ObjectExpression'
+  );
 }
 
 /** 모듈 최상위 객체 리터럴 상수를 객체에 펼치는 곳을 잡는다. 입력은 각 테스트 안에 적어야 읽힌다. */
@@ -35,10 +40,11 @@ const rule = {
   create(context) {
     return {
       SpreadElement(node) {
-        if (node.parent.type !== 'ObjectExpression' || node.argument.type !== 'Identifier') return;
-        const variable = findVariable(context.sourceCode.getScope(node), node.argument.name);
+        const spread = unwrap(node.argument);
+        if (node.parent.type !== 'ObjectExpression' || spread.type !== 'Identifier') return;
+        const variable = findVariable(context.sourceCode.getScope(node), spread.name);
         if (isModuleLevelObjectConstant(variable)) {
-          context.report({ node, messageId: 'sharedSpread', data: { name: node.argument.name } });
+          context.report({ node, messageId: 'sharedSpread', data: { name: spread.name } });
         }
       },
     };

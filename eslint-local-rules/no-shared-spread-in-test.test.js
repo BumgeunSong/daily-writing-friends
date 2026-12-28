@@ -22,6 +22,7 @@ ruleTester.run('no-shared-spread-in-test', rule, {
     "const items = [1, 2];\nit('a', () => { const v = [...items]; });",
     "const BASE = { id: 1 };\nit('a', () => { const v = { ...BASE.nested }; });",
     "let base = { id: 1 };\nit('a', () => { const v = { ...base }; });",
+    "const { inner } = { inner: { id: 1 } };\nit('a', () => { const v = { ...inner }; });",
     "const fromFactory = createInput();\nit('a', () => { const v = { ...fromFactory }; });",
   ],
   invalid: [
@@ -31,6 +32,8 @@ ruleTester.run('no-shared-spread-in-test', rule, {
     { code: "const BASE = { id: 1 } satisfies Input;\nit('a', () => { const v = { ...BASE }; });", errors: [sharedSpread] },
     { code: "const BASE: Input = { id: 1 };\nfunction build() { return { ...BASE, name: 'y' }; }", errors: [sharedSpread] },
     { code: "const BASE = { id: 1 };\nconst OTHER = { ...BASE, name: 'y' };", errors: [sharedSpread] },
+    { code: "const BASE = { id: 1 };\nit('a', () => { const v = { ...(BASE as Input) }; });", errors: [sharedSpread] },
+    { code: "const BASE = { id: 1 };\nit('a', () => { const v = { ...BASE! }; });", errors: [sharedSpread] },
     { code: "const A = { id: 1 };\nconst B = { name: 'x' };\nit('a', () => { const v = { ...A, ...B }; });", errors: [sharedSpread, sharedSpread] },
   ],
 });

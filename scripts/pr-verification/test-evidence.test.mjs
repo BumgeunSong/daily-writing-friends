@@ -166,3 +166,10 @@ test('리포트에 섀도 판정을 따로 적고 헤더 판정은 그대로다'
   assert.match(report, /섀도 판정\(테스트 영역 법의 증적 행, 판정에 영향 없음\):/);
   assert.match(report, new RegExp(`\\[${MUTATION_KIND}\\] ${SHADOW_FINDING.NO_MUTATION_ROW.slice(0, 20)}`));
 });
+
+test('면제 PR은 섀도 판정을 하지 않는다', () => {
+  const result = judge({ body: '', headSha: HEAD, files: ['docs/a.md'], addedLines: NEW_ASSERTION });
+  assert.equal(result.status, 'exempt');
+  assert.equal(result.shadowChecked, false);
+  assert.deepEqual(result.shadowFindings, []);
+});

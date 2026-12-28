@@ -236,7 +236,7 @@ export function judge({ body, headSha, files, author = '', changedLines, addedLi
   };
   const empty = { required, rows: [], omissions: [], discretions: [], nativeOsUsage, nativeOsChecked, independentReview: null, ...shadowOf([]) };
 
-  if (exempt) return { status: 'exempt', findings, ...empty };
+  if (exempt) return { status: 'exempt', findings, ...empty, shadowChecked: false, shadowFindings: [] };
 
   const extracted = extractSection(body ?? '');
   if (extracted === null) {
