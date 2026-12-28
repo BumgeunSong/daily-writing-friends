@@ -41,7 +41,7 @@ export default function IntroCTA({
     if (isLoggedIn) {
       navigate(ROUTES.JOIN_FORM);
     } else {
-      goToLoginWith(ROUTES.JOIN);
+      goToLoginWith(ROUTES.JOIN_FORM);
     }
   };
 
