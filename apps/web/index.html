@@ -28,7 +28,26 @@
     <meta name="twitter:image" content="/writing_girl.png" />
   </head>
   <body>
-    <div id="root"></div>
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('theme-preference-v2');
+          var dark = pref === 'dark' || ((pref !== 'light') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var c = document.documentElement.classList;
+          c.remove('light', 'dark');
+          c.add(dark ? 'dark' : 'light');
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      html { background: hsl(0 0% 100%); }
+      html.dark { background: hsl(180 4% 12%); }
+      #app-shell { min-height: 100vh; color: hsl(0 0% 9%); font-family: ui-sans-serif, system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif; }
+      .dark #app-shell { color: hsl(180 3% 92%); }
+      #app-shell header { display: flex; align-items: center; height: 56px; padding: 0 16px; border-bottom: 1px solid hsl(0 0% 90%); font-size: 18px; font-weight: 600; }
+      .dark #app-shell header { border-color: hsl(180 4% 22%); }
+    </style>
+    <div id="root"><div id="app-shell"><header>매일 글쓰기 프렌즈</header></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
