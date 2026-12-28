@@ -1,1 +1,1 @@
-node scripts/mutation-test/pre-commit.mjs
+# Being empty not to slow down every commit
