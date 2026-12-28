@@ -123,3 +123,4 @@ storybook-static
 
 # 모바일 QA 증적 (scripts/qa-mobile)
 .qa-mobile-out/
+apps/web/.mutation-test/
