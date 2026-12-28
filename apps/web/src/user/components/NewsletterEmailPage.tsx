@@ -1,5 +1,6 @@
 import { AlertTriangle, ChevronLeft, Clock, Mail, RotateCw, X } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { NO_ACTION_ERROR_MESSAGE } from '@/shared/constants/errorMessages';
 import { ROUTES } from '@/shared/constants/routes';
@@ -19,6 +20,9 @@ import {
   resolveAddressRow,
   type AddressRowKind,
 } from '@/user/utils/newsletterEmail';
+
+/** 메일의 "다른 메일로 받기" 링크가 `?change=email`로 열면 이메일 변경 폼이 펼쳐진 채 시작한다. */
+export const OPEN_EMAIL_FORM_QUERY = { key: 'change', value: 'email' } as const;
 
 const TOAST = { position: 'bottom-center' } as const;
 const ICON_BUTTON = 'size-11 text-muted-foreground';
@@ -108,7 +112,8 @@ export default function NewsletterEmailPage() {
   const state = useNewsletterState(userId);
   const pending = usePendingEmailChange(userId);
   const command = useEmailChangeCommand(userId);
-  const [isFormOpen, setFormOpen] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [isFormOpen, setFormOpen] = useState(() => searchParams.get(OPEN_EMAIL_FORM_QUERY.key) === OPEN_EMAIL_FORM_QUERY.value);
 
   const header = (
     <header className="flex h-14 items-center gap-1 border-b border-border/30 px-2">

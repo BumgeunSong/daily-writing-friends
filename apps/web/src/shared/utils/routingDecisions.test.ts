@@ -97,6 +97,12 @@ describe('resolvePrivateRoute', () => {
       .toEqual({ type: 'redirect', returnToPath: '/oauth/consent?authorization_id=abc' });
   });
 
+  it('keeps the newsletter email form query so the mail link reopens the form after login', () => {
+    expect(resolvePrivateRoute({ authState: { status: 'signedOut' }, pathname: '/settings/newsletter', search: '?change=email' }))
+      .toEqual({ type: 'redirect', returnToPath: '/settings/newsletter?change=email' });
+    expect(isSafeReturnTo('/settings/newsletter?change=email')).toBe(true);
+  });
+
   it('redirects a signed-out user without saving /login as returnTo', () => {
     expect(resolvePrivateRoute({ authState: { status: 'signedOut' }, pathname: '/login' }))
       .toEqual({ type: 'redirect', returnToPath: null });
