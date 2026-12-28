@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { toast } from 'sonner';
+import { Toaster } from '@/shared/ui/sonner';
 import { describe, expect, it } from 'vitest';
-import { fakeClock, fakeEnv, fakeIntersectionObserver, fakeMediaQuery, fakeToaster, respondOnlyTo } from '.';
+import { fakeClock, fakeEnv, fakeIntersectionObserver, fakeViewport, respondOnlyTo } from '.';
 
 describe('respondOnlyTo', () => {
   const sink: string[] = [];
@@ -54,11 +55,26 @@ describe('fakeEnv', () => {
   });
 });
 
-describe('fakeMediaQuery', () => {
-  fakeMediaQuery({ '(max-width: 640px)': true });
+describe('fakeViewport', () => {
+  fakeViewport({ width: 390, colorScheme: 'dark' });
 
-  it('등록된 미디어 쿼리에 답한다', () => {
+  it('쿼리를 화면 상태로 실제 평가한다', () => {
     expect(window.matchMedia('(max-width: 640px)').matches).toBe(true);
+    expect(window.matchMedia('(max-width: 360px)').matches).toBe(false);
+    expect(window.matchMedia('(min-width: 768px)').matches).toBe(false);
+  });
+
+  it('쿼리 문자열이 달라도 같은 화면 상태면 같은 결과를 낸다', () => {
+    expect(window.matchMedia('screen and (max-width: 768px)').matches).toBe(true);
+  });
+
+  it('색상 모드를 평가한다', () => {
+    expect(window.matchMedia('(prefers-color-scheme: dark)').matches).toBe(true);
+    expect(window.matchMedia('(prefers-color-scheme: light)').matches).toBe(false);
+  });
+
+  it('선언하지 않은 값을 묻는 쿼리는 일치하지 않는다', () => {
+    expect(window.matchMedia('(min-height: 100px)').matches).toBe(false);
   });
 });
 
@@ -94,12 +110,15 @@ describe('fakeIntersectionObserver', () => {
   });
 });
 
-describe('fakeToaster', () => {
-  fakeMediaQuery({ '(prefers-color-scheme: dark)': false });
-  fakeToaster();
-
+describe('Toaster', () => {
   it('토스트가 화면에 나타난다', async () => {
+    render(<Toaster />);
     toast('저장했다');
     expect(await screen.findByText('저장했다')).toBeInTheDocument();
+  });
+
+  it('앞 테스트의 토스트는 setupTest가 정리한다', () => {
+    render(<Toaster />);
+    expect(screen.queryByText('저장했다')).not.toBeInTheDocument();
   });
 });

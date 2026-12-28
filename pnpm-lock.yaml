@@ -422,6 +422,9 @@ importers:
       '@types/canvas-confetti':
         specifier: ^1.9.0
         version: 1.9.0
+      '@types/css-mediaquery':
+        specifier: ^0.1.4
+        version: 0.1.4
       '@types/dompurify':
         specifier: ^3.2.0
         version: 3.2.0
@@ -461,6 +464,9 @@ importers:
       concurrently:
         specifier: ^9.2.1
         version: 9.2.1
+      css-mediaquery:
+        specifier: ^0.1.2
+        version: 0.1.2
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
@@ -3738,6 +3744,9 @@ packages:
   '@types/connect@3.4.38':
     resolution: {integrity: sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==}
 
+  '@types/css-mediaquery@0.1.4':
+    resolution: {integrity: sha512-DZyHAz716ZUctpqkUU2COwUoZ4gI6mZK2Q1oIz/fvNS6XHVpKSJgDnE7vRxZUBn9vjJHDVelCVW0dkshKOLFsA==}
+
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
 
@@ -4656,6 +4665,9 @@ packages:
 
   csp_evaluator@1.1.5:
     resolution: {integrity: sha512-EL/iN9etCTzw/fBnp0/uj0f5BOOGvZut2mzsiiBZ/FdT6gFQCKRO/tmcKOxn5drWZ2Ndm/xBb1SI4zwWbGtmIw==}
+
+  css-mediaquery@0.1.2:
+    resolution: {integrity: sha512-COtn4EROW5dBGlE/4PiKnh6rZpAPxDeFLaEEwt4i10jpDMFt2EhQGS79QmmrO+iKCHv0PU/HrOWEhijFd1x99Q==}
 
   css.escape@1.5.1:
     resolution: {integrity: sha512-YUifsXXuknHlUsmlgyY0PKzgPOr7/FjCePfHNt0jxm83wHZi44VDMQ7/fGNkjY3/jV1MC+1CmZbaHzugyeRtpg==}
@@ -11602,6 +11614,8 @@ snapshots:
     dependencies:
       '@types/node': 22.19.17
 
+  '@types/css-mediaquery@0.1.4': {}
+
   '@types/debug@4.1.13':
     dependencies:
       '@types/ms': 2.1.0
@@ -12618,6 +12632,8 @@ snapshots:
       which: 2.0.2
 
   csp_evaluator@1.1.5: {}
+
+  css-mediaquery@0.1.2: {}
 
   css.escape@1.5.1: {}
 
