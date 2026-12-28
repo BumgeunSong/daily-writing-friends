@@ -1,4 +1,4 @@
-// 테스트 영역 법의 증적 행(변이 검증 기록, 호출 단언 사유)을 섀도로 판정한다. 순수 함수.
+// 테스트 영역 법의 증적 행(변이 검증 기록, 호출 단언 사유)을 섀도로 판정한다.
 // 증적의 존재와 형식만 본다. 변이가 단언을 제대로 겨눴는지, 사유가 타당한지는 verifier가 본다.
 // 규칙의 이유: docs/verification_system/legislation/test-quality.md
 import { isTestFile } from './classify.mjs';
@@ -14,7 +14,7 @@ export const SHADOW_FINDING = {
 };
 
 const ASSERTION = /\bexpect\s*[(.]/;
-const CALL_ASSERTION = /\.\s*(?:toHaveBeenCalled(?:Times|Once|With)?|toHaveBeenLastCalledWith|toHaveBeenNthCalledWith|toBeCalled(?:Times|With)?)\b/;
+const CALL_ASSERTION = /\.\s*(?:toHaveBeenCalled(?:Times|Once|ExactlyOnceWith|With)?|toHaveBeenLastCalledWith|toHaveBeenNthCalledWith|toBeCalled(?:Times|With)?)\b/;
 const SATISFYING_RESULTS = new Set(['통과', '해당 없음']);
 const squash = (text) => text.replace(/\s/g, '');
 

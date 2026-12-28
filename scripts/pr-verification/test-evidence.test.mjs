@@ -72,7 +72,7 @@ test('테스트 파일만 바꾼 PR에 증적 섹션이 없어도 변이 검증 
   assert.deepEqual(shadowMessages(result), [SHADOW_FINDING.NO_MUTATION_ROW]);
 });
 
-test('맥락 줄에만 있는 단언은 새로 쓴 단언이 아니다', () => {
+test('단언이 없는 추가 줄은 변이 검증 행을 요구하지 않는다', () => {
   const result = judgeWith([LOGIC_ROW], { 'apps/web/src/post/Card.test.tsx': ['const x = 1;'] });
   assert.deepEqual(result.shadowFindings, []);
 });
@@ -115,7 +115,7 @@ test('호출 단언 사유 행이 있으면 섀도 위반이 없다', () => {
 });
 
 test('호출 단언의 모든 변형을 호출 단언으로 읽는다', () => {
-  const matchers = ['toHaveBeenCalled()', 'toHaveBeenCalledTimes(1)', 'toHaveBeenCalledOnce()', 'toHaveBeenCalledWith(1)', 'toHaveBeenLastCalledWith(1)', 'toHaveBeenNthCalledWith(1, 2)'];
+  const matchers = ['toHaveBeenCalled()', 'toHaveBeenCalledTimes(1)', 'toHaveBeenCalledOnce()', 'toHaveBeenCalledWith(1)', 'toHaveBeenLastCalledWith(1)', 'toHaveBeenNthCalledWith(1, 2)', 'toHaveBeenCalledExactlyOnceWith(1)'];
   for (const matcher of matchers) {
     const result = judgeWith([LOGIC_ROW, MUTATION_ROW], { 'apps/web/src/post/Card.test.tsx': [`expect(send).${matcher};`] });
     assert.deepEqual(shadowMessages(result), [SHADOW_FINDING.NO_CALL_REASON_ROW], matcher);
