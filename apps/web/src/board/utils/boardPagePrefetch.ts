@@ -4,6 +4,7 @@ import { fetchPinnedNotices, fetchRecentPosts } from '@/post/external/post.api';
 import { buildPinnedNoticesQueryKey } from '@/post/hooks/usePinnedNotices';
 import { buildRecentPostsQueryKey, FEED_STALE_TIME_MS } from '@/post/hooks/useRecentPosts';
 import type { Post } from '@/post/model/Post';
+import { swallowError } from '@/shared/utils/swallowError';
 import { blockedByUsersQueryKey } from '@/user/utils/userQueryKeys';
 
 export interface BoardPagePrefetch {
@@ -60,5 +61,5 @@ function firstAttemptOnly<T>(started: Promise<T>, refetch: () => Promise<T>): ()
 
 /** commit/discard 이전에 실패해도 처리되지 않은 거부가 되지 않게 한다. 실패는 commit 뒤 쿼리 상태로 드러난다. */
 function settleQuietly(promise: Promise<unknown>): void {
-  promise.catch(() => undefined);
+  void swallowError(promise, '미리 보낸 요청의 실패는 commit 뒤 쿼리 상태로 드러난다');
 }
