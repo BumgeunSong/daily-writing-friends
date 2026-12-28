@@ -23,7 +23,7 @@
 
 ### 규칙별 층
 
-- 린트와 구조: 영역 정의, 규칙 세트 분리, recommended, 끄는 규칙의 이유, 끄거나 완화하는 규칙, `eslint-disable` 이유, 기준선, raw `vi` 금지, 공인 double 팩토리의 미등록 요청과 정리, `shared/ui` 테스트 금지, 부재 단언의 기다림, 조건문 금지, 수집 대조, 규칙 활성 검사, 호출 횟수 단언, 가짜 입력 타입, `ByTestId`, 약한 단언, 공유 spread, 실제 sleep, `timeout:` 상향 이유, msw 파일의 suffix, node 환경 분리.
+- 린트와 구조: 영역 정의, 규칙 세트 분리, recommended, 끄는 규칙의 이유, 끄거나 완화하는 규칙, `eslint-disable` 이유, 기준선, raw `vi` 금지, 공인 double 팩토리의 미등록 요청과 정리, `shared/ui` 테스트 금지, 부재 단언의 기다림, 조건문 금지, 수집 대조, 규칙 활성 검사, 호출 횟수 단언, 가짜 입력 타입, `ByTestId`, 약한 단언, 공유 spread, `renderHook` 감사 목록 대조, 실제 sleep, `timeout:` 상향 이유, msw 파일의 suffix, node 환경 분리.
 - PR 증적과 verifier: 변이 검증 결과, 호출 단언 사유.
 - 독립 리뷰 렌즈: 호출 단언, 입력의 가시성, 훅의 SUT, 끄는 이유의 타당성.
 - 변이 검증: 새로 쓰거나 바꾼 단언, 핵심 입력 필드를 뒤집은 테스트.
