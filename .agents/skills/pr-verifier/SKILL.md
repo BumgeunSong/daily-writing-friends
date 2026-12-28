@@ -55,8 +55,8 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 
 테스트 파일에 단언을 새로 쓰거나 바꾼 PR이 대상이다. 판정기는 행의 존재와 형식만 섀도로 본다. 질은 verifier가 본다.
 
-- 변이 검증 행: 종류 `변이 검증`, 증적 `killed N, survived N, uncovered N`. 질을 이렇게 본다.
-  - 변이가 [변이 검증 절차](../testing/references/verification.md)의 다섯 조건을 지키는가. 단언을 겨누지 않은 변이는 `killed`로 치지 않는다.
+- mutation test 행: 종류 `mutation test`, 증적 `killed N, survived N, uncovered N`. 구현 worker는 commit hook 출력에서 옮긴다. hook을 면제했다면 면제 이유가 증적 칸에 있는지 본다. 질을 이렇게 본다.
+  - 변이가 [mutation test 절차](../testing/references/verification.md)의 다섯 조건을 지키는가. 단언을 겨누지 않은 변이는 `killed`로 치지 않는다.
   - `survived`와 `uncovered`가 남았으면 처리했는가. 그대로 두었다면 `증명하지 못한 것`에 있는가.
   - 본문의 개수가 맞는가. 의심되면 변이 하나를 직접 넣어 같은 결과가 나오는지 본다.
 - 호출 단언 사유 행: 종류 `호출 단언 사유`. 사유가 사용자가 관찰할 수 없는 이유(외부 경계, 다음 단계 신호)인가. 이 단언을 화면이나 받은 요청 본문으로 바꿀 수 있으면 feedback으로 돌려보낸다.
@@ -86,7 +86,7 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 
 - 걸린 종류마다 한 행 이상이다. 열은 변경 종류, 케이스, 검증 환경, 결과, 증적이다. 케이스 칸에는 상태를 명확한 말로 쓴다.
 - 결과는 `통과`, `실패`, `해당 없음`, `생략`이다. 뒤 둘은 증적 칸에 사유 한 줄이 필수다.
-- 테스트 파일에 단언을 새로 쓰거나 바꾼 PR은 `변이 검증` 행을, 호출 단언이 있으면 `호출 단언 사유` 행을 더한다. 형식은 [PR 검증 법](../../../docs/pr-verification-law.md)에 있다.
+- 테스트 파일에 단언을 새로 쓰거나 바꾼 PR은 `mutation test` 행을, 호출 단언이 있으면 `호출 단언 사유` 행을 더한다. 형식은 [PR 검증 법](../../../docs/pr-verification-law.md)에 있다.
 - `## 증적`은 `### 1. 검증`, `### 2. 독립 리뷰`, `### 3. 증명하지 못한 것` 순서다. 번호와 순서를 바꾸지 않는다.
 - `### 1. 검증` 표 아래에 `검증 SHA:`와 컨벤션 요약 줄을 둔다. 검증 SHA는 7자 이상이고 PR head와 같아야 한다.
 - `### 2. 독립 리뷰`는 구현 worker가 쓴다. 표가 없거나 검토 SHA가 head와 다르면 구현 worker에게 feedback으로 돌려보낸다. 이유는 리뷰를 verifier가 대신하면 독립이 아니기 때문이다.

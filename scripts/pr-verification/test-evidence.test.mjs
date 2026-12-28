@@ -52,27 +52,27 @@ test('추가된 줄만 읽는 파서는 맥락 줄을 뺀다', () => {
   assert.deepEqual(parseChangedLines(diff), { 'a.test.ts': ['expect(old).toBe(1);', 'expect(next).toBe(2);'] });
 });
 
-test('단언을 새로 쓰고 변이 검증 행이 있으면 섀도 위반이 없다', () => {
+test('단언을 새로 쓰고 mutation test 행이 있으면 섀도 위반이 없다', () => {
   const result = judgeWith([LOGIC_ROW, MUTATION_ROW], NEW_ASSERTION);
   assert.deepEqual(result.shadowFindings, []);
   assert.equal(result.shadowChecked, true);
   assert.equal(result.status, 'pass');
 });
 
-test('단언을 새로 썼는데 변이 검증 행이 없으면 섀도 위반이고 판정은 그대로 통과다', () => {
+test('단언을 새로 썼는데 mutation test 행이 없으면 섀도 위반이고 판정은 그대로 통과다', () => {
   const result = judgeWith([LOGIC_ROW], NEW_ASSERTION);
   assert.deepEqual(shadowMessages(result), [SHADOW_FINDING.NO_MUTATION_ROW]);
   assert.equal(result.status, 'pass');
   assert.deepEqual(result.findings, []);
 });
 
-test('테스트 파일만 바꾼 PR에 증적 섹션이 없어도 변이 검증 행이 없다고 섀도로 알린다', () => {
+test('테스트 파일만 바꾼 PR에 증적 섹션이 없어도 mutation test 행이 없다고 섀도로 알린다', () => {
   const result = judge({ body: '', headSha: HEAD, files: TEST_FILES, addedLines: NEW_ASSERTION });
   assert.equal(result.status, 'pass');
   assert.deepEqual(shadowMessages(result), [SHADOW_FINDING.NO_MUTATION_ROW]);
 });
 
-test('단언이 없는 추가 줄은 변이 검증 행을 요구하지 않는다', () => {
+test('단언이 없는 추가 줄은 mutation test 행을 요구하지 않는다', () => {
   const result = judgeWith([LOGIC_ROW], { 'apps/web/src/post/Card.test.tsx': ['const x = 1;'] });
   assert.deepEqual(result.shadowFindings, []);
 });
@@ -82,7 +82,7 @@ test('프로덕션 파일의 expect 줄은 단언으로 세지 않는다', () =>
   assert.deepEqual(result.shadowFindings, []);
 });
 
-test('변이 검증 증적에 세 상태의 개수가 모두 없으면 섀도 위반이다', () => {
+test('mutation test 증적에 세 상태의 개수가 모두 없으면 섀도 위반이다', () => {
   const evidences = ['killed 3, survived 0', 'killed, survived, uncovered', 'Tests 3 passed', 'killed 3 survived 0 uncovered'];
   for (const evidence of evidences) {
     const row = `| ${MUTATION_KIND} | 카드 제목 단언 | 로컬 vitest | 통과 | ${evidence} |`;
@@ -90,17 +90,17 @@ test('변이 검증 증적에 세 상태의 개수가 모두 없으면 섀도 �
   }
 });
 
-test('변이 검증이 해당 없음이면 사유가 있는 행으로 인정한다', () => {
+test('mutation test이 해당 없음이면 사유가 있는 행으로 인정한다', () => {
   const row = `| ${MUTATION_KIND} | 단언 변경 없음 | 로컬 | 해당 없음 | 이름만 바꾸고 단언은 그대로다 |`;
   assert.deepEqual(judgeWith([LOGIC_ROW, row], NEW_ASSERTION).shadowFindings, []);
 });
 
-test('변이 검증이 실패나 생략이면 행으로 인정하지 않는다', () => {
+test('mutation test이 실패나 생략이면 행으로 인정하지 않는다', () => {
   const row = `| ${MUTATION_KIND} | 카드 제목 단언 | 로컬 | 생략 | 시간이 없다 |`;
   assert.deepEqual(shadowMessages(judgeWith([LOGIC_ROW, row], NEW_ASSERTION)), [SHADOW_FINDING.NO_MUTATION_ROW]);
 });
 
-test('접힌 details 안의 변이 검증 행은 없는 행이다', () => {
+test('접힌 details 안의 mutation test 행은 없는 행이다', () => {
   const folded = `<details>\n<summary>변이</summary>\n\n${MUTATION_ROW}\n\n</details>`;
   const result = judge({ body: body(LOGIC_ROW).replace('\n검증 SHA', `\n${folded}\n검증 SHA`), headSha: HEAD, files: LOGIC_AND_TEST_FILES, addedLines: NEW_ASSERTION });
   assert.deepEqual(shadowMessages(result), [SHADOW_FINDING.NO_MUTATION_ROW]);
