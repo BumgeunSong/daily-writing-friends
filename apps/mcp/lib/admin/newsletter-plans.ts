@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withConsentRequestDefaults } from '../newsletter/consent-request-copy';
 import {
   defaultCampaignKey,
   hasVisibleBody,
@@ -22,8 +23,9 @@ export const DEFAULT_SEND_LIMIT = 20;
 
 export interface NewsletterArgs {
   kind: NewsletterKind;
-  subject: string;
-  bodyHtml: string;
+  /** 재동의 요청에서만 생략할 수 있다. 둘 다 생략하면 확정 문구를 쓴다. */
+  subject?: string;
+  bodyHtml?: string;
   /** 이 캠페인 대기열의 총 인원 상한. 최근 활동한 사람부터 채운다. 같은 키로 더 큰 값을 주면 모자란 만큼만 더한다. */
   limit: number;
   /** 같은 키로 다시 부르면 새로 들어갈 사람만 더한다. 없으면 종류, 제목, 본문으로 정한다. */
@@ -47,7 +49,8 @@ function dbFailure(what: string, error: { message: string; code?: string }): Use
   return new UserError(`${what}: ${error.message}`, error.code);
 }
 
-function render(args: Pick<NewsletterArgs, 'kind' | 'subject' | 'bodyHtml'>): RenderedMail {
+function render(input: Pick<NewsletterArgs, 'kind' | 'subject' | 'bodyHtml'>): RenderedMail {
+  const args = withConsentRequestDefaults(input);
   if (/[\r\n]/.test(args.subject)) throw new UserError('제목에 줄바꿈을 넣을 수 없습니다.');
   if (!args.subject.trim()) throw new UserError('제목이 비어 있습니다.');
   if (!hasVisibleBody(args.bodyHtml)) throw new UserError('본문에 남는 글자가 없습니다. 허용되지 않은 태그만 있으면 모두 지워집니다.');

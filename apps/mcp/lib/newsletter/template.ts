@@ -79,11 +79,12 @@ const FONT = "-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans 
  * 푸터는 이 함수가 붙이므로 admin 이 빠뜨릴 수 없다. 메일 클라이언트 호환을 위해 표 레이아웃과 인라인 스타일을 쓴다.
  */
 export function renderMail(
-  input: { kind: NewsletterKind; subject: string; bodyHtml: string },
+  input: { kind: NewsletterKind; subject: string; bodyHtml: string; /** 동의 버튼 아래에 놓는 본문. 동의 요청에서만 쓴다. */ afterButtonHtml?: string },
   config: TemplateConfig
 ): RenderedMail {
   const subject = buildSubject(input.subject, config);
   const body = toMailBody(input.bodyHtml, config);
+  const afterButton = input.kind === 'consent_request' && input.afterButtonHtml ? toMailBody(input.afterButtonHtml, config) : null;
   const avatarUrl = `${config.appUrl}${AVATAR_PATH}`;
 
   const consentButton =
@@ -101,6 +102,7 @@ export function renderMail(
     `<tr><td style="padding:24px 28px 8px 28px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px;"><img src="${escapeHtml(avatarUrl)}" width="40" height="40" alt="" style="display:block;border-radius:20px;"></td><td style="font-size:16px;font-weight:700;color:#18181b;">${SENDER_NAME}</td></tr></table></td></tr>`,
     `<tr><td style="padding:16px 28px 8px 28px;font-size:16px;line-height:1.7;color:#18181b;">${body.html}</td></tr>`,
     consentButton ? `<tr><td style="padding:0 28px;"><table role="presentation" cellpadding="0" cellspacing="0">${consentButton}</table></td></tr>` : '',
+    afterButton ? `<tr><td style="padding:0 28px 8px 28px;font-size:16px;line-height:1.7;color:#18181b;">${afterButton.html}</td></tr>` : '',
     '<tr><td style="padding:20px 28px 28px 28px;border-top:1px solid #e4e4e7;font-size:12px;line-height:1.6;color:#71717a;">',
     '매글프 회원이라 보내 드려요.<br>',
     `더 이상 받고 싶지 않다면 <a href="${UNSUBSCRIBE_URL_PLACEHOLDER}" style="color:#71717a;text-decoration:underline;">수신 거부</a>를 눌러 주세요.<br>`,
@@ -114,6 +116,7 @@ export function renderMail(
     '',
     htmlToPlainText(body.html),
     ...(input.kind === 'consent_request' ? ['', `${CONSENT_BUTTON_LABEL}: ${CONSENT_URL_PLACEHOLDER}`] : []),
+    ...(afterButton ? ['', htmlToPlainText(afterButton.html)] : []),
     '',
     '--',
     '매글프 회원이라 보내 드려요.',
@@ -121,7 +124,7 @@ export function renderMail(
     config.operatorInfo,
   ].join('\n');
 
-  return { subject, html, text, bodyChanged: body.changed };
+  return { subject, html, text, bodyChanged: body.changed || Boolean(afterButton?.changed) };
 }
 
 export function hasVisibleBody(bodyHtml: string): boolean {
