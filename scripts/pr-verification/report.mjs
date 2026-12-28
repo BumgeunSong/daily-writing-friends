@@ -30,8 +30,12 @@ export function renderReport(result, { shadow = true } = {}) {
     out.push('');
   }
   if (result.shadowFindings.length) {
-    out.push('섀도 판정(테스트 영역 법의 증적 행, 판정에 영향 없음):');
+    out.push('섀도 판정(테스트 영역 법의 증적 행과 commit trailer, 판정에 영향 없음):');
     for (const f of result.shadowFindings) out.push(`- [${f.kind}] ${f.message}`);
+    out.push('');
+  }
+  if (result.status !== 'exempt' && !result.commitsChecked) {
+    out.push('commit trailer 판정 안 함: commit 목록을 받지 못함');
     out.push('');
   }
   if (result.omissions.length) {

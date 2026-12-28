@@ -26,6 +26,8 @@ jobs:
     continue-on-error: true # fail-open
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # commit trailer 판정에 PR의 commit 이력이 필요하다
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -36,6 +38,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           REPORT_PATH: ${{ runner.temp }}/report.md
         run: |
           gh api --paginate "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --jq '.[].filename' > "$RUNNER_TEMP/files.txt"
@@ -44,7 +47,12 @@ jobs:
             echo "::warning::PR diff를 받지 못해 네이티브 OS 판정을 건너뜀"
             rm -f "$RUNNER_TEMP/pr.diff"
           }
-          node scripts/pr-verification/run.mjs "$RUNNER_TEMP/files.txt" "$RUNNER_TEMP/pr.diff"
+          # commit 목록을 못 만들면 파일을 지운다. run.mjs가 리포트에 `commit trailer 판정 안 함`을 적는다.
+          node scripts/pr-verification/read-commits.mjs "origin/${BASE_REF}" "$HEAD_SHA" > "$RUNNER_TEMP/commits.json" || {
+            echo "::warning::commit 목록을 만들지 못해 trailer 판정을 건너뜀"
+            rm -f "$RUNNER_TEMP/commits.json"
+          }
+          node scripts/pr-verification/run.mjs "$RUNNER_TEMP/files.txt" "$RUNNER_TEMP/pr.diff" "$RUNNER_TEMP/commits.json"
       - name: Upsert comment
         continue-on-error: true
         env:

@@ -163,7 +163,7 @@ test('옛 형식 본문에는 섀도 판정을 하지 않는다', () => {
 test('리포트에 섀도 판정을 따로 적고 헤더 판정은 그대로다', () => {
   const report = renderReport(judgeWith([LOGIC_ROW], NEW_ASSERTION));
   assert.match(report, /### 검증 판정: 통과/);
-  assert.match(report, /섀도 판정\(테스트 영역 법의 증적 행, 판정에 영향 없음\):/);
+  assert.match(report, /섀도 판정\(테스트 영역 법의 증적 행과 commit trailer, 판정에 영향 없음\):/);
   assert.match(report, new RegExp(`\\[${MUTATION_KIND}\\] ${SHADOW_FINDING.NO_MUTATION_ROW.slice(0, 20)}`));
 });
 
