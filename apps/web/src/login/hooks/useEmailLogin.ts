@@ -1,6 +1,12 @@
 import { useState, useCallback } from 'react';
 
 import { signInWithEmail } from '@/shared/auth/supabaseAuth';
+import {
+  LOGIN_METHODS,
+  toLoginFailureReason,
+  trackLoginFailed,
+  trackLoginStarted,
+} from '@/shared/lib/joinFunnelAnalytics';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
 
 export function mapAuthErrorToKorean(err: unknown): string {
@@ -21,12 +27,14 @@ export function useEmailLogin(): UseEmailLoginReturn {
   const [error, setError] = useState<Error | null>(null);
 
   const handleLogin = useCallback(async (email: string, password: string, returnTo?: string) => {
+    trackLoginStarted({ method: LOGIN_METHODS.EMAIL });
     try {
       setIsLoading(true);
       setError(null);
       if (returnTo) sessionStore.set(SESSION_KEYS.RETURN_TO, returnTo);
       await signInWithEmail(email, password);
     } catch (err) {
+      trackLoginFailed({ method: LOGIN_METHODS.EMAIL, reason: toLoginFailureReason(err) });
       setError(new Error(mapAuthErrorToKorean(err)));
     } finally {
       setIsLoading(false);

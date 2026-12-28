@@ -2,7 +2,15 @@ import { render, screen } from '@testing-library/react';
 import { toast } from 'sonner';
 import { Toaster } from '@/shared/ui/sonner';
 import { describe, expect, it } from 'vitest';
-import { fakeClock, fakeEnv, fakeIntersectionObserver, fakeViewport, respondOnlyTo } from '.';
+import {
+  fakeClock,
+  fakeEnv,
+  fakeIntersectionObserver,
+  fakeStorage,
+  fakeUserAgent,
+  fakeViewport,
+  respondOnlyTo,
+} from '.';
 
 describe('respondOnlyTo', () => {
   const sink: string[] = [];
@@ -46,12 +54,41 @@ describe('fakeClock', () => {
   });
 });
 
-
 describe('fakeEnv', () => {
   fakeEnv({ DEV: false });
 
   it('환경 값을 바꾼다', () => {
     expect(import.meta.env.DEV).toBe(false);
+  });
+});
+
+describe('fakeStorage', () => {
+  fakeStorage({ get: 'throw', set: 'throw', remove: 'throw' });
+
+  it('선언한 연산만큼 저장소가 던진다', () => {
+    expect(() => window.localStorage.getItem('k')).toThrow('storage get failed');
+    expect(() => window.localStorage.setItem('k', 'v')).toThrow('storage set failed');
+    expect(() => window.localStorage.removeItem('k')).toThrow('storage remove failed');
+    expect(() => window.sessionStorage.getItem('k')).toThrow('storage get failed');
+  });
+});
+
+describe('fakeStorage 키 지정', () => {
+  fakeStorage({ set: 'throw', keys: ['failing'] });
+
+  it('지정한 키만 실패하고 다른 키는 저장된다', () => {
+    expect(() => window.localStorage.setItem('failing', 'v')).toThrow('storage set failed');
+    window.localStorage.setItem('ok', 'v');
+    expect(window.localStorage.getItem('ok')).toBe('v');
+    window.localStorage.removeItem('ok');
+  });
+});
+
+describe('fakeUserAgent', () => {
+  fakeUserAgent({ userAgent: 'Mozilla/5.0 KAKAOTALK 10.0' });
+
+  it('선언한 user agent를 읽는다', () => {
+    expect(window.navigator.userAgent).toBe('Mozilla/5.0 KAKAOTALK 10.0');
   });
 });
 

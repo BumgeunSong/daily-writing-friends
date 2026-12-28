@@ -1,6 +1,7 @@
 import type { AuthChangeEvent } from '@supabase/supabase-js';
 import type { AuthUser } from '@/shared/auth/authTypes';
 import { identifyUser, resetAnalytics } from '@/shared/lib/analytics';
+import { clearJoinFunnelEntry } from '@/shared/lib/joinFunnelAnalytics';
 
 /**
  * 인증 상태 변화를 분석 식별자에 반영한다.
@@ -17,5 +18,6 @@ export const syncAuthAnalytics = (
   }
   if (event === 'SIGNED_OUT') {
     resetAnalytics();
+    clearJoinFunnelEntry();
   }
 };
