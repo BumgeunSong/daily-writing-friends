@@ -40,9 +40,10 @@ const UNPROVEN_HEADING = /^###\s+(?:\d+\.\s*)?증명하지 못한 것\s*$/m;
 const UNPROVEN_LINE = /^\s*[-*]?\s*증명하지 못한 것\s*:/m;
 const SHA_LINE = /^\s*[-*]?\s*검증 SHA\s*:\s*`?([0-9a-fA-F]{7,40})`?\s*$/m;
 const VERIFICATION_HEADING = /^###\s+(?:\d+\.\s*)?검증\s*$/;
-const SUBSECTION_HEADING = /^#{2,3}\s/;
+const SUBSECTION_HEADING = /^###\s/;
 export const MAX_BODY_LINES = 30;
 const COLUMN_BY_HEADER = { '변경 종류': 'kind', '케이스': 'case', '검증 환경': 'env', '결과': 'result', '검증 SHA': 'sha', '증적': 'evidence' };
+const SEPARATOR_CELL = /^:?-{2,}:?$/;
 const DEVICE_LINE = /^\s*[-*]?\s*실기기 수동 확인 필요\s*:\s*\S/m;
 
 /**
@@ -97,7 +98,7 @@ export function parseRows(section) {
   for (const line of section.split('\n')) {
     if (!line.trim().startsWith('|')) continue;
     const cells = splitRow(line);
-    if (/^:?-{2,}:?$/.test(cells[0] ?? '')) continue;
+    if (SEPARATOR_CELL.test(cells[0] ?? '')) continue;
     if (!columns) {
       if (clean(cells[0]) === '변경 종류') columns = cells.map((c) => COLUMN_BY_HEADER[clean(c)] ?? null);
       continue;
@@ -121,18 +122,29 @@ function normalizeKind(raw) {
   return KINDS.find((kind) => squash(kind) === squash(clean(raw))) ?? clean(raw);
 }
 
-/** 새 형식의 검증 표 후보: `### 1. 검증` 아래 첫 표만 취한다. 접힌 판정표는 검증 표가 아니다. */
+/** 새 형식의 검증 표: `### 1. 검증` 아래 첫 표. 소제목 없는 평문 `## 증적`은 섹션 첫 표다. 접힌 판정표는 검증 표가 아니다. */
 function verificationTable(section) {
   const lines = stripDetails(section).split(/\r?\n/);
-  const start = lines.findIndex((l) => VERIFICATION_HEADING.test(l));
-  if (start === -1) return '';
-  const next = lines.findIndex((l, i) => i > start && SUBSECTION_HEADING.test(l));
+  const heading = lines.findIndex((l) => VERIFICATION_HEADING.test(l));
+  const from = heading === -1 ? 0 : heading + 1;
+  const next = heading === -1 ? -1 : lines.findIndex((l, i) => i >= from && SUBSECTION_HEADING.test(l));
   const table = [];
-  for (const line of lines.slice(start + 1, next === -1 ? undefined : next)) {
-    if (line.trim().startsWith('|')) table.push(line);
-    else if (table.length) break;
+  for (let i = from; i < (next === -1 ? lines.length : next); i++) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    if (!line.trim().startsWith('|')) {
+      if (table.length) break;
+      continue;
+    }
+    if (table.length && isTableSeparator(lines[i + 1])) break;
+    table.push(line);
   }
   return table.join('\n');
+}
+
+function isTableSeparator(line) {
+  if (!line?.trim().startsWith('|')) return false;
+  return SEPARATOR_CELL.test(splitRow(line)[0] ?? '');
 }
 
 /** `<details>` 블록과 빈 줄을 뺀 본문 줄 수. 접힌 판정표와 로그는 읽는 부담이 아니라서 센다고 하지 않는다. */

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyFile, classifyPr } from './classify.mjs';
 import { judge, FINDING } from './judge.mjs';
+import { stripDetails } from './markdown.mjs';
 import { renderReport } from './report.mjs';
 
 const HEAD = 'abcdef1234567890abcdef1234567890abcdef12';
@@ -291,30 +292,7 @@ test('재량 판단: 표기 없는 네이티브 OS 행은 목록 밖 PR에서 �
   assert.deepEqual(r.discretions, []);
 });
 
-test('새 형식: details 안 열 3개 컨벤션 판정표를 검증 표 행으로 읽지 않는다', () => {
-  const body = `## 왜 했는지
-- 판정기가 접힌 판정표를 검증 표로 읽었다.
-
-## 증적
-### 1. 검증
-| 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 |
-|---|---|---|---|---|
-| UI | 카드 | 로컬 | 통과 | ![390](u) |
-
-검증 SHA: abcdef1
-컨벤션 2개 중 통과 2, 대상 없음 0, 위반 0, 기준선 23→23
-
-<details>
-<summary>컨벤션 규칙별 판정표</summary>
-
-| 규칙 | 판정 | 근거 |
-|---|---|---|
-| 구조 | 통과 | 경로가 맞다 |
-| 이름 | 통과 | 이름이 맞다 |
-
-</details>
-
-### 2. 독립 리뷰
+const REVIEW_TAIL = `### 2. 독립 리뷰
 | 렌즈 | 발견 | 처리 |
 |---|---|---|
 | 동작 불변 | 없음 | - |
@@ -328,17 +306,41 @@ test('새 형식: details 안 열 3개 컨벤션 판정표를 검증 표 행으�
 ### 3. 증명하지 못한 것
 - 없음
 `;
+const newFormatBody = (why, verification, extra = '') => `## 왜 했는지
+${why}
+
+## 증적
+${verification}
+
+검증 SHA: abcdef1
+컨벤션 2개 중 통과 2, 대상 없음 0, 위반 0, 기준선 23→23
+
+${extra}
+${REVIEW_TAIL}`;
+const VERIFICATION_TABLE = `| 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 |
+|---|---|---|---|---|
+| UI | 카드 | 로컬 | 통과 | ![390](u) |`;
+
+test('새 형식: details 안 열 3개 컨벤션 판정표를 검증 표 행으로 읽지 않는다', () => {
+  const body = newFormatBody('- 판정기가 접힌 판정표를 검증 표로 읽었다.', `### 1. 검증
+${VERIFICATION_TABLE}`, `<details>
+<summary>컨벤션 규칙별 판정표</summary>
+
+| 규칙 | 판정 | 근거 |
+|---|---|---|
+| 구조 | 통과 | 경로가 맞다 |
+| 이름 | 통과 | 이름이 맞다 |
+
+</details>`);
   const r = judge({ body, headSha: HEAD, files: UI_FILES });
   assert.deepEqual(r.findings, []);
   assert.deepEqual(r.rows.map((row) => row.kind), ['UI']);
 });
 
 test('새 형식: 검증 표는 검증 소제목 아래 첫 표만 읽는다', () => {
-  const body = `## 왜 했는지
-- 판정기가 details 표와 두 번째 표까지 읽었다.
-
-## 증적
-### 1. 검증
+  const body = newFormatBody(
+    '- 판정기가 details 표와 두 번째 표까지 읽었다.',
+    `### 1. 검증
 
 <details>
 <summary>로그</summary>
@@ -349,16 +351,81 @@ test('새 형식: 검증 표는 검증 소제목 아래 첫 표만 읽는다', (
 
 </details>
 
+${VERIFICATION_TABLE}`,
+    `| 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 |
+|---|---|---|---|---|
+| 로직 | 표 뒤 표 | 로컬 | 통과 | x |`,
+  );
+  const r = judge({ body, headSha: HEAD, files: UI_FILES });
+  assert.deepEqual(r.findings, []);
+  assert.deepEqual(r.rows.map((row) => row.kind), ['UI']);
+});
+
+test('새 형식: 검증 표 뒤 빈 줄 다음의 실패 행도 읽는다', () => {
+  const body = newFormatBody(
+    '- 표 뒤 빈 줄에 실패 행이 숨었다.',
+    `### 1. 검증
+${VERIFICATION_TABLE}
+
+| UI | 빈 줄 뒤 | 로컬 | 실패 | x |`,
+  );
+  const r = judge({ body, headSha: HEAD, files: UI_FILES });
+  assert.equal(r.status, 'fail');
+  assert.ok(messages(r).includes(FINDING.FAILED));
+});
+
+test('새 형식: 증적 칸 안 details를 걷어 내지 않는다', () => {
+  const body = newFormatBody(
+    '- 증적 칸에 접힌 details를 쓴 PR이 통과해야 한다.',
+    `### 1. 검증
 | 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 |
 |---|---|---|---|---|
-| UI | 카드 | 로컬 | 통과 | ![390](u) |
+| UI | 카드 | 로컬 | 통과 | <details><summary>x</summary>l</details> |`,
+  );
+  const r = judge({ body, headSha: HEAD, files: UI_FILES });
+  assert.equal(r.status, 'pass');
+  assert.deepEqual(r.findings, []);
+});
+
+test('새 형식: 소제목 없는 평문 ## 증적 표도 읽는다', () => {
+  const body = newFormatBody(
+    '- 평문 \`## 증적\` 바로 아래 표를 쓰는 PR이 있다.',
+    VERIFICATION_TABLE,
+  );
+  const r = judge({ body, headSha: HEAD, files: UI_FILES });
+  assert.equal(r.status, 'pass');
+  assert.deepEqual(r.findings, []);
+  assert.deepEqual(r.rows.map((row) => row.kind), ['UI']);
+});
+
+test('새 형식: 빈 줄 다음 다른 헤더의 표는 검증 표로 합치지 않는다', () => {
+  const body = newFormatBody(
+    '- 검증 표 뒤에 컨벤션 판정표가 이어진다.',
+    `### 1. 검증
+${VERIFICATION_TABLE}
+
+| 규칙 | 판정 | 근거 |
+|---|---|---|
+| 구조 | 통과 | 경로가 맞다 |`,
+  );
+  const r = judge({ body, headSha: HEAD, files: UI_FILES });
+  assert.equal(r.status, 'pass');
+  assert.deepEqual(r.rows.map((row) => row.kind), ['UI']);
+});
+
+test('새 형식: 검증 소제목 아래 표가 없으면 뒤 소제목의 표를 읽지 않는다', () => {
+  const body = `## 왜 했는지
+- 검증 표가 빠졌다.
+
+## 증적
+### 1. 검증
+### 부록
+| 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 |
+|---|---|---|---|---|
+| UI | 뒤 소제목 표 | 로컬 | 통과 | ![390](u) |
 
 검증 SHA: abcdef1
 컨벤션 2개 중 통과 2, 대상 없음 0, 위반 0, 기준선 23→23
-
-| 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 |
-|---|---|---|---|---|
-| 로직 | 표 뒤 표 | 로컬 | 통과 | x |
 
 ### 2. 독립 리뷰
 | 렌즈 | 발견 | 처리 |
@@ -375,6 +442,44 @@ test('새 형식: 검증 표는 검증 소제목 아래 첫 표만 읽는다', (
 - 없음
 `;
   const r = judge({ body, headSha: HEAD, files: UI_FILES });
-  assert.deepEqual(r.findings, []);
+  assert.ok(messages(r).includes(FINDING.NO_TABLE));
+  assert.deepEqual(r.rows, []);
+});
+
+test('새 형식: 번호 없는 검증 소제목도 읽는다', () => {
+  const body = newFormatBody('- 번호를 빼고 쓴 소제목이다.', `### 검증\n${VERIFICATION_TABLE}`);
+  const r = judge({ body, headSha: HEAD, files: UI_FILES });
+  assert.equal(r.status, 'pass');
   assert.deepEqual(r.rows.map((row) => row.kind), ['UI']);
+});
+
+test('새 형식: 소제목 번호가 어긋나거나 다른 소제목이 앞에 있어도 첫 표를 읽는다', () => {
+  const typo = judge({ body: newFormatBody('- 번호 오타.', `### 1) 검증\n${VERIFICATION_TABLE}`), headSha: HEAD, files: UI_FILES });
+  assert.equal(typo.status, 'pass');
+  assert.deepEqual(typo.rows.map((row) => row.kind), ['UI']);
+  const plain = judge({ body: newFormatBody('- 다른 소제목.', `### 참고\n${VERIFICATION_TABLE}`), headSha: HEAD, files: UI_FILES });
+  assert.equal(plain.status, 'pass');
+  assert.deepEqual(plain.rows.map((row) => row.kind), ['UI']);
+});
+
+test('새 형식: 표 행이 본문 끝이어도 판정기가 던지지 않는다', () => {
+  const body = `## 증적
+### 1. 검증
+| 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 |
+|---|---|---|---|---|
+| UI | 카드 | 로컬 | 통과 | ![390](u) |`;
+  const r = judge({ body, headSha: HEAD, files: UI_FILES });
+  assert.equal(r.status, 'fail');
+  assert.ok(messages(r).includes(FINDING.NO_UNPROVEN));
+});
+
+test('stripDetails: 표 행 셀 안 한 줄 details만 남기고 나머지는 걷는다', () => {
+  assert.equal(stripDetails('a\n<details>\nx\n</details>\nb'), 'a\n\nb');
+  assert.equal(stripDetails('- <details>\n- x\n</details>\nok'), '- \nok');
+  assert.equal(stripDetails('| UI | c | e | 통과 | <details><summary>x</summary>l</details> |'), '| UI | c | e | 통과 | <details><summary>x</summary>l</details> |');
+  assert.equal(stripDetails('| UI | c | e | 통과 | <details>\nlog\n</details> |\nok'), '| UI | c | e | 통과 |  |\nok');
+  assert.equal(stripDetails('<details>x</details>\nok'), '\nok');
+  assert.equal(stripDetails('<details>\nunclosed'), '<details>\nunclosed');
+  assert.equal(stripDetails('<details>\na\n</details>\nok\n<details>\nb\n</details>'), '\nok\n');
+  assert.equal(stripDetails('| UI | c | e | 통과 | <details><summary>x</summary>l</details> |\n<details>\nlog\n</details>\nok'), '| UI | c | e | 통과 | <details><summary>x</summary>l</details> |\n\nok');
 });
