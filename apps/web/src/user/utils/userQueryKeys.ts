@@ -9,3 +9,6 @@
  */
 export const userQueryKey = (uid: string | null | undefined) =>
   ['user', uid] as const;
+
+export const blockedByUsersQueryKey = (uid: string | null | undefined) =>
+  ['blockedByUsers', uid] as const;

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { PenSquare } from 'lucide-react';
 import { useEffect, useRef, useCallback } from 'react';
 import { useInView } from 'react-intersection-observer';
+import { BOARD_FEED_PAGE_SIZE } from '@/board/utils/boardFeedConfig';
 import { useNavigate } from '@/shared/navigation';
 import PostCard from '@/post/components/PostCard';
 import { useBatchPostCardData, type PostCardPrefetchedData } from '@/post/hooks/useBatchPostCardData';
@@ -17,7 +18,6 @@ import { Button } from '@/shared/ui/button';
 import PostCardSkeleton from '@/shared/ui/PostCardSkeleton';
 import type React from 'react';
 
-const POSTS_PER_PAGE = 7;
 const LOADING_SKELETON_COUNT = 5;
 const ENTER_STAGGER_STEP_MS = 40;
 const ENTER_STAGGER_MAX_DELAY_MS = 200;
@@ -149,7 +149,7 @@ function useRecentPostCardEntries(boardId: string) {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useRecentPosts(boardId, POSTS_PER_PAGE);
+  } = useRecentPosts(boardId, BOARD_FEED_PAGE_SIZE);
 
   const {
     data: pinnedNotices,

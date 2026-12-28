@@ -4,6 +4,9 @@ import type { Post } from '@/post/model/Post';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { useBlockedByUsers } from '@/user/hooks/useBlockedByUsers';
 
+/** 게시판 피드 쿼리의 신선도. 로더 prefetch도 같은 값을 써서 화면이 받은 결과를 바로 쓴다. */
+export const FEED_STALE_TIME_MS = 1000 * 30;
+
 /**
  * QueryKey for the recent-posts infinite query. Co-located with the hook so
  * `invalidatePostCaches` and any future cache reader stays in lock-step.
@@ -49,7 +52,7 @@ export const useRecentPosts = (
                 feature: 'board-view',
                 boardId,
             },
-            staleTime: 1000 * 30,
+            staleTime: FEED_STALE_TIME_MS,
             cacheTime: 1000 * 60 * 5,
             refetchOnWindowFocus: true,
         }

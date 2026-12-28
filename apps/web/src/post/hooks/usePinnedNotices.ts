@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchPinnedNotices } from '@/post/external/post.api';
+import { FEED_STALE_TIME_MS } from '@/post/hooks/useRecentPosts';
 import { useAuth } from '@/shared/hooks/useAuth';
 
 /** 게시판에 pin된 공지 목록의 queryKey. 'posts' 접두사라 게시판 새로고침 시 함께 무효화된다. */
@@ -13,7 +14,7 @@ export const usePinnedNotices = (boardId: string) => {
   return useQuery(buildPinnedNoticesQueryKey(boardId), () => fetchPinnedNotices(boardId), {
     enabled: !!boardId && !!currentUser?.uid,
     meta: { errorContext: 'Loading pinned notices', feature: 'board-view', boardId },
-    staleTime: 1000 * 30,
+    staleTime: FEED_STALE_TIME_MS,
     cacheTime: 1000 * 60 * 5,
     refetchOnWindowFocus: true,
   });

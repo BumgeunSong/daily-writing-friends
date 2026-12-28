@@ -9,6 +9,7 @@ import { queryClient } from '@/shared/lib/queryClient';
 import { getCurrentUser } from '@/shared/utils/authUtils';
 import { fetchUser } from '@/user/external/user.api';
 import { userQueryKey } from '@/user/utils/userQueryKeys';
+import { startBoardPagePrefetch } from '../utils/boardPagePrefetch';
 import {
   buildMissingBoardIdResponse,
   buildSignedOutRedirect,
@@ -35,6 +36,9 @@ export async function boardLoader({ params }: LoaderFunctionArgs) {
           throw buildSignedOutRedirect();
         }
 
+        // 접근 검사와 같은 시각에 피드 요청을 시작한다. 결과는 검사를 통과한 뒤에만 캐시에 연결한다.
+        const prefetch = startBoardPagePrefetch(queryClient, boardId, user.uid);
+
         const userData = await Sentry.startSpan({ name: 'fetchUser', op: 'db.query' }, () =>
           queryClient.ensureQueryData({
             queryKey: userQueryKey(user.uid),
@@ -43,7 +47,11 @@ export async function boardLoader({ params }: LoaderFunctionArgs) {
         );
 
         const denial = checkBoardAccess(userData, boardId);
-        if (denial) throw buildAccessDenialResponse(denial);
+        if (denial) {
+          prefetch.discard();
+          throw buildAccessDenialResponse(denial);
+        }
+        prefetch.commit();
 
         return { boardId };
       },
