@@ -17,10 +17,10 @@ import type React from 'react';
  *   writing FAB conventions (`rounded-full`, `reading-shadow`, hover-scale).
  */
 interface PreviewJoinCTAProps {
-  isLoggedIn?: boolean;
+  isLoggedIn: boolean;
 }
 
-export const PreviewJoinCTA: React.FC<PreviewJoinCTAProps> = ({ isLoggedIn = false }) => {
+export const PreviewJoinCTA: React.FC<PreviewJoinCTAProps> = ({ isLoggedIn }) => {
   const navigate = useNavigate();
   const goToJoin = () => {
     trackJoinCtaClicked({ cta: JOIN_CTA_SOURCES.PREVIEW_JOIN, isLoggedIn });

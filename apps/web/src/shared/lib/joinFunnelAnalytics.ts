@@ -23,12 +23,6 @@ export const JOIN_FUNNEL_PROPERTY_KEYS = {
   UTM_CAMPAIGN: 'utm_campaign',
 } as const;
 
-export type JoinFunnelPropertyKey =
-  (typeof JOIN_FUNNEL_PROPERTY_KEYS)[keyof typeof JOIN_FUNNEL_PROPERTY_KEYS];
-
-export const JOIN_FUNNEL_PROPERTY_KEY_LIST: readonly JoinFunnelPropertyKey[] =
-  Object.values(JOIN_FUNNEL_PROPERTY_KEYS);
-
 export const JOIN_VIEW_SOURCES = {
   JOIN: 'join',
   PREVIEW: 'preview',
