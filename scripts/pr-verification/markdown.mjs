@@ -18,7 +18,7 @@ export function shaMatchesHead(sha, head) {
 export function fencedLineFlags(lines) {
   let open = null;
   return lines.map((line) => {
-    const fence = /^(?:[ \t]*>)* {0,3}(`{3,}|~{3,})([^\r]*)\r?$/.exec(line);
+    const fence = /^ {0,3}(`{3,}|~{3,})([^\r]*)\r?$/.exec(line);
     if (!open) {
       if (fence && !(fence[1][0] === '`' && fence[2].includes('`'))) { open = fence[1]; return true; }
       return false;
@@ -28,9 +28,11 @@ export function fencedLineFlags(lines) {
   });
 }
 
-// 줄 맨 앞(들여쓰기 3칸 이하, 목록과 인용 표시 뒤 포함)에서 연 블록만 접힌 블록이다. 코드 펜스 안은 제외한다.
-// 문장 속 `<details>` 언급이나 표 셀에서 연 것까지 걷으면 그 뒤 표 행이 증적에서 사라진다.
-const DETAILS_BLOCK = /(?<=^ {0,3}(?:[-*>][ \t]+)*)<details\b[\s\S]*?<\/details>/gim;
+// 0번 칸에서 연 `<details>`만 접힌 블록이다. 코드 펜스 안은 제외한다.
+// 목록·인용 안, 들여쓴 것, 문장 속, 표 셀에서 연 것은 걷지 않는다. 컨테이너가 끝나면 GitHub는 그 블록을 닫아
+// 뒤 표 행이 보이는데, 판정기가 컨테이너 경계를 따라가지 못해 먼 `</details>`까지 걷으면 행이 사라진다.
+// 모를 때는 더 읽는 쪽으로 기운다. 펜스도 같은 이유로 컨테이너 표시가 붙은 것은 인식하지 않는다.
+const DETAILS_BLOCK = /(?<=^)<details\b[\s\S]*?<\/details>/gim;
 
 export function stripDetails(s) {
   const lines = s.split('\n');

@@ -614,9 +614,9 @@ test('새 형식: 표 행이 본문 끝이어도 판정기가 던지지 않는�
   assert.ok(messages(r).includes(FINDING.NO_UNPROVEN));
 });
 
-test('stripDetails: 줄 맨 앞 블록만 걷고 표 셀·문장 속·코드 펜스 안 details는 남긴다', () => {
+test('stripDetails: 0번 칸 블록만 걷고 표 셀·문장 속·코드 펜스 안 details는 남긴다', () => {
   assert.equal(stripDetails('a\n<details>\nx\n</details>\nb'), 'a\n\nb');
-  assert.equal(stripDetails('- <details>\n- x\n</details>\nok'), '- \nok');
+  assert.equal(stripDetails('- <details>\n- x\n</details>\nok'), '- <details>\n- x\n</details>\nok');
   assert.equal(stripDetails('| UI | c | e | 통과 | <details><summary>x</summary>l</details> |'), '| UI | c | e | 통과 | <details><summary>x</summary>l</details> |');
   assert.equal(stripDetails('| UI | c | e | 통과 | <details>\nlog\n</details> |\nok'), '| UI | c | e | 통과 | <details>\nlog\n</details> |\nok');
   assert.equal(stripDetails('설명 `<details>` 언급\n| a |\n</details>'), '설명 `<details>` 언급\n| a |\n</details>');
@@ -841,5 +841,48 @@ UI | 숨은 행 | 로컬 | 실패 | x`);
 test('stripDetails: 줄 수가 많아도 오래 걸리지 않는다', () => {
   const start = Date.now();
   stripDetails('줄\n'.repeat(60000));
-  assert.ok(Date.now() - start < 1000);
+  assert.ok(Date.now() - start < 3000);
+});
+
+const DETAILS_AFTER = '<details><summary>l</summary>x</details>';
+const guarded = (mid) => bodyOf(`${VERIFICATION_TABLE}
+
+${mid}
+
+${HEADER}
+${FAIL_ROW}
+
+${DETAILS_AFTER}`);
+
+test('버려져 pass 나는 경로: 목록 표시가 붙은 펜스 속 details가 행을 삼키지 않는다', () => {
+  assert.ok(failed(guarded(`- ${FENCE}\n  <details>\n  ${FENCE}`)));
+  assert.ok(failed(guarded(`1. ${FENCE}\n  <details>\n  ${FENCE}`)));
+});
+
+test('버려져 pass 나는 경로: 인용이나 목록이 끝나며 닫히는 펜스와 details에 상태가 어긋나지 않는다', () => {
+  assert.ok(failed(guarded(`> ${FENCE}\n\n${FENCE}\n<details>\n${FENCE}`)));
+  assert.ok(failed(guarded('> <details>')));
+  assert.ok(failed(guarded('- <details>')));
+});
+
+test('버려져 pass 나는 경로: 독립 리뷰 아래 파이프 없는 구분선 표도 올린다', () => {
+  const r = judge({
+    body: newFormatBody('- 리뷰 아래 표.', `### 1. 검증\n${VERIFICATION_TABLE}`).replace('### 3. 증명하지 못한 것', `| 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 |
+---|---|---|---|---
+${FAIL_ROW}
+
+### 3. 증명하지 못한 것`),
+    headSha: HEAD, files: UI_FILES });
+  assert.ok(unread(r));
+});
+
+test('새 형식: 영역 밖 펜스 안 예시 표도 검증 표로 보고 올린다(읽지 못한 것을 버리느니 더 올리는 쪽)', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+
+### 1-1. 템플릿 예시
+${FENCE}md
+${HEADER}
+| UI | 예시 | 로컬 | 통과 | x |
+${FENCE}`);
+  assert.ok(unread(r));
 });

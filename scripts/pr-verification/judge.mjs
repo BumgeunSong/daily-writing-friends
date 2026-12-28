@@ -41,6 +41,7 @@ const UNPROVEN_HEADING = /^###\s+(?:\d+\.\s*)?증명하지 못한 것\s*$/m;
 const UNPROVEN_LINE = /^\s*[-*]?\s*증명하지 못한 것\s*:/m;
 const SHA_LINE = /^\s*[-*]?\s*검증 SHA\s*:\s*`?([0-9a-fA-F]{7,40})`?\s*$/m;
 const VERIFICATION_HEADING = /^###\s+(?:\d+\.\s*)?검증\s*$/;
+const MISPLACED_HEADER = /^[\s>]*\|?\s*`?변경 종류`?\s*\|/m;
 const SUBSECTION_HEADING = /^###\s/;
 export const MAX_BODY_LINES = 30;
 const COLUMN_BY_HEADER = { '변경 종류': 'kind', '케이스': 'case', '검증 환경': 'env', '결과': 'result', '검증 SHA': 'sha', '증적': 'evidence' };
@@ -201,7 +202,7 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
   if (!hasHeader) add(null, FINDING.NO_TABLE);
   const outside = parseRows(`${review ?? ''}\n${region.outside}`);
-  const misplaced = outside.hasHeader || outside.rows.length > 0;
+  const misplaced = outside.hasHeader || outside.rows.length > 0 || MISPLACED_HEADER.test(`${review ?? ''}\n${region.outside}`);
   if (misplaced) add(null, `${FINDING.UNREAD_ROW}: 검증 영역 밖(독립 리뷰 아래나 다른 소제목)에 검증 표가 있음`);
   if (unread.length) add(null, `${FINDING.UNREAD_ROW}: ${unread[0]}${unread.length > 1 ? ` 외 ${unread.length - 1}개` : ''}`);
   if (!UNPROVEN_HEADING.test(section) && !UNPROVEN_LINE.test(section)) add(null, FINDING.NO_UNPROVEN);
