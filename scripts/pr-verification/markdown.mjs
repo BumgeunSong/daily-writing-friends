@@ -32,7 +32,7 @@ export function fencedLineFlags(lines) {
 // 목록·인용 안, 들여쓴 것, 문장 속, 표 셀에서 연 것은 걷지 않는다. 컨테이너가 끝나면 GitHub는 그 블록을 닫아
 // 뒤 표 행이 보이는데, 판정기가 컨테이너 경계를 따라가지 못해 먼 `</details>`까지 걷으면 행이 사라진다.
 // 모를 때는 더 읽는 쪽으로 기운다. 펜스도 같은 이유로 컨테이너 표시가 붙은 것은 인식하지 않는다.
-const DETAILS_BLOCK = /(?<=^)<details\b[\s\S]*?<\/details>/gim;
+const DETAILS_BLOCK = /^<details(?=[\s>/]|$)[\s\S]*?<\/details>/gim;
 
 export function stripDetails(s) {
   const lines = s.split('\n');

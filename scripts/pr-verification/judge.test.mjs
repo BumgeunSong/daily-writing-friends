@@ -886,3 +886,44 @@ ${HEADER}
 ${FENCE}`);
   assert.ok(unread(r));
 });
+
+const hiddenCase = (before) => bodyOf(`${VERIFICATION_TABLE}
+
+${before}
+
+${HEADER}
+${FAIL_ROW}
+
+</details>`);
+
+test('버려져 pass 나는 경로: 펜스 상태가 어긋나 걷힌 실패 행은 위반으로 올린다', () => {
+  const listCloser = hiddenCase(`- ${FENCE}\n  x\n  ${FENCE}\n${FENCE}\n<details>\n${FENCE}`);
+  assert.ok(messages(listCloser).includes(FINDING.HIDDEN_FAILURE));
+  const htmlBlock = hiddenCase(`<div>\n${FENCE}\n</div>\n\n${FENCE}\n<details>\n${FENCE}`);
+  assert.ok(messages(htmlBlock).includes(FINDING.HIDDEN_FAILURE));
+  const noBlank = hiddenCase(`<details>\n${FENCE}\n</details>\n\n${FENCE}\n<details>\n${FENCE}`);
+  assert.ok(messages(noBlank).includes(FINDING.HIDDEN_FAILURE));
+});
+
+test('버려져 pass 나는 경로: HTML 조상 태그가 닫는 details 뒤 실패 행도 위반으로 올린다', () => {
+  const r = hiddenCase('<div>\n\n<details>\n\n</div>');
+  assert.ok(messages(r).includes(FINDING.HIDDEN_FAILURE));
+});
+
+test('버려져 pass 나는 경로: details가 아닌 태그는 걷지 않는다', () => {
+  const r = hiddenCase('<details-x>');
+  assert.ok(failed(r));
+});
+
+test('새 형식: 접힌 블록 안 통과 행은 위반이 아니다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+
+<details>
+<summary>접힘</summary>
+
+${HEADER}
+| DB | 접힌 행 | 로컬 | 통과 | x |
+
+</details>`);
+  assert.equal(r.status, 'pass');
+});

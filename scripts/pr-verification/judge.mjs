@@ -13,6 +13,7 @@ const NEEDS_SHA = new Set(['통과', '실패']);
 export const FINDING = {
   NO_SECTION: '`## 증적` 섹션 없음 (옛 형식은 `## 검증`)',
   NO_TABLE: '증적 표 없음',
+  HIDDEN_FAILURE: '접힌 `<details>` 블록으로 걷은 본문 안에 `실패` 행이 있음 (접히지 않은 표로 옮기거나 블록 경계를 확인)',
   UNREAD_ROW: '검증 영역 안에 읽지 못한 표 행이 있음 (알려진 헤더가 없거나 변경 종류 칸이 빔)',
   NO_UNPROVEN: '`증명하지 못한 것` 항목 없음',
   NO_WHY: '`## 왜 했는지` 섹션이 없거나 비어 있음',
@@ -148,8 +149,8 @@ function normalizeKind(raw) {
  * 새 형식의 검증 영역: `### 1. 검증` 아래부터 다음 소제목 전까지. 소제목 없는 평문 `## 증적`은 섹션 전체다.
  * 영역 안에서는 `<details>` 블록만 증적이 아니다. 나머지 표 행은 모두 판정 대상이다.
  */
-function verificationRegion(section) {
-  const lines = stripDetails(section).split(/\r?\n/);
+function verificationRegion(section, strip = true) {
+  const lines = (strip ? stripDetails(section) : section).split(/\r?\n/);
   const fenced = fencedLineFlags(lines);
   const headings = lines.map((line, index) => ({ line, index })).filter(({ line, index }) => !fenced[index] && SUBSECTION_HEADING.test(line));
   const start = headings.find(({ line }) => VERIFICATION_HEADING.test(line));
@@ -199,6 +200,8 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   const { rest: section, review } = splitReview(extracted.text);
   const region = isNewFormat ? verificationRegion(section) : { text: section, outside: '' };
   const { rows, hasHeader, unread } = parseRows(region.text);
+  const failuresIn = (parsed) => parsed.rows.filter((r) => r.result === '실패').length;
+  if (isNewFormat && failuresIn(parseRows(verificationRegion(section, false).text)) > failuresIn({ rows })) add(null, FINDING.HIDDEN_FAILURE);
   const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
   if (!hasHeader) add(null, FINDING.NO_TABLE);
   const outside = parseRows(`${review ?? ''}\n${region.outside}`);
