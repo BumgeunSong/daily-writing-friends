@@ -43,4 +43,17 @@ describe('PrivacyPolicyPage', () => {
     const { container } = render(<PrivacyPolicyPage />);
     expect(container.textContent).not.toContain('확인 필요');
   });
+
+  it('호스팅은 Vercel만 적고 Firebase는 이미지 저장으로만 적는다', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    const text = container.textContent ?? '';
+    expect(text).not.toContain('Firebase Hosting');
+    expect(screen.getAllByText('웹 서비스 호스팅')).toHaveLength(2);
+    expect(screen.getByText('과거에 업로드한 이미지 저장')).toBeTruthy();
+  });
+
+  it('후원 서비스 정보는 수집 항목에 싣지 않는다', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    expect(container.textContent).not.toContain('Fairy');
+  });
 });
