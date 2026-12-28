@@ -231,10 +231,10 @@ export function judge({ body, headSha, files, author = '', changedLines, addedLi
   const listed = required.includes(NATIVE_OS_KIND);
   const findings = [];
   const add = (kind, message) => findings.push({ kind, message });
+  const trailers = judgeCommitTrailers(commits);
   const shadowOf = (rows) => {
     const { checked, findings: evidenceFindings } = judgeTestEvidence({ addedLines, rows });
-    const { checked: commitsChecked, findings: commitFindings } = judgeCommitTrailers(commits);
-    return { shadowChecked: checked, commitsChecked, shadowFindings: [...evidenceFindings, ...commitFindings] };
+    return { shadowChecked: checked, commitsChecked: trailers.checked, shadowFindings: [...evidenceFindings, ...trailers.findings] };
   };
   const empty = { required, rows: [], omissions: [], discretions: [], nativeOsUsage, nativeOsChecked, independentReview: null, ...shadowOf([]) };
 
@@ -284,6 +284,6 @@ export function judge({ body, headSha, files, author = '', changedLines, addedLi
     if (!rows.some((r) => r.kind === kind)) add(kind, FINDING.MISSING_KIND);
   }
 
-  const shadow = isNewFormat ? shadowOf(rows) : { shadowChecked: false, commitsChecked: false, shadowFindings: [] };
+  const shadow = isNewFormat ? shadowOf(rows) : { shadowChecked: false, commitsChecked: trailers.checked, shadowFindings: trailers.findings };
   return { status: findings.length ? 'fail' : 'pass', findings, ...shadow, required, rows, omissions, discretions, nativeOsUsage, nativeOsChecked, independentReview };
 }

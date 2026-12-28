@@ -110,3 +110,33 @@ test('단언이 바뀌고 올바른 trailer가 있으면 통과한다', () => {
 test('단언이 바뀌지 않은 commit은 trailer를 보지 않는다', () => {
   assert.deepEqual(checkCommit({ message: 'refactor: 이름 정리\n', changed: false }), { ok: true });
 });
+
+test('attribution이 별도 단락으로 뒤에 붙어도 trailer를 읽는다', () => {
+  assert.equal(readTrailer('test: x\n\nMutation-Verified: killed 2 / survived 0\n\nCo-Authored-By: a <a@b.c>\n'), 'killed 2 / survived 0');
+});
+
+test('trailer 모양이 아닌 단락을 만나면 거슬러 올라가지 않는다', () => {
+  assert.equal(readTrailer('test: x\n\nMutation-Verified: killed 2 / survived 0\n\n그 뒤에 쓴 설명\n'), null);
+});
+
+test('빈 분류 괄호는 던지지 않고 형식 오류로 돌려준다', () => {
+  assert.equal(parseTrailerValue('killed 1 / survived 1(,)').problem, PROBLEM.UNKNOWN_CLASSIFICATION);
+  assert.equal(parseTrailerValue('killed 1 / survived 1( )').problem, PROBLEM.UNKNOWN_CLASSIFICATION);
+});
+
+test('값 뒤에 군더더기가 붙으면 형식 오류다', () => {
+  assert.equal(parseTrailerValue('killed 3 / survived 0 아무말').problem, PROBLEM.BAD_FORMAT);
+});
+
+test('trailer 뒤의 주석 줄은 trailer 판정을 방해하지 않는다', () => {
+  assert.equal(readTrailer('test: x\n\nMutation-Verified: killed 1 / survived 0\n\n# Please enter the commit message\n'), 'killed 1 / survived 0');
+});
+
+test('test()와 test.each()로 추가한 케이스도 단언 변경이다', () => {
+  assert.equal(assertionsChanged({ [TEST_PATH]: ["test('기수 경계', () => {"] }), true);
+  assert.equal(assertionsChanged({ [TEST_PATH]: ['test.each(['] }), true);
+});
+
+test('node:test의 assert 단언도 단언 변경이다', () => {
+  assert.equal(assertionsChanged({ 'scripts/x.test.mjs': ['  assert.equal(a, 1);'] }), true);
+});

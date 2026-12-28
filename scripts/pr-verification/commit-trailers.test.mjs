@@ -137,3 +137,44 @@ test('read-commits가 --no-verify로 만든 trailer 없는 commit을 뽑아낸�
     rmSync(repo, { recursive: true, force: true });
   }
 });
+
+test('구형식 본문 PR도 commit trailer를 판정한다', () => {
+  const result = judge({ body: '## 검증\n- 했다\n', headSha: 'abcdef1234', files: ['apps/web/src/comment/replyCount.ts'], commits: [commit('aaaaaaa1111', 'test: x\n')] });
+  assert.equal(result.commitsChecked, true);
+  assert.equal(result.shadowFindings.length, 1);
+});
+
+test('원소 모양이 틀린 commit 목록은 판정하지 않았다고 적는다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'judge-commits-'));
+  try {
+    const filesPath = join(dir, 'files.txt');
+    const commitsPath = join(dir, 'commits.json');
+    writeFileSync(filesPath, `apps/web/src/comment/replyCount.ts\n${TEST_PATH}\n`);
+    writeFileSync(commitsPath, '[null, {}]');
+    const result = runCli([filesPath, join(dir, 'no.diff'), commitsPath]);
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /commit trailer 판정 안 함/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('면제 PR은 commit trailer도 판정하지 않는다', () => {
+  const result = judge({ body: '', headSha: 'abcdef1234', files: ['docs/a.md'], commits: [commit('aaaaaaa1111', 'test: x\n')] });
+  assert.equal(result.status, 'exempt');
+  assert.equal(result.commitsChecked, false);
+  assert.match(renderReport(result), /^(?!.*commit trailer 판정 안 함)/s);
+});
+
+test('배열이 아닌 commit 목록 JSON은 판정하지 않았다고 적는다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'judge-commits-'));
+  try {
+    const filesPath = join(dir, 'files.txt');
+    const commitsPath = join(dir, 'commits.json');
+    writeFileSync(filesPath, `apps/web/src/comment/replyCount.ts\n${TEST_PATH}\n`);
+    writeFileSync(commitsPath, 'null');
+    assert.match(runCli([filesPath, join(dir, 'no.diff'), commitsPath]).stdout, /commit trailer 판정 안 함/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -6,8 +6,8 @@ import { isTestFile } from '../pr-verification/classify.mjs';
 export const TRAILER_KEY = 'Mutation-Verified';
 export const SKIP_VALUE = 'skip(no assertion change)';
 
-/** 새로 쓰거나 바꾼 줄에서 케이스(`it`/`test`)나 단언(`expect`)을 찾는다. `it.todo`는 약속만 적으므로 뺀다. */
-const CASE_OR_ASSERTION = /\b(?:it|test)(?:\.(?:each|only|concurrent|skip))*\s*[(`]|\bexpect\s*[(.]/;
+/** 새로 쓰거나 바꾼 줄에서 케이스(`it`/`test`)나 단언(`expect`, node:test의 `assert`)을 찾는다. `it.todo`는 약속만 적으므로 뺀다. */
+const CASE_OR_ASSERTION = /\b(?:it|test)(?:\.(?:each|only|concurrent|skip))*\s*[(`]|\b(?:expect\s*[(.]|assert(?:\.\w+)?\s*\()/;
 
 export const CLASSIFICATIONS = ['도달 안 함', '바꿔도 결과가 같음', '다른 테스트가 지킴', '아무도 안 지킴'];
 const MUST_FIX_NOW = ['단언을 안 걸었음', '더블 데이터에 가려짐'];
@@ -30,14 +30,24 @@ export function assertionsChanged(addedLines) {
     .some(([, lines]) => lines.some((line) => CASE_OR_ASSERTION.test(line)));
 }
 
-/** 메시지 끝 단락(trailer 블록)에서 값을 읽는다. 없으면 null. 주석 줄은 git이 지우므로 무시한다. */
+const TRAILER_LINE = /^[A-Za-z][\w-]*: /;
+
+/**
+ * 메시지 끝의 trailer 단락들에서 값을 읽는다. 줄이 모두 `Key: value`인 단락만 trailer 블록으로 보고,
+ * `Co-Authored-By`가 별도 단락으로 붙어도 그 앞 단락까지 거슬러 올라간다. 없으면 null.
+ * 주석 줄은 git이 지우므로 무시한다.
+ */
 export function readTrailer(message) {
   const lines = message.split(/\r?\n/).filter((line) => !line.startsWith('#'));
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  const block = [];
-  for (let i = lines.length - 1; i >= 0 && lines[i].trim(); i--) block.unshift(lines[i]);
-  const line = block.find((l) => l.startsWith(`${TRAILER_KEY}:`));
-  return line === undefined ? null : line.slice(TRAILER_KEY.length + 1).trim();
+  const paragraphs = lines.join('\n').split(/\n\s*\n/).map((p) => p.split('\n').filter((l) => l.trim()));
+  for (let i = paragraphs.length - 1; i >= 0; i--) {
+    const block = paragraphs[i];
+    if (!block.length) continue;
+    if (!block.every((l) => TRAILER_LINE.test(l))) return null;
+    const line = block.find((l) => l.startsWith(`${TRAILER_KEY}:`));
+    if (line !== undefined) return line.slice(TRAILER_KEY.length + 1).trim();
+  }
+  return null;
 }
 
 const COUNTS = /^killed (\d+) \/ survived (\d+)(?:\((.+)\))?$/;
@@ -46,6 +56,7 @@ const COUNTS = /^killed (\d+) \/ survived (\d+)(?:\((.+)\))?$/;
 function readClassifications(text, survived) {
   const items = text.split(',').map((item) => {
     const named = /^(.+?)(?:\s+(\d+))?$/.exec(item.trim());
+    if (named === null) return { name: '', count: undefined };
     return { name: named[1], count: named[2] === undefined ? undefined : Number(named[2]) };
   });
   return items.map((item) => ({ ...item, count: item.count ?? (items.length === 1 ? survived : undefined) }));
