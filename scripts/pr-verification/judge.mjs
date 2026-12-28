@@ -2,7 +2,7 @@
 // 타당성은 판정하지 않는다. 형식, 사유 유무, 검증 SHA만 본다.
 // 본문은 두 형식을 받는다. 옛 형식은 `## 검증`, 새 형식은 `## 증적`이다. 열린 PR이 옛 형식으로 남아 있어서 둘 다 읽는다.
 import { classifyPr, KINDS, NATIVE_OS_KIND } from './classify.mjs';
-import { clean, shaMatchesHead, splitRow, stripDetails } from './markdown.mjs';
+import { clean, fencedLineFlags, shaMatchesHead, splitRow, stripDetails } from './markdown.mjs';
 import { judgeReview, splitReview } from './review.mjs';
 
 export const REVIEW_KIND = '독립 리뷰';
@@ -41,6 +41,7 @@ const UNPROVEN_HEADING = /^###\s+(?:\d+\.\s*)?증명하지 못한 것\s*$/m;
 const UNPROVEN_LINE = /^\s*[-*]?\s*증명하지 못한 것\s*:/m;
 const SHA_LINE = /^\s*[-*]?\s*검증 SHA\s*:\s*`?([0-9a-fA-F]{7,40})`?\s*$/m;
 const VERIFICATION_HEADING = /^###\s+(?:\d+\.\s*)?검증\s*$/;
+const MISPLACED_HEADER = /^\s*\|\s*`?변경 종류/m;
 const SUBSECTION_HEADING = /^###\s/;
 export const MAX_BODY_LINES = 30;
 const COLUMN_BY_HEADER = { '변경 종류': 'kind', '케이스': 'case', '검증 환경': 'env', '결과': 'result', '검증 SHA': 'sha', '증적': 'evidence' };
@@ -149,22 +150,13 @@ function normalizeKind(raw) {
  */
 function verificationRegion(section) {
   const lines = stripDetails(section).split(/\r?\n/);
-  const headings = headingLines(lines);
+  const fenced = fencedLineFlags(lines);
+  const headings = lines.map((line, index) => ({ line, index })).filter(({ line, index }) => !fenced[index] && SUBSECTION_HEADING.test(line));
   const start = headings.find(({ line }) => VERIFICATION_HEADING.test(line));
-  if (!start) return lines.join('\n');
-  const end = headings.find(({ line, index }) => index > start.index && !VERIFICATION_HEADING.test(line));
-  return lines.slice(start.index + 1, end?.index).join('\n');
-}
-
-/** 코드 펜스 밖의 `###` 줄. 펜스 안 `###`는 GitHub가 소제목으로 그리지 않는다. */
-function headingLines(lines) {
-  let fenced = false;
-  const found = [];
-  lines.forEach((line, index) => {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    else if (!fenced && SUBSECTION_HEADING.test(line)) found.push({ line, index });
-  });
-  return found;
+  if (!start) return { text: lines.join('\n'), outside: '' };
+  const end = headings.find(({ line, index }) => index > start.index && !VERIFICATION_HEADING.test(line))?.index ?? lines.length;
+  const outside = lines.filter((_, i) => (i <= start.index || i >= end) && !fenced[i]).join('\n');
+  return { text: lines.slice(start.index + 1, end).join('\n'), outside };
 }
 
 /** `<details>` 블록과 빈 줄을 뺀 본문 줄 수. 접힌 판정표와 로그는 읽는 부담이 아니라서 센다고 하지 않는다. */
@@ -205,11 +197,12 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   const { format } = extracted;
   const isNewFormat = format === 'new';
   const { rest: section, review } = splitReview(extracted.text);
-  const { rows, hasHeader, unread } = parseRows(isNewFormat ? verificationRegion(section) : section);
+  const region = isNewFormat ? verificationRegion(section) : { text: section, outside: '' };
+  const { rows, hasHeader, unread } = parseRows(region.text);
   const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
   if (!hasHeader) add(null, FINDING.NO_TABLE);
-  const misplaced = review !== null && /^\s*\|\s*`?변경 종류/m.test(review);
-  if (misplaced) add(null, `${FINDING.UNREAD_ROW}: 독립 리뷰 아래에 검증 표가 있음`);
+  const misplaced = MISPLACED_HEADER.test(`${review ?? ''}\n${region.outside}`);
+  if (misplaced) add(null, `${FINDING.UNREAD_ROW}: 검증 영역 밖(독립 리뷰 아래나 다른 소제목)에 검증 표가 있음`);
   if (unread.length) add(null, `${FINDING.UNREAD_ROW}: ${unread[0]}${unread.length > 1 ? ` 외 ${unread.length - 1}개` : ''}`);
   if (!UNPROVEN_HEADING.test(section) && !UNPROVEN_LINE.test(section)) add(null, FINDING.NO_UNPROVEN);
   if (isNewFormat && !hasWhySection(body)) add(null, FINDING.NO_WHY);

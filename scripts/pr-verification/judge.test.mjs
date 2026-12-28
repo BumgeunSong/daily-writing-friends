@@ -614,7 +614,7 @@ test('새 형식: 표 행이 본문 끝이어도 판정기가 던지지 않는�
   assert.ok(messages(r).includes(FINDING.NO_UNPROVEN));
 });
 
-test('stripDetails: 표 행 셀 안 한 줄 details만 남기고 나머지는 걷는다', () => {
+test('stripDetails: 줄 맨 앞 블록만 걷고 표 셀·문장 속·코드 펜스 안 details는 남긴다', () => {
   assert.equal(stripDetails('a\n<details>\nx\n</details>\nb'), 'a\n\nb');
   assert.equal(stripDetails('- <details>\n- x\n</details>\nok'), '- \nok');
   assert.equal(stripDetails('| UI | c | e | 통과 | <details><summary>x</summary>l</details> |'), '| UI | c | e | 통과 | <details><summary>x</summary>l</details> |');
@@ -732,4 +732,67 @@ test('옛 형식: details를 걷지 않으므로 앞의 판정표는 읽지 못�
   const r = judge({ body: table('<details>', '', '| 규칙 | 판정 |', '|---|---|', '| 구조 | 통과 |', '</details>', '', '| 변경 종류 | 검증 환경 | 결과 | 검증 SHA | 증적 |', '|---|---|---|---|---|', row('UI', '통과', 'abcdef1', '![390](u)')), headSha: HEAD, files: UI_FILES });
   assert.equal(r.status, 'fail');
   assert.ok(unread(r));
+});
+
+test('버려져 pass 나는 경로: 코드 펜스 안 details가 실제 행을 삼키지 않는다', () => {
+  const r = bodyOf(`${HEADER}
+| UI | 카드 | 로컬 | 통과 | ![390](u) |
+
+${FENCE}
+<details>
+${FENCE}
+
+${FAIL_ROW}
+
+<details>
+<summary>로그</summary>
+l
+</details>`);
+  assert.ok(failed(r));
+});
+
+test('버려져 pass 나는 경로: 펜스는 같은 문자와 충분한 길이로만 닫힌다', () => {
+  const nested = bodyOf(`${VERIFICATION_TABLE}
+\`\`\`\`md
+${FENCE}
+### 2. 예시
+\`\`\`\`
+
+${HEADER}
+${FAIL_ROW}`);
+  assert.ok(failed(nested));
+  const mixed = bodyOf(`${VERIFICATION_TABLE}
+${FENCE}
+~~~
+### 2. 예시
+~~~
+${FENCE}
+
+${HEADER}
+${FAIL_ROW}`);
+  assert.ok(failed(mixed));
+});
+
+test('버려져 pass 나는 경로: 들여쓰기 4칸 details는 코드라 걷지 않는다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+    <details>
+
+${FAIL_ROW}
+
+<details>
+<summary>로그</summary>
+l
+</details>`);
+  assert.ok(failed(r));
+});
+
+test('버려져 pass 나는 경로: 검증 영역 밖의 검증 표는 조용히 버리지 않고 올린다', () => {
+  const before = judge({ body: newFormatBody('- 앞 표.', `${HEADER}\n${FAIL_ROW}\n\n### 1. 검증\n${VERIFICATION_TABLE}`), headSha: HEAD, files: UI_FILES });
+  assert.ok(unread(before));
+  const after = bodyOf(`${VERIFICATION_TABLE}
+
+### 1-1. 추가 확인
+${HEADER}
+${FAIL_ROW}`);
+  assert.ok(unread(after));
 });
