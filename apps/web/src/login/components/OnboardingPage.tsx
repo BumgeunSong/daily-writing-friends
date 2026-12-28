@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useForm, type FieldValues, type UseFormRegister } from 'react-hook-form';
 import { useNavigate } from '@/shared/navigation';
 import { useIsUserInWaitingList } from '@/login/hooks/useIsUserInWaitingList';
@@ -14,6 +14,7 @@ import {
   type OnboardingFormSchema,
 } from '@/login/utils/onboardingSchema';
 import { useAuth } from '@/shared/hooks/useAuth';
+import { trackJoinFormViewed } from '@/shared/lib/joinFunnelAnalytics';
 import { useNewsletterState } from '@/user/hooks/useNewsletterSubscription';
 import { shouldShowNewsletterCheckbox } from '@/user/utils/newsletter';
 import { Card, CardContent } from '@/shared/ui/card';
@@ -58,6 +59,15 @@ export default function OnboardingPage() {
   const isLoading = authLoading || isBoardLoading || isWaitingLoading || isPrefilling || isNewsletterLoading;
   const showNewsletter = newsletterState ? shouldShowNewsletterCheckbox(newsletterState) : false;
   const hasCohort = Boolean(upcomingBoard?.cohort);
+
+  const hasTrackedFormViewed = useRef(false);
+  const isFormVisible = !isLoading && !isInWaitingList && Boolean(currentUser);
+
+  useEffect(() => {
+    if (!isFormVisible || hasTrackedFormViewed.current) return;
+    hasTrackedFormViewed.current = true;
+    trackJoinFormViewed({ isMember: false, cohort: upcomingBoard?.cohort });
+  }, [isFormVisible, upcomingBoard?.cohort]);
 
   const { onSubmit, submitError } = useOnboardingSubmit({
     currentUser,
