@@ -13,7 +13,7 @@ const NEEDS_SHA = new Set(['통과', '실패']);
 export const FINDING = {
   NO_SECTION: '`## 증적` 섹션 없음 (옛 형식은 `## 검증`)',
   NO_TABLE: '증적 표 없음',
-  HIDDEN_FAILURE: '접힌 `<details>` 블록으로 걷은 본문 안에 `실패` 행이 있음 (접히지 않은 표로 옮기거나 블록 경계를 확인)',
+  HIDDEN_FAILURE: '접힌 `<details>` 블록으로 걷은 본문 안에 `실패`나 잘못된 결과의 행이 있음 (접히지 않은 표로 옮기거나 블록 경계를 확인)',
   UNREAD_ROW: '검증 영역 안에 읽지 못한 표 행이 있음 (알려진 헤더가 없거나 변경 종류 칸이 빔)',
   NO_UNPROVEN: '`증명하지 못한 것` 항목 없음',
   NO_WHY: '`## 왜 했는지` 섹션이 없거나 비어 있음',
@@ -140,6 +140,18 @@ export function parseRows(section) {
   return { rows, hasHeader, unread };
 }
 
+const VALID_QUIET = new Set(['통과', '해당 없음', '생략']);
+
+/**
+ * 걷기 전후 섹션 전체를 같은 줄 범위로 견주기 위한 수. 판정에 걸릴 행만 센다: 결과가 통과 계열이 아닌 행,
+ * 증적 없는 통과 행, `실패` 칸이 있는데 읽지 못한 행. 걷기가 컨테이너 경계를 잘못 따라가 보이는 행까지 걷었는지 잡는다.
+ */
+function suspectCount({ rows, unread }) {
+  const badRows = rows.filter((r) => !VALID_QUIET.has(r.result) || (r.result === '통과' && !r.evidence));
+  const failedUnread = unread.filter((line) => splitRow(line).some((c) => clean(c) === '실패'));
+  return badRows.length + failedUnread.length;
+}
+
 function normalizeKind(raw) {
   const squash = (text) => text.replace(/[\s/・.·]/g, '');
   return KINDS.find((kind) => squash(kind) === squash(clean(raw))) ?? clean(raw);
@@ -200,8 +212,7 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   const { rest: section, review } = splitReview(extracted.text);
   const region = isNewFormat ? verificationRegion(section) : { text: section, outside: '' };
   const { rows, hasHeader, unread } = parseRows(region.text);
-  const failuresIn = (parsed) => parsed.rows.filter((r) => r.result === '실패').length;
-  if (isNewFormat && failuresIn(parseRows(verificationRegion(section, false).text)) > failuresIn({ rows })) add(null, FINDING.HIDDEN_FAILURE);
+  if (isNewFormat && suspectCount(parseRows(section)) > suspectCount(parseRows(stripDetails(section)))) add(null, FINDING.HIDDEN_FAILURE);
   const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
   if (!hasHeader) add(null, FINDING.NO_TABLE);
   const outside = parseRows(`${review ?? ''}\n${region.outside}`);

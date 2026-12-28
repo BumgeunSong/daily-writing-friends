@@ -927,3 +927,58 @@ ${HEADER}
 </details>`);
   assert.equal(r.status, 'pass');
 });
+
+const hiddenAfter = (row) => bodyOf(`${VERIFICATION_TABLE}
+
+- ${FENCE}
+  x
+  ${FENCE}
+${FENCE}
+<details>
+${FENCE}
+
+${HEADER}
+${row}
+
+</details>`);
+
+test('버려져 pass 나는 경로: 걷힌 곳의 잘못된 결과·증적 없는 통과·읽지 못한 실패 행도 올린다', () => {
+  for (const row of ['| UI | 숨은 | 로컬 | **실패** | x |', '| UI | 숨은 | 로컬 | 통과 |  |', '| 종류 | 숨은 | 로컬 | 실패 | x |', '|  | 숨은 | 로컬 | 실패 | x |']) {
+    assert.ok(messages(hiddenAfter(row)).includes(FINDING.HIDDEN_FAILURE), row);
+  }
+});
+
+test('버려져 pass 나는 경로: 접힌 블록 안 소제목이 영역 끝을 옮겨도 걷힌 실패 행을 올린다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+
+<details>
+### 로그
+</details>
+
+- ${FENCE}
+  x
+  ${FENCE}
+${FENCE}
+<details>
+${FENCE}
+
+${HEADER}
+${FAIL_ROW}
+
+</details>`);
+  assert.ok(messages(r).includes(FINDING.HIDDEN_FAILURE));
+});
+
+test('새 형식: 접힌 판정표는 걷혀도 위반이 아니다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+
+<details>
+<summary>판정표</summary>
+
+| 규칙 | 판정 | 근거 |
+|---|---|---|
+| 구조 | 통과 | x |
+
+</details>`);
+  assert.equal(r.status, 'pass');
+});
