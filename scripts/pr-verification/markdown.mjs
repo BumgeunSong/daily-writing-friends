@@ -34,7 +34,8 @@ export function fencedLineFlags(lines) {
 // 모를 때는 더 읽는 쪽으로 기운다. 펜스도 같은 이유로 컨테이너 표시가 붙은 것은 인식하지 않는다.
 const DETAILS_BLOCK = /^<details(?=[\s>/]|$)[\s\S]*?<\/details>/gim;
 
-export function stripDetails(s) {
+/** `keepLines`면 걷은 블록을 같은 줄 수의 빈 줄로 바꿔 걷기 전후 줄 번호가 같다. */
+export function stripDetails(s, keepLines = false) {
   const lines = s.split('\n');
   const fenced = fencedLineFlags(lines);
   const lineStart = [];
@@ -45,7 +46,7 @@ export function stripDetails(s) {
   DETAILS_BLOCK.lastIndex = 0;
   for (let match = DETAILS_BLOCK.exec(s); match; match = DETAILS_BLOCK.exec(s)) {
     if (fenced[lineOf(match.index)]) { DETAILS_BLOCK.lastIndex = match.index + 1; continue; }
-    out += s.slice(last, match.index);
+    out += s.slice(last, match.index) + (keepLines ? '\n'.repeat(match[0].split('\n').length - 1) : '');
     last = match.index + match[0].length;
   }
   return out + s.slice(last);

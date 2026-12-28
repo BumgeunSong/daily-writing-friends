@@ -943,7 +943,7 @@ ${row}
 </details>`);
 
 test('버려져 pass 나는 경로: 걷힌 곳의 잘못된 결과·증적 없는 통과·읽지 못한 실패 행도 올린다', () => {
-  for (const row of ['| UI | 숨은 | 로컬 | **실패** | x |', '| UI | 숨은 | 로컬 | 통과 |  |', '| 종류 | 숨은 | 로컬 | 실패 | x |', '|  | 숨은 | 로컬 | 실패 | x |']) {
+  for (const row of ['| UI | 숨은 | 로컬 | **실패** | x |', '| UI | 숨은 | 로컬 | 통과 |  |', '| 종류 | 숨은 | 로컬 | 실패 | x |', '|  | 숨은 | 로컬 | 실패 | x |', '|  | 숨은 | 로컬 | **실패** | x |']) {
     assert.ok(messages(hiddenAfter(row)).includes(FINDING.HIDDEN_FAILURE), row);
   }
 });
@@ -981,4 +981,28 @@ test('새 형식: 접힌 판정표는 걷혀도 위반이 아니다', () => {
 
 </details>`);
   assert.equal(r.status, 'pass');
+});
+
+test('버려져 pass 나는 경로: 다른 곳의 이상한 행이 걷힌 실패 행과 상쇄되지 않는다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+
+- ${FENCE}
+  x
+  ${FENCE}
+${FENCE}
+<details>
+${FENCE}
+
+${HEADER}
+${FAIL_ROW}
+
+| 컨벤션 | 판정 |
+|---|---|
+| 구조 | 준수 |
+
+</details>
+
+### 4. 메모
+| a | b | c | 보류 | e |`);
+  assert.ok(messages(r).includes(FINDING.HIDDEN_FAILURE));
 });

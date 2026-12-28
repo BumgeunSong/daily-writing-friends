@@ -107,6 +107,7 @@ const isSeparatorLine = (line) => !!line && UNESCAPED_PIPE.test(line) && SEPARAT
 export function parseRows(section) {
   const rows = [];
   const unread = [];
+  const unreadAt = [];
   let columns = null;
   let hasHeader = false;
   let inTable = false;
@@ -122,13 +123,14 @@ export function parseRows(section) {
       const known = clean(cells[0]) === '변경 종류' && new Set(named.filter(Boolean)).size === named.filter(Boolean).length;
       columns = known ? named : null;
       hasHeader ||= known;
-      if (!known) unread.push(line.trim());
+      if (!known) { unread.push(line.trim()); unreadAt.push(i); }
       return;
     }
-    if (!columns) { unread.push(line.trim()); return; }
+    if (!columns) { unread.push(line.trim()); unreadAt.push(i); return; }
     const cell = Object.fromEntries(columns.map((name, j) => [name, cells[j] ?? '']));
-    if (!clean(cell.kind ?? '')) { unread.push(line.trim()); return; }
+    if (!clean(cell.kind ?? '')) { unread.push(line.trim()); unreadAt.push(i); return; }
     rows.push({
+      line: i,
       kind: normalizeKind(cell.kind),
       env: clean(cell.env ?? ''),
       result: clean(cell.result ?? ''),
@@ -137,19 +139,26 @@ export function parseRows(section) {
       case: clean(cell.case ?? ''),
     });
   });
-  return { rows, hasHeader, unread };
+  return { rows, hasHeader, unread, unreadAt };
 }
 
 const VALID_QUIET = new Set(['통과', '해당 없음', '생략']);
+const plain = (cell) => clean(cell).replace(/[*_~]/g, '');
 
 /**
- * 걷기 전후 섹션 전체를 같은 줄 범위로 견주기 위한 수. 판정에 걸릴 행만 센다: 결과가 통과 계열이 아닌 행,
- * 증적 없는 통과 행, `실패` 칸이 있는데 읽지 못한 행. 걷기가 컨테이너 경계를 잘못 따라가 보이는 행까지 걷었는지 잡는다.
+ * 판정에 걸릴 행의 줄 번호: 결과가 통과 계열이 아닌 행, 증적 없는 통과 행, `실패` 칸이 있는데 읽지 못한 행.
+ * 걷기가 컨테이너 경계를 잘못 따라가 보이는 행까지 걷었는지 잡는 데 쓴다.
  */
-function suspectCount({ rows, unread }) {
-  const badRows = rows.filter((r) => !VALID_QUIET.has(r.result) || (r.result === '통과' && !r.evidence));
-  const failedUnread = unread.filter((line) => splitRow(line).some((c) => clean(c) === '실패'));
-  return badRows.length + failedUnread.length;
+function suspectLines({ rows, unread, unreadAt }) {
+  const bad = rows.filter((r) => !VALID_QUIET.has(r.result) || (r.result === '통과' && !r.evidence)).map((r) => r.line);
+  const failedUnread = unreadAt.filter((_, k) => splitRow(unread[k]).some((c) => plain(c) === '실패'));
+  return [...bad, ...failedUnread];
+}
+
+/** 걷기 전 본문에서 판정에 걸릴 행 중 `<details>`로 걷힌 줄에 있던 것이 있는가. 줄 번호로 짝지어 다른 행과 상쇄되지 않는다. */
+function hidesSuspect(section) {
+  const removed = stripDetails(section, true).split('\n').map((l) => !l.trim());
+  return suspectLines(parseRows(section)).some((line) => removed[line]);
 }
 
 function normalizeKind(raw) {
@@ -212,7 +221,7 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   const { rest: section, review } = splitReview(extracted.text);
   const region = isNewFormat ? verificationRegion(section) : { text: section, outside: '' };
   const { rows, hasHeader, unread } = parseRows(region.text);
-  if (isNewFormat && suspectCount(parseRows(section)) > suspectCount(parseRows(stripDetails(section)))) add(null, FINDING.HIDDEN_FAILURE);
+  if (isNewFormat && hidesSuspect(section)) add(null, FINDING.HIDDEN_FAILURE);
   const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
   if (!hasHeader) add(null, FINDING.NO_TABLE);
   const outside = parseRows(`${review ?? ''}\n${region.outside}`);
