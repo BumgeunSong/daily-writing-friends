@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAnalytics } from '@/shared/lib/analytics';
+import { useNavigate } from '@/shared/navigation';
 import { fakeEnv, fakePosthog } from '@/test/doubles';
 import { server } from '@/test/msw/server';
 import { supabaseFallthrough } from '@/test/msw/handlers/supabaseFallthrough';
@@ -45,13 +46,30 @@ beforeEach(async () => {
   await initAnalytics();
 });
 
+function ChangeSearchButton() {
+  const navigate = useNavigate();
+  return (
+    <button type='button' onClick={() => navigate('/join?utm_source=other')}>
+      change-search
+    </button>
+  );
+}
+
 function renderJoin(entry: string) {
   const { Wrapper } = withProviders();
   const buildTree = () => (
     <MemoryRouter initialEntries={[entry]}>
       <Wrapper>
         <Routes>
-          <Route path='/join' element={<JoinIntroPage />} />
+          <Route
+            path='/join'
+            element={
+              <>
+                <JoinIntroPage />
+                <ChangeSearchButton />
+              </>
+            }
+          />
           <Route path='/login' element={<div>login-sentinel</div>} />
         </Routes>
       </Wrapper>
@@ -63,6 +81,7 @@ function renderJoin(entry: string) {
 
 describe('/join 신청 퍼널 이벤트', () => {
   it('/join에 들어오면 join_viewed를 한 번만 보낸다', async () => {
+    const user = userEvent.setup({ delay: null });
     const { rerenderSameTree } = renderJoin('/join?utm_source=newsletter&utm_campaign=cohort_34');
 
     await waitFor(() => {
@@ -70,6 +89,7 @@ describe('/join 신청 퍼널 이벤트', () => {
     });
 
     rerenderSameTree();
+    await user.click(screen.getByRole('button', { name: 'change-search' }));
 
     expect(posthog.sentEvents).toEqual([
       {

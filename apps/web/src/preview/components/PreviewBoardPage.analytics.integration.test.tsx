@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAnalytics } from '@/shared/lib/analytics';
+import { useNavigate } from '@/shared/navigation';
 import { fakeEnv, fakePosthog } from '@/test/doubles';
 import { withProviders } from '@/test/utils/withProviders';
 import PreviewBoardPage from './PreviewBoardPage';
@@ -19,6 +20,15 @@ beforeEach(async () => {
   await initAnalytics();
 });
 
+function ChangeSearchButton() {
+  const navigate = useNavigate();
+  return (
+    <button type='button' onClick={() => navigate('/preview?utm_source=other')}>
+      change-search
+    </button>
+  );
+}
+
 function renderPreview(entry: string) {
   const { Wrapper } = withProviders();
   const buildTree = () => (
@@ -26,7 +36,15 @@ function renderPreview(entry: string) {
       <MemoryRouter initialEntries={[entry]}>
         <Wrapper>
           <Routes>
-            <Route path='/preview' element={<PreviewBoardPage />} />
+            <Route
+              path='/preview'
+              element={
+                <>
+                  <PreviewBoardPage />
+                  <ChangeSearchButton />
+                </>
+              }
+            />
             <Route path='/join' element={<div>join-sentinel</div>} />
           </Routes>
         </Wrapper>
@@ -38,7 +56,8 @@ function renderPreview(entry: string) {
 }
 
 describe('미리보기 신청 퍼널 이벤트', () => {
-  it('/preview에 들어오면 StrictMode와 재렌더링에서도 join_viewed를 한 번만 보낸다', async () => {
+  it('/preview에 들어오면 StrictMode와 재렌더링, 검색어 변경에도 join_viewed를 한 번만 보낸다', async () => {
+    const user = userEvent.setup({ delay: null });
     const { rerenderSameTree } = renderPreview('/preview?utm_source=newsletter&utm_medium=email');
 
     await waitFor(() => {
@@ -46,6 +65,7 @@ describe('미리보기 신청 퍼널 이벤트', () => {
     });
 
     rerenderSameTree();
+    await user.click(screen.getByRole('button', { name: 'change-search' }));
 
     expect(posthog.sentEvents).toEqual([
       {
