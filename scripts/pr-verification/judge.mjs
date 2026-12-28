@@ -4,6 +4,7 @@
 import { classifyPr, KINDS, NATIVE_OS_KIND } from './classify.mjs';
 import { clean, fencedLineFlags, shaMatchesHead, splitRow, stripDetails } from './markdown.mjs';
 import { judgeReview, splitReview } from './review.mjs';
+import { judgeTestEvidence } from './test-evidence.mjs';
 
 export const REVIEW_KIND = '독립 리뷰';
 export const RESULTS = ['통과', '실패', '해당 없음', '생략'];
@@ -221,15 +222,19 @@ function hasWhySection(body) {
 }
 
 /**
- * @param {{ body: string, headSha: string, files: string[], author?: string, changedLines?: Record<string, string[]> }} pr
- * @returns {{ status: 'pass'|'fail'|'exempt', findings: {kind: string|null, message: string}[], required: string[], rows: object[], omissions: {kind: string, reason: string}[], discretions: {kind: string, reason: string}[], nativeOsUsage: {path: string, id: string, label: string}[], nativeOsChecked: boolean, independentReview: {done: boolean, findings: string[]}|null }}
+ * @param {{ body: string, headSha: string, files: string[], author?: string, changedLines?: Record<string, string[]>, addedLines?: Record<string, string[]> }} pr
+ * @returns {{ status: 'pass'|'fail'|'exempt', findings: {kind: string|null, message: string}[], shadowFindings: {kind: string, message: string}[], shadowChecked: boolean, required: string[], rows: object[], omissions: {kind: string, reason: string}[], discretions: {kind: string, reason: string}[], nativeOsUsage: {path: string, id: string, label: string}[], nativeOsChecked: boolean, independentReview: {done: boolean, findings: string[]}|null }}
  */
-export function judge({ body, headSha, files, author = '', changedLines }) {
+export function judge({ body, headSha, files, author = '', changedLines, addedLines }) {
   const { required, exempt, nativeOsUsage, nativeOsChecked } = classifyPr({ files, author, changedLines });
   const listed = required.includes(NATIVE_OS_KIND);
   const findings = [];
   const add = (kind, message) => findings.push({ kind, message });
-  const empty = { required, rows: [], omissions: [], discretions: [], nativeOsUsage, nativeOsChecked, independentReview: null };
+  const shadowOf = (rows) => {
+    const { checked, findings: shadowFindings } = judgeTestEvidence({ addedLines, rows });
+    return { shadowChecked: checked, shadowFindings };
+  };
+  const empty = { required, rows: [], omissions: [], discretions: [], nativeOsUsage, nativeOsChecked, independentReview: null, ...shadowOf([]) };
 
   if (exempt) return { status: 'exempt', findings, ...empty };
 
@@ -277,5 +282,6 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
     if (!rows.some((r) => r.kind === kind)) add(kind, FINDING.MISSING_KIND);
   }
 
-  return { status: findings.length ? 'fail' : 'pass', findings, required, rows, omissions, discretions, nativeOsUsage, nativeOsChecked, independentReview };
+  const shadow = isNewFormat ? shadowOf(rows) : { shadowChecked: false, shadowFindings: [] };
+  return { status: findings.length ? 'fail' : 'pass', findings, ...shadow, required, rows, omissions, discretions, nativeOsUsage, nativeOsChecked, independentReview };
 }

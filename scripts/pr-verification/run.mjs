@@ -4,17 +4,19 @@
 // 섀도 모드: 판정이 fail이어도 종료 코드는 0이다. ENFORCE=1이면 fail에 1.
 import { existsSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs';
 import { judge } from './judge.mjs';
-import { parseChangedLines } from './diff.mjs';
+import { parseAddedLines, parseChangedLines } from './diff.mjs';
 import { renderReport } from './report.mjs';
 
 const files = readFileSync(process.argv[2], 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
 const diffPath = process.argv[3];
+const diffText = diffPath && existsSync(diffPath) ? readFileSync(diffPath, 'utf8') : undefined;
 const result = judge({
   body: process.env.PR_BODY ?? '',
   headSha: process.env.HEAD_SHA ?? '',
   files,
   author: process.env.PR_AUTHOR ?? '',
-  changedLines: diffPath && existsSync(diffPath) ? parseChangedLines(readFileSync(diffPath, 'utf8')) : undefined,
+  changedLines: diffText === undefined ? undefined : parseChangedLines(diffText),
+  addedLines: diffText === undefined ? undefined : parseAddedLines(diffText),
 });
 const enforce = process.env.ENFORCE === '1';
 const report = renderReport(result, { shadow: !enforce });
