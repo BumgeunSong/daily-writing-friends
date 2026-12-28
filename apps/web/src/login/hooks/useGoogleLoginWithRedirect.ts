@@ -1,6 +1,13 @@
 import { useState, useCallback } from 'react';
 
 import { signInWithGoogle } from '@/shared/auth/supabaseAuth';
+import {
+  LOGIN_FAILURE_REASONS,
+  LOGIN_METHODS,
+  toLoginFailureReason,
+  trackLoginFailed,
+  trackLoginStarted,
+} from '@/shared/lib/joinFunnelAnalytics';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
 
 interface UseGoogleLoginWithRedirectReturn {
@@ -14,6 +21,7 @@ export function useGoogleLoginWithRedirect(): UseGoogleLoginWithRedirectReturn {
   const [error, setError] = useState<Error | null>(null);
 
   const handleLogin = useCallback(async (returnTo?: string) => {
+    trackLoginStarted({ method: LOGIN_METHODS.GOOGLE });
     try {
       setIsLoading(true);
       setError(null);
@@ -25,6 +33,10 @@ export function useGoogleLoginWithRedirect(): UseGoogleLoginWithRedirectReturn {
       // On return, useAuth picks up the session via onAuthStateChange,
       // and RootRedirect reads SESSION_KEYS.RETURN_TO for navigation.
     } catch (err) {
+      trackLoginFailed({
+        method: LOGIN_METHODS.GOOGLE,
+        reason: toLoginFailureReason(err, LOGIN_FAILURE_REASONS.OAUTH_ERROR),
+      });
       setError(err instanceof Error ? err : new Error('Google login failed'));
       setIsLoading(false);
     }

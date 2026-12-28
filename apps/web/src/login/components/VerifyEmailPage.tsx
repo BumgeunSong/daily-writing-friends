@@ -8,6 +8,13 @@ import {
   type VerifyState,
 } from '@/login/utils/verifyEmailState';
 import { resendVerificationEmail, verifyOtpForSignup } from '@/shared/auth/supabaseAuth';
+import {
+  LOGIN_FAILURE_REASONS,
+  LOGIN_METHODS,
+  toLoginFailureReason,
+  trackLoginFailed,
+  trackLoginStarted,
+} from '@/shared/lib/joinFunnelAnalytics';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -68,12 +75,26 @@ export default function VerifyEmailPage() {
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || token.length !== 6 || isVerifying) return;
+    trackLoginStarted({ method: LOGIN_METHODS.EMAIL });
     try {
       setIsVerifying(true);
       const outcome = await verifyOtpForSignup(email, token);
+      if (!outcome.ok) {
+        trackLoginFailed({
+          method: LOGIN_METHODS.EMAIL,
+          reason:
+            outcome.errorCode === 'invalid_or_expired'
+              ? LOGIN_FAILURE_REASONS.OTP_INVALID
+              : LOGIN_FAILURE_REASONS.UNKNOWN,
+        });
+      }
       setState(decideVerifySuccessState(outcome));
     } catch (err) {
       console.error('VerifyEmailPage handleVerify unexpected error', err);
+      trackLoginFailed({
+        method: LOGIN_METHODS.EMAIL,
+        reason: toLoginFailureReason(err),
+      });
       setState({
         kind: 'error-inline',
         message: '인증에 실패했습니다. 잠시 후 다시 시도해주세요.',
