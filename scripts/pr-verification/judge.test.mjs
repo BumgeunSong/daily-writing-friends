@@ -1014,3 +1014,15 @@ test('버려져 pass 나는 경로: 닫는 details 뒤에 글자가 붙은 줄�
   const plainBlock = bodyOf(`${VERIFICATION_TABLE}\n\n<details>\n\n${tail}`);
   assert.ok(messages(plainBlock).includes(FINDING.HIDDEN_FAILURE));
 });
+
+test('버려져 pass 나는 경로: 걷힌 곳의 사유 없는 생략·케이스 없는 행·SHA 없는 통과도 올린다', () => {
+  for (const row of ['| 로직 | 숨은 | 로컬 | 생략 |  |', '| 로직 |  | 로컬 | 통과 | x |']) {
+    const r = hiddenCase(`<div>\n\n<details>\n\n</div>\n\n${HEADER}\n${row}`).findings;
+    assert.ok(r.some((f) => f.message === FINDING.HIDDEN_FAILURE), row);
+  }
+});
+
+test('버려져 pass 나는 경로: 공백이 낀 닫는 태그도 details를 닫는다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}\n\n<details>\nlog\n</details >\n\n${HEADER}\n| 로직 | 숨은 | 로컬 | 생략 |  |\n\n<details>x</details>`);
+  assert.ok(messages(r).includes(FINDING.NO_REASON));
+});

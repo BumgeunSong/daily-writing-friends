@@ -142,24 +142,47 @@ export function parseRows(section) {
   return { rows, hasHeader, unread, unreadAt };
 }
 
-const VALID_QUIET = new Set(['통과', '해당 없음', '생략']);
 const plain = (cell) => clean(cell).replace(/[*_~]/g, '');
 
 /**
- * 판정에 걸릴 행의 줄 번호: 결과가 통과 계열이 아닌 행, 증적 없는 통과 행, `실패` 칸이 있는데 읽지 못한 행.
- * 걷기가 컨테이너 경계를 잘못 따라가 보이는 행까지 걷었는지 잡는 데 쓴다.
+ * 한 행이 판정에 걸리는 이유들. 판정 루프와 걷기 가드가 같은 규칙을 쓴다.
+ * 순수 함수다. `row.sha`는 페이지 검증 SHA로 채운 값이다.
  */
-function suspectLines({ rows, unread, unreadAt }) {
-  const bad = rows.filter((r) => !VALID_QUIET.has(r.result) || (r.result === '통과' && !r.evidence)).map((r) => r.line);
+function rowProblems(row, { isNewFormat, listed, headSha }) {
+  const found = [];
+  if (isNewFormat && !row.case) found.push(FINDING.NO_CASE);
+  if (!RESULTS.includes(row.result)) return [...found, FINDING.BAD_RESULT];
+  if (row.result === '실패') found.push(FINDING.FAILED);
+  if (NEEDS_REASON.has(row.result) && !row.evidence) found.push(FINDING.NO_REASON);
+  if (row.result === '통과' && !row.evidence) found.push(FINDING.NO_EVIDENCE);
+  if (isDiscretion(row, listed)) {
+    if (!DISCRETION_REASON.exec(row.env)?.[1]) found.push(FINDING.NO_DISCRETION_REASON);
+  } else if (row.kind === NATIVE_OS_KIND && listed) {
+    if (row.result === '생략') found.push(FINDING.NATIVE_NO_SKIP);
+    if (row.result === '통과' && row.evidence) found.push(...nativeOsEvidenceFindings(row));
+  }
+  if (NEEDS_SHA.has(row.result)) {
+    if (!/^[0-9a-fA-F]{7,40}$/.test(row.sha)) found.push(FINDING.BAD_SHA);
+    else if (!shaMatchesHead(row.sha, headSha)) found.push(FINDING.STALE_SHA);
+  }
+  return found;
+}
+
+/** 걷힌 곳에 숨은 행이 오래된 SHA만 문제일 때는 보이는 행과 구별되지 않으므로 의심에서 뺀다. */
+const isSuspect = (row, context, pageSha) => rowProblems({ ...row, sha: row.sha || pageSha }, context).some((m) => m !== FINDING.STALE_SHA);
+
+/** 판정에 걸릴 행과 `실패` 칸이 있는데 읽지 못한 행의 줄 번호. 걷기가 컨테이너 경계를 잘못 따라가 보이는 행까지 걷었는지 잡는 데 쓴다. */
+function suspectLines({ rows, unread, unreadAt }, context, pageSha) {
+  const bad = rows.filter((r) => isSuspect(r, context, pageSha)).map((r) => r.line);
   const failedUnread = unreadAt.filter((_, k) => splitRow(unread[k]).some((c) => plain(c) === '실패'));
   return [...bad, ...failedUnread];
 }
 
 /** 걷기 전 본문에서 판정에 걸릴 행 중 `<details>`로 일부라도 걷힌 줄에 있던 것이 있는가. 줄 번호로 짝지어 다른 행과 상쇄되지 않는다. */
-function hidesSuspect(section) {
+function hidesSuspect(section, { pageSha, ...context }) {
   const original = section.split('\n');
   const removed = stripDetails(section, true).split('\n').map((l, i) => l !== original[i]);
-  return suspectLines(parseRows(section)).some((line) => removed[line]);
+  return suspectLines(parseRows(section), context, pageSha).some((line) => removed[line]);
 }
 
 function normalizeKind(raw) {
@@ -221,9 +244,10 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   const isNewFormat = format === 'new';
   const { rest: section, review } = splitReview(extracted.text);
   const region = isNewFormat ? verificationRegion(section) : { text: section, outside: '' };
+  const rowContext = { isNewFormat, listed, headSha };
   const { rows, hasHeader, unread } = parseRows(region.text);
-  if (isNewFormat && hidesSuspect(section)) add(null, FINDING.HIDDEN_FAILURE);
   const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
+  if (isNewFormat && hidesSuspect(section, { ...rowContext, pageSha })) add(null, FINDING.HIDDEN_FAILURE);
   if (!hasHeader) add(null, FINDING.NO_TABLE);
   const outside = parseRows(`${review ?? ''}\n${region.outside}`);
   const misplaced = outside.hasHeader || outside.rows.length > 0 || MISPLACED_HEADER.test(`${review ?? ''}\n${region.outside}`);
@@ -238,25 +262,11 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   const discretions = [];
   for (const parsed of rows) {
     const row = { ...parsed, sha: parsed.sha || pageSha };
-    if (isNewFormat && !row.case) add(row.kind, FINDING.NO_CASE);
-    if (!RESULTS.includes(row.result)) { add(row.kind, FINDING.BAD_RESULT); continue; }
-    if (row.result === '실패') add(row.kind, FINDING.FAILED);
-    if (NEEDS_REASON.has(row.result)) {
-      if (!row.evidence) add(row.kind, FINDING.NO_REASON);
-      if (row.result === '생략' && row.evidence) omissions.push({ kind: row.kind, reason: row.evidence });
-    }
-    if (row.result === '통과' && !row.evidence) add(row.kind, FINDING.NO_EVIDENCE);
+    rowProblems(row, rowContext).forEach((message) => add(row.kind, message));
+    if (row.result === '생략' && row.evidence) omissions.push({ kind: row.kind, reason: row.evidence });
     if (isDiscretion(row, listed)) {
       const reason = DISCRETION_REASON.exec(row.env)?.[1];
       if (reason) discretions.push({ kind: row.kind, reason });
-      else add(row.kind, FINDING.NO_DISCRETION_REASON);
-    } else if (row.kind === NATIVE_OS_KIND && listed) {
-      if (row.result === '생략') add(row.kind, FINDING.NATIVE_NO_SKIP);
-      if (row.result === '통과' && row.evidence) nativeOsEvidenceFindings(row).forEach((m) => add(row.kind, m));
-    }
-    if (NEEDS_SHA.has(row.result)) {
-      if (!/^[0-9a-fA-F]{7,40}$/.test(row.sha)) add(row.kind, FINDING.BAD_SHA);
-      else if (!shaMatchesHead(row.sha, headSha)) add(row.kind, FINDING.STALE_SHA);
     }
   }
   const independentReview = isNewFormat ? judgeReview({ review, headSha }) : null;
