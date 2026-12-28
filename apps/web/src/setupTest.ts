@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
 import * as matchers from '@testing-library/jest-dom/matchers';
-import { expect, vi } from 'vitest';
+import { toast } from 'sonner';
+import { afterEach, expect, vi } from 'vitest';
 
 // Sentry 글로벌 mock — AuthProvider가 setSentryUser를 호출하므로 모든 컴포넌트 테스트에서 필요
 vi.mock('@sentry/react', () => ({
@@ -68,3 +69,6 @@ global.IntersectionObserver = vi.fn().mockImplementation(() => ({
   thresholds: [],
 }));
 
+afterEach(() => {
+  toast.dismiss();
+});

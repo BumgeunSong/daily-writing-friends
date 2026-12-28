@@ -1,79 +1,65 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const posthogMock = vi.hoisted(() => ({
-  init: vi.fn(),
-  capture: vi.fn(),
-}));
-
-vi.mock('posthog-js', () => ({ default: posthogMock }));
+import { describe, expect, it } from 'vitest';
+import { fakeEnv, fakePosthog } from '@/test/doubles';
 
 const loadAnalytics = async () => import('./analytics');
 
-const enableProductionAnalytics = () => {
-  vi.stubEnv('PROD', true);
-  vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test_key');
-  vi.stubEnv('VITE_POSTHOG_HOST', 'https://eu.i.posthog.com');
+const declareProductionAnalytics = (): void => {
+  fakeEnv({
+    PROD: true,
+    VITE_POSTHOG_KEY: 'phc_test_key',
+    VITE_POSTHOG_HOST: 'https://eu.i.posthog.com',
+  });
 };
-
-const initOptions = async () => {
-  const { initAnalytics } = await loadAnalytics();
-  await initAnalytics();
-  return posthogMock.init.mock.calls[0]?.[1];
-};
-
-beforeEach(() => {
-  vi.resetModules();
-  posthogMock.init.mockReset();
-  posthogMock.capture.mockReset();
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
 
 describe('initAnalytics 초기화 조건', () => {
-  it('key가 없으면 프로덕션 빌드여도 초기화하지 않는다', async () => {
-    vi.stubEnv('PROD', true);
-    vi.stubEnv('VITE_POSTHOG_KEY', '');
+  describe('key가 없으면', () => {
+    fakeEnv({ PROD: true, VITE_POSTHOG_KEY: '' });
+    const posthog = fakePosthog();
 
-    const { initAnalytics } = await loadAnalytics();
-    await initAnalytics();
+    it('프로덕션 빌드여도 초기화하지 않는다', async () => {
+      const { initAnalytics } = await loadAnalytics();
+      await initAnalytics();
 
-    expect(posthogMock.init).not.toHaveBeenCalled();
+      expect(posthog.initialization).toBeUndefined();
+    });
   });
 
-  it('프로덕션 빌드가 아니면 key가 있어도 초기화하지 않는다', async () => {
-    vi.stubEnv('PROD', false);
-    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test_key');
+  describe('프로덕션 빌드가 아니면', () => {
+    fakeEnv({ PROD: false, VITE_POSTHOG_KEY: 'phc_test_key' });
+    const posthog = fakePosthog();
 
-    const { initAnalytics } = await loadAnalytics();
-    await initAnalytics();
+    it('key가 있어도 초기화하지 않는다', async () => {
+      const { initAnalytics } = await loadAnalytics();
+      await initAnalytics();
 
-    expect(posthogMock.init).not.toHaveBeenCalled();
+      expect(posthog.initialization).toBeUndefined();
+    });
   });
 
-  it('프로덕션 빌드에서 key가 있으면 한 번만 초기화한다', async () => {
-    enableProductionAnalytics();
+  describe('프로덕션 빌드에 key가 있으면', () => {
+    declareProductionAnalytics();
+    const posthog = fakePosthog();
 
-    const { initAnalytics } = await loadAnalytics();
-    await initAnalytics();
-    await initAnalytics();
+    it('한 번만 초기화한다', async () => {
+      const { initAnalytics } = await loadAnalytics();
+      await initAnalytics();
+      await initAnalytics();
 
-    expect(posthogMock.init).toHaveBeenCalledTimes(1);
-  });
+      expect(posthog.initializationCount).toBe(1);
+    });
 
-  it('개인정보 약속에 맞는 설정으로 초기화한다', async () => {
-    enableProductionAnalytics();
+    it('개인정보 약속에 맞는 설정으로 초기화한다', async () => {
+      const { initAnalytics } = await loadAnalytics();
+      await initAnalytics();
 
-    const options = await initOptions();
-
-    expect(options).toMatchObject({
-      api_host: 'https://eu.i.posthog.com',
-      capture_pageview: 'history_change',
-      autocapture: false,
-      disable_session_recording: true,
-      disable_surveys: true,
-      person_profiles: 'identified_only',
+      expect(posthog.initialization?.config).toMatchObject({
+        api_host: 'https://eu.i.posthog.com',
+        capture_pageview: 'history_change',
+        autocapture: false,
+        disable_session_recording: true,
+        disable_surveys: true,
+        person_profiles: 'identified_only',
+      });
     });
   });
 });
@@ -106,69 +92,79 @@ describe('sanitizeAnalyticsProperties', () => {
     });
   });
 
-  it('before_send에서 페이지뷰 속성을 정리한다', async () => {
-    enableProductionAnalytics();
-    const options = await initOptions();
-    const beforeSend = options?.before_send;
-    if (typeof beforeSend !== 'function') throw new Error('before_send가 없다');
+  describe('before_send', () => {
+    declareProductionAnalytics();
+    const posthog = fakePosthog();
 
-    const event = {
-      uuid: 'event-id',
-      event: '$pageview',
-      properties: {
-        title: '비밀 제목',
-        $current_url: 'https://daily-writing-friends.com/boards?q=secret',
-        $pathname: '/user/123e4567-e89b-12d3-a456-426614174000',
-        $referrer: 'https://www.google.com/search?q=secret',
-      },
-    };
-    const result = beforeSend(event);
+    it('페이지뷰 속성을 정리한다', async () => {
+      const { initAnalytics } = await loadAnalytics();
+      await initAnalytics();
 
-    expect(result).toBe(event);
-    expect(result?.properties).toEqual({
-      $current_url: '/boards',
-      $pathname: '/user/:id',
+      const event = {
+        uuid: 'event-id',
+        event: '$pageview',
+        properties: {
+          title: '비밀 제목',
+          $current_url: 'https://daily-writing-friends.com/boards?q=secret',
+          $pathname: '/user/123e4567-e89b-12d3-a456-426614174000',
+          $referrer: 'https://www.google.com/search?q=secret',
+        },
+      };
+      const result = posthog.beforeSend(event);
+
+      expect(result).toBe(event);
+      expect(result.properties).toEqual({
+        $current_url: '/boards',
+        $pathname: '/user/:id',
+      });
     });
   });
 });
 
 describe('captureEvent 실패 격리', () => {
-  it('PostHog 클라이언트가 없으면 던지지 않고 아무것도 보내지 않는다', async () => {
-    vi.stubEnv('PROD', true);
-    vi.stubEnv('VITE_POSTHOG_KEY', '');
+  describe('PostHog 클라이언트가 없으면', () => {
+    fakeEnv({ PROD: true, VITE_POSTHOG_KEY: '' });
+    const posthog = fakePosthog();
 
-    const { captureEvent } = await loadAnalytics();
+    it('던지지 않고 아무것도 보내지 않는다', async () => {
+      const { captureEvent } = await loadAnalytics();
 
-    expect(() => captureEvent('write_started', { board: 'book' })).not.toThrow();
-    expect(posthogMock.capture).not.toHaveBeenCalled();
+      expect(() => captureEvent('write_started', { board: 'book' })).not.toThrow();
+      expect(posthog.sentEvents).toEqual([]);
+    });
   });
 
-  it('PostHog capture가 던져도 예외를 전파하지 않는다', async () => {
-    enableProductionAnalytics();
-    posthogMock.capture.mockImplementation(() => {
-      throw new Error('blocked by ad blocker');
+  describe('PostHog capture가 던지면', () => {
+    declareProductionAnalytics();
+    fakePosthog({ capture: 'throw' });
+
+    it('예외를 전파하지 않는다', async () => {
+      const { initAnalytics, captureEvent } = await loadAnalytics();
+      await initAnalytics();
+
+      expect(() => captureEvent('write_started', { board: 'book' })).not.toThrow();
     });
-
-    const { initAnalytics, captureEvent } = await loadAnalytics();
-    await initAnalytics();
-
-    expect(() => captureEvent('write_started', { board: 'book' })).not.toThrow();
   });
 
-  it('보낼 속성도 전송 전에 쿼리와 제목을 정리한다', async () => {
-    enableProductionAnalytics();
+  describe('보낼 속성도', () => {
+    declareProductionAnalytics();
+    const posthog = fakePosthog();
 
-    const { initAnalytics, captureEvent } = await loadAnalytics();
-    await initAnalytics();
-    captureEvent('join_viewed', {
-      entry_path: '/preview?utm_source=newsletter',
-      page_title: '신청 안내',
-      source: 'preview',
-    });
+    it('전송 전에 쿼리와 제목을 정리한다', async () => {
+      const { initAnalytics, captureEvent } = await loadAnalytics();
+      await initAnalytics();
+      captureEvent('join_viewed', {
+        entry_path: '/preview?utm_source=newsletter',
+        page_title: '신청 안내',
+        source: 'preview',
+      });
 
-    expect(posthogMock.capture).toHaveBeenCalledWith('join_viewed', {
-      entry_path: '/preview',
-      source: 'preview',
+      expect(posthog.sentEvents).toEqual([
+        {
+          event: 'join_viewed',
+          properties: { entry_path: '/preview', source: 'preview' },
+        },
+      ]);
     });
   });
 });

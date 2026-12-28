@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { ESLint } from 'eslint';
 import { resolve } from 'node:path';
+import { readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { webDir } from './lint-probe.mjs';
 
 const probePath = resolve(webDir, 'src/test/tier-separation.test.ts');
@@ -56,4 +58,31 @@ test('src의 모든 린트 대상 파일은 프로덕션과 테스트 린트 중
   }
   assert.deepEqual(unlinted, []);
   assert.deepEqual(doubled, []);
+});
+
+function collectedByRunner() {
+  const listPath = resolve(tmpdir(), `vitest-collected-${process.pid}.json`);
+  try {
+    execFileSync('pnpm', ['exec', 'vitest', 'list', '--filesOnly', `--json=${listPath}`], { cwd: webDir, stdio: 'ignore' });
+    return JSON.parse(readFileSync(listPath, 'utf8')).map(({ file }) => file.slice(webDir.length + 1));
+  } finally {
+    rmSync(listPath, { force: true });
+  }
+}
+
+test('테스트 영역의 테스트 파일은 러너 수집 목록에 있고, 러너가 모으는 파일은 모두 테스트 영역이다', async () => {
+  const files = execFileSync('git', ['ls-files', 'src'], { cwd: webDir, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const test = new ESLint({ cwd: webDir, overrideConfigFile: resolve(webDir, 'eslint.test.config.js') });
+  const inTestScope = async (file) => !(await test.isPathIgnored(resolve(webDir, file)));
+  const testFilesInScope = [];
+  for (const file of files) {
+    if (/\.(test|spec)\.[jt]sx?$/.test(file) && (await inTestScope(file))) testFilesInScope.push(file);
+  }
+  const collected = collectedByRunner();
+  assert.deepEqual(testFilesInScope.filter((file) => !collected.includes(file)), []);
+  const outOfScope = [];
+  for (const file of collected) {
+    if (!(await inTestScope(file))) outOfScope.push(file);
+  }
+  assert.deepEqual(outOfScope, []);
 });
