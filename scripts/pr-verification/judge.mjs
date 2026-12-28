@@ -63,7 +63,9 @@ function nativeOsEvidenceFindings(row) {
   return found;
 }
 
-// 정규식 치환 대신 indexOf로 걷는다. 닫히지 않은 주석은 끝까지 주석이다.
+// 정규식 치환 대신 indexOf로 걷는다. 줄 맨 앞에서 연 닫히지 않은 주석은 끝까지 주석이다. 문장 중간에서 연 것은 GitHub가 글자로 보여 주므로 지우지 않는다.
+const startsLine = (s, at) => !s.slice(s.lastIndexOf('\n', at - 1) + 1, at).trim();
+
 function stripComments(s) {
   let out = '';
   let i = 0;
@@ -72,7 +74,7 @@ function stripComments(s) {
     if (open === -1) return out + s.slice(i);
     out += s.slice(i, open);
     const close = s.indexOf('-->', open + 4);
-    if (close === -1) return out;
+    if (close === -1) return startsLine(s, open) ? out : out + s.slice(open);
     i = close + 3;
   }
   return out;
@@ -103,19 +105,20 @@ const isSeparatorLine = (line) => !!line && UNESCAPED_PIPE.test(line) && SEPARAT
 export function parseRows(section) {
   const rows = [];
   const unread = [];
-  const lines = section.split('\n');
   let columns = null;
   let hasHeader = false;
   let inTable = false;
-  lines.forEach((line, i) => {
-    const isRow = line.trim().startsWith('|') || (UNESCAPED_PIPE.test(line) && (inTable || isSeparatorLine(lines[i + 1])));
+  const text = section.split('\n').map((l) => l.replace(/^\s*(>\s*)+/, ''));
+  text.forEach((line, i) => {
+    const isRow = line.trim().startsWith('|') || (UNESCAPED_PIPE.test(line) && (inTable || isSeparatorLine(text[i + 1])));
     inTable = isRow;
     if (!isRow) return;
     const cells = splitRow(line);
     if (SEPARATOR_CELL.test(cells[0] ?? '')) return;
-    if (isSeparatorLine(lines[i + 1])) {
-      const known = clean(cells[0]) === '변경 종류';
-      columns = known ? cells.map((c) => COLUMN_BY_HEADER[clean(c)] ?? null) : null;
+    if (isSeparatorLine(text[i + 1])) {
+      const named = cells.map((c) => COLUMN_BY_HEADER[clean(c)] ?? null);
+      const known = clean(cells[0]) === '변경 종류' && new Set(named.filter(Boolean)).size === named.filter(Boolean).length;
+      columns = known ? named : null;
       hasHeader ||= known;
       if (!known) unread.push(line.trim());
       return;
@@ -146,10 +149,22 @@ function normalizeKind(raw) {
  */
 function verificationRegion(section) {
   const lines = stripDetails(section).split(/\r?\n/);
-  const heading = lines.findIndex((l) => VERIFICATION_HEADING.test(l));
-  if (heading === -1) return lines.join('\n');
-  const next = lines.findIndex((l, i) => i > heading && SUBSECTION_HEADING.test(l));
-  return lines.slice(heading + 1, next === -1 ? undefined : next).join('\n');
+  const headings = headingLines(lines);
+  const start = headings.find(({ line }) => VERIFICATION_HEADING.test(line));
+  if (!start) return lines.join('\n');
+  const end = headings.find(({ line, index }) => index > start.index && !VERIFICATION_HEADING.test(line));
+  return lines.slice(start.index + 1, end?.index).join('\n');
+}
+
+/** 코드 펜스 밖의 `###` 줄. 펜스 안 `###`는 GitHub가 소제목으로 그리지 않는다. */
+function headingLines(lines) {
+  let fenced = false;
+  const found = [];
+  lines.forEach((line, index) => {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    else if (!fenced && SUBSECTION_HEADING.test(line)) found.push({ line, index });
+  });
+  return found;
 }
 
 /** `<details>` 블록과 빈 줄을 뺀 본문 줄 수. 접힌 판정표와 로그는 읽는 부담이 아니라서 센다고 하지 않는다. */
@@ -193,6 +208,8 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   const { rows, hasHeader, unread } = parseRows(isNewFormat ? verificationRegion(section) : section);
   const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
   if (!hasHeader) add(null, FINDING.NO_TABLE);
+  const misplaced = review !== null && /^\s*\|\s*`?변경 종류/m.test(review);
+  if (misplaced) add(null, `${FINDING.UNREAD_ROW}: 독립 리뷰 아래에 검증 표가 있음`);
   if (unread.length) add(null, `${FINDING.UNREAD_ROW}: ${unread[0]}${unread.length > 1 ? ` 외 ${unread.length - 1}개` : ''}`);
   if (!UNPROVEN_HEADING.test(section) && !UNPROVEN_LINE.test(section)) add(null, FINDING.NO_UNPROVEN);
   if (isNewFormat && !hasWhySection(body)) add(null, FINDING.NO_WHY);

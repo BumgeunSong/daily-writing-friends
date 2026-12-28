@@ -618,9 +618,118 @@ test('stripDetails: 표 행 셀 안 한 줄 details만 남기고 나머지는 �
   assert.equal(stripDetails('a\n<details>\nx\n</details>\nb'), 'a\n\nb');
   assert.equal(stripDetails('- <details>\n- x\n</details>\nok'), '- \nok');
   assert.equal(stripDetails('| UI | c | e | 통과 | <details><summary>x</summary>l</details> |'), '| UI | c | e | 통과 | <details><summary>x</summary>l</details> |');
-  assert.equal(stripDetails('| UI | c | e | 통과 | <details>\nlog\n</details> |\nok'), '| UI | c | e | 통과 |  |\nok');
+  assert.equal(stripDetails('| UI | c | e | 통과 | <details>\nlog\n</details> |\nok'), '| UI | c | e | 통과 | <details>\nlog\n</details> |\nok');
+  assert.equal(stripDetails('설명 `<details>` 언급\n| a |\n</details>'), '설명 `<details>` 언급\n| a |\n</details>');
   assert.equal(stripDetails('<details>x</details>\nok'), '\nok');
   assert.equal(stripDetails('<details>\nunclosed'), '<details>\nunclosed');
   assert.equal(stripDetails('<details>\na\n</details>\nok\n<details>\nb\n</details>'), '\nok\n');
   assert.equal(stripDetails('| UI | c | e | 통과 | <details><summary>x</summary>l</details> |\n<details>\nlog\n</details>\nok'), '| UI | c | e | 통과 | <details><summary>x</summary>l</details> |\n\nok');
+});
+
+const FENCE = '```';
+const bodyOf = (verification) => verdict(`### 1. 검증\n${verification}`);
+const failed = (r) => messages(r).includes(FINDING.FAILED);
+
+test('버려져 pass 나는 경로: 본문 속 details 언급이 뒤 표를 삼키지 않는다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+판정표는 \`<details>\` 안에 둔다.
+
+${HEADER}
+${FAIL_ROW}
+
+<details>
+<summary>로그</summary>
+x
+</details>`);
+  assert.ok(failed(r));
+});
+
+test('버려져 pass 나는 경로: 표 셀에서 연 여러 줄 details가 뒤 행을 삼키지 않는다', () => {
+  const r = bodyOf(`${HEADER}
+| UI | 카드 | 로컬 | 통과 | ![390](u) <details><summary>로그</summary>
+${FAIL_ROW}
+</details>`);
+  assert.ok(failed(r) || unread(r));
+});
+
+test('버려져 pass 나는 경로: 코드 펜스 안 ### 줄이 영역을 끊지 않는다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+${FENCE}
+### 로그
+${FENCE}
+
+${HEADER}
+${FAIL_ROW}`);
+  assert.ok(failed(r));
+});
+
+test('버려져 pass 나는 경로: 검증 소제목이 또 나와도 영역이 이어진다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+### 1. 검증
+${HEADER}
+${FAIL_ROW}`);
+  assert.ok(failed(r));
+});
+
+test('버려져 pass 나는 경로: 인용 블록 안 표 행도 읽는다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+
+> ${HEADER.split('\n')[0]}
+> ${HEADER.split('\n')[1]}
+> ${FAIL_ROW}`);
+  assert.ok(failed(r));
+});
+
+test('버려져 pass 나는 경로: 같은 이름 열이 둘이면 읽지 못한 행으로 올린다', () => {
+  const r = bodyOf(`| 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 | 결과 |
+|---|---|---|---|---|---|
+| UI | 카드 | 로컬 | 실패 | ![390](u) | 통과 |`);
+  assert.ok(unread(r));
+});
+
+test('버려져 pass 나는 경로: 소제목 없는 증적에서 독립 리뷰 아래 검증 표를 올린다', () => {
+  const r = judge({
+    body: `## 왜 했는지
+- x
+
+## 증적
+${VERIFICATION_TABLE}
+
+### 2. 독립 리뷰
+| 렌즈 | 발견 | 처리 |
+|---|---|---|
+| 동작 불변 | 없음 | - |
+| 타입 | 없음 | - |
+| 에러 핸들링 법과 테스트 영역 법 | 없음 | - |
+| 테스트 품질 | 없음 | - |
+| 단순성 | 없음 | - |
+
+${HEADER}
+${FAIL_ROW}
+
+검토 SHA: abcdef1
+
+### 3. 증명하지 못한 것
+- 없음
+
+검증 SHA: abcdef1
+컨벤션 2개 중 통과 2, 대상 없음 0, 위반 0, 기준선 23→23
+`, headSha: HEAD, files: UI_FILES });
+  assert.equal(r.status, 'fail');
+  assert.ok(unread(r));
+});
+
+test('버려져 pass 나는 경로: 닫히지 않은 주석이 뒤 표를 지우지 않는다', () => {
+  const r = bodyOf(`${VERIFICATION_TABLE}
+메모 <!-- 여기는 글자
+
+${HEADER}
+${FAIL_ROW}`);
+  assert.ok(failed(r));
+});
+
+test('옛 형식: details를 걷지 않으므로 앞의 판정표는 읽지 못한 행으로 올린다(조용히 pass 아님)', () => {
+  const r = judge({ body: table('<details>', '', '| 규칙 | 판정 |', '|---|---|', '| 구조 | 통과 |', '</details>', '', '| 변경 종류 | 검증 환경 | 결과 | 검증 SHA | 증적 |', '|---|---|---|---|---|', row('UI', '통과', 'abcdef1', '![390](u)')), headSha: HEAD, files: UI_FILES });
+  assert.equal(r.status, 'fail');
+  assert.ok(unread(r));
 });
