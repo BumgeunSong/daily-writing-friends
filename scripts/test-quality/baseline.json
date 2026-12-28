@@ -147,7 +147,6 @@
     "src/shared/external/supabaseClient.test.ts": 13,
     "src/shared/hooks/__tests__/useInfiniteScroll.test.ts": 11,
     "src/shared/hooks/__tests__/useTheme.test.tsx": 17,
-    "src/shared/lib/analytics.test.ts": 16,
     "src/shared/lib/queryErrorTracking.test.ts": 17,
     "src/shared/lib/storage/storage.test.ts": 6,
     "src/shared/model/closedValue.test.ts": 4,
@@ -222,7 +221,6 @@
     "src/notification/external/notification.parser.test.ts": 7,
     "src/post/hooks/__tests__/useTiptapEditor.underline.integration.test.tsx": 1,
     "src/post/utils/noticeRules.test.ts": 2,
-    "src/shared/lib/analytics.test.ts": 1,
     "src/user/external/newsletter.api.contract.integration.test.ts": 1
   },
   "vitest/valid-title": {
