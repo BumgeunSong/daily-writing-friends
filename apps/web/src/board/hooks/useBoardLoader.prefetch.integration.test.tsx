@@ -7,8 +7,9 @@ import { buildRecentPostsQueryKey } from '@/post/hooks/useRecentPosts';
 import { makePostRow } from '@/test/fixtures/post';
 import { server } from '@/test/msw/server';
 import { deferred } from '@/test/utils/deferred';
+import { fetchRecentPosts } from '@/post/external/post.api';
 import { createUserIfNotExistsViaCache, fetchUser } from '@/user/external/user.api';
-import { userQueryKey } from '@/user/utils/userQueryKeys';
+import { blockedByUsersQueryKey, userQueryKey } from '@/user/utils/userQueryKeys';
 import { boardLoader } from './useBoardLoader';
 
 /**
@@ -43,6 +44,8 @@ interface Backend {
   usersGate?: Promise<void>;
   permissions?: Array<{ board_id: string; permission: string }>;
   feedFailures?: number;
+  feedRejectedAlways?: boolean;
+  feedUrls?: string[];
 }
 
 function stubBackend(backend: Backend): void {
@@ -59,6 +62,10 @@ function stubBackend(backend: Backend): void {
     http.get(`${SUPABASE_URL}/rest/v1/posts_feed`, ({ request }) => {
       const isPinnedQuery = new URL(request.url).searchParams.get('notice_pinned_at') === 'not.is.null';
       backend.requests.push(isPinnedQuery ? 'pinned' : 'feed');
+      if (!isPinnedQuery) backend.feedUrls?.push(request.url);
+      if (backend.feedRejectedAlways) {
+        return HttpResponse.json({ message: 'rls' }, { status: 500 });
+      }
       if (!isPinnedQuery && remainingFeedFailures > 0) {
         remainingFeedFailures -= 1;
         return HttpResponse.json({ message: 'flaky' }, { status: 500 });
@@ -113,6 +120,48 @@ describe('게시판 첫 진입에서 글 목록을 로더가 미리 받는다', 
     expect((thrown as Response).status).toBe(403);
     expect(queryClient.getQueryData(recentPostsKey)).toBeUndefined();
     expect(queryClient.getQueryData(pinnedNoticesKey)).toBeUndefined();
+  });
+
+  it('권한이 없는 채로 미리 보낸 글 요청이 실패해도 처리되지 않은 거부가 남지 않는다', async () => {
+    const unhandled: unknown[] = [];
+    const recordUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', recordUnhandled);
+    const backend: Backend = { requests: [], permissions: [], feedRejectedAlways: true };
+    stubBackend(backend);
+
+    await loadBoard().catch(() => undefined);
+    await expect.poll(() => backend.requests).toContain('feed');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    process.off('unhandledRejection', recordUnhandled);
+
+    expect(unhandled).toEqual([]);
+  });
+
+  it('차단한 유저 목록이 캐시에 있으면 그 목록으로 만든 키에 글 목록이 들어 있고 요청에도 반영된다', async () => {
+    const backend: Backend = { requests: [], feedUrls: [] };
+    stubBackend(backend);
+    queryClient.setQueryData(blockedByUsersQueryKey(UID), ['blocker-1']);
+
+    await loadBoard();
+
+    await expect
+      .poll(() => queryClient.getQueryData(buildRecentPostsQueryKey(BOARD_ID, ['blocker-1'])))
+      .toBeDefined();
+    expect(decodeURIComponent(backend.feedUrls?.[0] ?? '')).toContain('blocker-1');
+  });
+
+  it('화면이 같은 키로 목록을 읽어도 글 요청은 한 번이다', async () => {
+    const backend: Backend = { requests: [] };
+    stubBackend(backend);
+
+    await loadBoard();
+    await queryClient.fetchInfiniteQuery(
+      recentPostsKey,
+      ({ pageParam = null }) => fetchRecentPosts(BOARD_ID, 7, [], pageParam),
+      { staleTime: 30_000 },
+    );
+
+    expect(backend.requests.filter((name) => name === 'feed')).toHaveLength(1);
   });
 
   it('미리 보낸 글 요청이 일시 오류로 실패해도 재시도에서 다시 받아 목록을 채운다', async () => {
