@@ -2,6 +2,7 @@ import { Navigate } from '@/shared/navigation';
 import { useIsCurrentUserActive } from '@/login/hooks/useIsCurrentUserActive';
 import { useIsUserInWaitingList } from '@/login/hooks/useIsUserInWaitingList';
 import { useOnboardingComplete } from '@/login/hooks/useOnboardingComplete';
+import { AppShellSkeleton } from '@/shared/components/AppShellSkeleton';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
 import { resolveRootRedirect } from '@/shared/utils/routingDecisions';
@@ -27,7 +28,7 @@ export function RootRedirect() {
     returnTo,
   });
 
-  if (result.type === 'loading') return null;
+  if (result.type === 'loading') return <AppShellSkeleton />;
 
   if (returnTo) sessionStore.remove(SESSION_KEYS.RETURN_TO);
 

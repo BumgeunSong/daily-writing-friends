@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom';
+import { AppShellSkeleton } from '@/shared/components/AppShellSkeleton';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
 import { Navigate, useLocation } from '@/shared/navigation';
@@ -13,7 +14,7 @@ export function PrivateRoutes() {
 
   const result = resolvePrivateRoute({ authState, pathname: location.pathname, search: location.search });
 
-  if (result.type === 'loading') return null;
+  if (result.type === 'loading') return <AppShellSkeleton />;
 
   if (result.type === 'redirect') {
     if (result.returnToPath) {
