@@ -1,5 +1,7 @@
 // 독립 리뷰 표를 판정한다. 순수 함수. 했다/안 했다만 가른다. 리뷰 내용의 질은 보지 않는다.
 // 필수 렌즈의 이유: docs/verification_system/legislation/review-lenses.md
+import { clean, shaMatchesHead, splitRow } from './markdown.mjs';
+
 export const REQUIRED_LENSES = ['동작 불변', '타입', '에러 핸들링 법과 테스트 영역 법', '테스트 품질', '단순성'];
 const NOT_APPLICABLE = '해당 없음';
 
@@ -12,21 +14,23 @@ export const REVIEW_FINDING = {
   STALE_SHA: '검토 뒤 코드 바뀜',
 };
 
-export const REVIEW_HEADING = /^###\s+(?:\d+\.\s*)?독립 리뷰\s*$/;
+const REVIEW_HEADING = /^###\s+(?:\d+\.\s*)?독립 리뷰\s*$/;
 const ANY_HEADING = /^#{2,3}\s/;
 const REVIEW_SHA_LINE = /^\s*[-*]?\s*검토 SHA\s*:\s*`?([0-9a-fA-F]{7,40})`?\s*$/m;
-const squash = (text) => text.replace(/[\s`]/g, '');
+const squash = (text) => clean(text).replace(/\s/g, '');
+const belongsToReview = (line) => line.trim().startsWith('|') || REVIEW_SHA_LINE.test(line);
 
-/** 증적 섹션을 독립 리뷰 소절과 나머지로 가른다. 소절이 없으면 review는 null. */
+/** 증적 섹션을 독립 리뷰 표와 `검토 SHA` 줄, 나머지로 가른다. 소제목이 없으면 review는 null. */
 export function splitReview(section) {
   const lines = section.split('\n');
   const start = lines.findIndex((l) => REVIEW_HEADING.test(l));
   if (start === -1) return { rest: section, review: null };
   const next = lines.findIndex((l, i) => i > start && ANY_HEADING.test(l));
   const end = next === -1 ? lines.length : next;
+  const body = lines.slice(start + 1, end);
   return {
-    rest: [...lines.slice(0, start), ...lines.slice(end)].join('\n'),
-    review: lines.slice(start + 1, end).join('\n'),
+    rest: [...lines.slice(0, start), ...body.filter((l) => !belongsToReview(l)), ...lines.slice(end)].join('\n'),
+    review: body.filter(belongsToReview).join('\n'),
   };
 }
 
@@ -35,13 +39,13 @@ function parseReviewRows(review) {
   let inTable = false;
   for (const line of review.split('\n')) {
     if (!line.trim().startsWith('|')) continue;
-    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
+    const cells = splitRow(line);
     if (/^:?-{2,}:?$/.test(cells[0] ?? '')) continue;
     if (!inTable) {
       inTable = squash(cells[0] ?? '') === '렌즈';
       continue;
     }
-    rows.push({ lens: squash(cells[0] ?? ''), finding: (cells[1] ?? '').replace(/`/g, '').trim(), action: (cells[2] ?? '').trim() });
+    rows.push({ lens: squash(cells[0] ?? ''), finding: clean(cells[1] ?? ''), action: (cells[2] ?? '').trim() });
   }
   return { rows, hasHeader: inTable };
 }
@@ -62,7 +66,7 @@ export function judgeReview({ review, headSha }) {
 
   const sha = REVIEW_SHA_LINE.exec(review)?.[1];
   if (!sha) findings.push(REVIEW_FINDING.BAD_SHA);
-  else if (!headSha.toLowerCase().startsWith(sha.toLowerCase())) findings.push(REVIEW_FINDING.STALE_SHA);
+  else if (!shaMatchesHead(sha, headSha)) findings.push(REVIEW_FINDING.STALE_SHA);
 
   return { done: findings.length === 0, findings };
 }

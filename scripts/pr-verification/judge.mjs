@@ -2,6 +2,7 @@
 // 타당성은 판정하지 않는다. 형식, 사유 유무, 검증 SHA만 본다.
 // 본문은 두 형식을 받는다. 옛 형식은 `## 검증`, 새 형식은 `## 증적`이다. 열린 PR이 옛 형식으로 남아 있어서 둘 다 읽는다.
 import { classifyPr, KINDS, NATIVE_OS_KIND } from './classify.mjs';
+import { clean, shaMatchesHead, splitRow } from './markdown.mjs';
 import { judgeReview, splitReview } from './review.mjs';
 
 export const REVIEW_KIND = '독립 리뷰';
@@ -72,13 +73,6 @@ function stripComments(s) {
   }
   return out;
 }
-const clean = (s) => s.replace(/`/g, '').trim();
-
-function splitRow(line) {
-  const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  return inner.split(/(?<!\\)\|/).map((c) => c.trim());
-}
-
 /** 증적 섹션 본문. 하위 `###`는 포함한다. 새 형식(`## 증적`)이 옛 형식(`## 검증`)보다 먼저다. 없으면 null. */
 export function extractSection(body) {
   const lines = stripComments(body).split(/\r?\n/);
@@ -137,11 +131,6 @@ function hasWhySection(body) {
   if (start === -1) return false;
   const next = lines.findIndex((l, i) => i > start && /^##\s+(?!#)/.test(l));
   return lines.slice(start + 1, next === -1 ? undefined : next).some((l) => l.replace(/^\s*[-*]\s*/, '').trim());
-}
-
-function shaMatchesHead(sha, head) {
-  const s = sha.toLowerCase();
-  return /^[0-9a-f]{7,40}$/.test(s) && head.toLowerCase().startsWith(s);
 }
 
 /**
