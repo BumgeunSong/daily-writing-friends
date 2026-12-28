@@ -10,3 +10,7 @@ export function shaMatchesHead(sha, head) {
   const s = sha.toLowerCase();
   return /^[0-9a-f]{7,40}$/.test(s) && head.toLowerCase().startsWith(s);
 }
+
+export function stripDetails(s) {
+  return s.replace(/<details[\s\S]*?<\/details>/gi, '');
+}
