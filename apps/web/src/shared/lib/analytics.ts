@@ -26,8 +26,19 @@ interface AnalyticsEnv {
   VITE_POSTHOG_HOST?: string;
 }
 
-let activeClient: Pick<PostHog, 'capture'> | null = null;
+type AnalyticsClient = Pick<PostHog, 'capture' | 'identify' | 'reset'>;
+
+type AnalyticsStatus = 'idle' | 'initializing' | 'ready' | 'unavailable';
+
+type PendingIdentity =
+  | { readonly type: 'identify'; readonly userId: string; readonly resetFirst: boolean }
+  | { readonly type: 'reset' };
+
+let activeClient: AnalyticsClient | null = null;
 let initStarted = false;
+let status: AnalyticsStatus = 'idle';
+let identifiedUserId: string | null = null;
+let pendingIdentity: PendingIdentity | null = null;
 
 /**
  * 운영 빌드이고 PostHog key가 있을 때만 분석을 켠다.
@@ -101,6 +112,35 @@ const buildAnalyticsConfig = (
   before_send: sanitizeCaptureResult,
 });
 
+const sendIdentify = (client: AnalyticsClient, userId: string, resetFirst: boolean): void => {
+  if (resetFirst) {
+    swallowSync(
+      () => client.reset(),
+      '이전 사용자와 분리하는 PostHog reset 실패는 로그인 흐름을 막지 않는다',
+    );
+  }
+  swallowSync(() => client.identify(userId), 'PostHog identify 실패는 로그인 흐름을 막지 않는다');
+};
+
+const sendReset = (client: AnalyticsClient): void => {
+  swallowSync(() => client.reset(), 'PostHog reset 실패는 로그아웃 흐름을 막지 않는다');
+};
+
+const flushPendingIdentity = (): void => {
+  const pending = pendingIdentity;
+  pendingIdentity = null;
+  if (!pending) return;
+  if (!activeClient) {
+    identifiedUserId = null;
+    return;
+  }
+  if (pending.type === 'reset') {
+    sendReset(activeClient);
+    return;
+  }
+  sendIdentify(activeClient, pending.userId, pending.resetFirst);
+};
+
 /**
  * main.tsx에서 한 번 호출한다. PostHog 모듈 로드나 초기화가 실패해도 앱은 계속 동작한다.
  */
@@ -108,18 +148,33 @@ export const initAnalytics = async (): Promise<void> => {
   const env = import.meta.env;
   if (initStarted || !isAnalyticsEnabled(env)) return;
   initStarted = true;
+  status = 'initializing';
 
   const posthogModule = await swallowError(
     import('posthog-js'),
     'PostHog 로드 실패는 앱 동작과 화면 이동을 막지 않는다',
   );
-  if (!posthogModule) return;
+  if (!posthogModule) {
+    status = 'unavailable';
+    flushPendingIdentity();
+    return;
+  }
 
   const client = posthogModule.default;
-  swallowSync(() => {
+  const isInitialized = swallowSync(() => {
     client.init(env.VITE_POSTHOG_KEY ?? '', buildAnalyticsConfig(env));
-    activeClient = client;
+    return true;
   }, 'PostHog 초기화 실패는 글쓰기와 로그인 흐름을 막지 않는다');
+
+  if (!isInitialized) {
+    status = 'unavailable';
+    flushPendingIdentity();
+    return;
+  }
+
+  activeClient = client;
+  status = 'ready';
+  flushPendingIdentity();
 };
 
 /**
@@ -131,4 +186,39 @@ export const captureEvent = (eventName: string, properties?: AnalyticsEventPrope
     const safeProperties = properties ? sanitizeAnalyticsProperties(properties) : undefined;
     activeClient.capture(eventName, safeProperties);
   }, '분석 이벤트 전송 실패는 사용자 흐름을 막지 않는다');
+};
+
+/**
+ * 로그인한 사용자의 내부 ID(users.id, UUID)만 PostHog distinct id로 보낸다.
+ * 이름·이메일·닉네임 같은 값이나 person 속성은 보내지 않는다. 초기화 중이면 끝난 뒤 적용한다.
+ */
+export const identifyUser = (userId: string): void => {
+  if (!UUID_SEGMENT.test(userId) || identifiedUserId === userId) return;
+  const resetFirst = identifiedUserId !== null;
+
+  if (status === 'ready' && activeClient) {
+    identifiedUserId = userId;
+    sendIdentify(activeClient, userId, resetFirst);
+    return;
+  }
+  if (status === 'initializing') {
+    const hasPendingReset = pendingIdentity?.type === 'reset';
+    identifiedUserId = userId;
+    pendingIdentity = { type: 'identify', userId, resetFirst: resetFirst || hasPendingReset };
+  }
+};
+
+/**
+ * 로그아웃 시 이전 사용자의 distinct id와의 연결을 끊는다.
+ */
+export const resetAnalytics = (): void => {
+  if (status === 'ready' && activeClient) {
+    identifiedUserId = null;
+    sendReset(activeClient);
+    return;
+  }
+  if (status === 'initializing') {
+    identifiedUserId = null;
+    pendingIdentity = { type: 'reset' };
+  }
 };

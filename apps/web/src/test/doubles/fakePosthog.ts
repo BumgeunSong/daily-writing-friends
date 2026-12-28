@@ -12,6 +12,11 @@ export interface SentEvent {
   readonly properties: Properties | undefined;
 }
 
+export interface SentIdentification {
+  readonly distinctId: string;
+  readonly extraArgs: readonly unknown[];
+}
+
 export interface FakePosthog {
   /** init에 넘긴 key와 설정. 초기화 전에는 undefined다. */
   readonly initialization: PosthogInitialization | undefined;
@@ -19,20 +24,38 @@ export interface FakePosthog {
   readonly initializationCount: number;
   /** capture가 실제로 받은 이벤트. */
   readonly sentEvents: readonly SentEvent[];
+  /** identify가 실제로 받은 distinct id와 나머지 인자. */
+  readonly identifications: readonly SentIdentification[];
+  /** reset이 성공한 횟수. */
+  readonly resetCount: number;
+  /** setPersonProperties가 받은 인자. */
+  readonly personPropertyUpdates: readonly unknown[][];
   /** init 설정의 before_send를 SDK처럼 실행한다. 설정에 없으면 던진다. */
   readonly beforeSend: (event: CaptureResult) => CaptureResult;
 }
 
 export interface FakePosthogScenario {
+  /** init을 호출했을 때 SDK가 던지는 실패를 선언한다. */
+  readonly init?: 'run' | 'throw';
   /** capture를 호출했을 때 SDK가 던지는 실패를 선언한다. */
   readonly capture?: 'send' | 'throw';
+  /** identify를 호출했을 때 SDK가 던지는 실패를 선언한다. */
+  readonly identify?: 'send' | 'throw';
+  /** reset을 호출했을 때 SDK가 던지는 실패를 선언한다. */
+  readonly reset?: 'send' | 'throw';
 }
 
 interface PosthogState {
   initialization: PosthogInitialization | undefined;
   initializationCount: number;
   sentEvents: SentEvent[];
+  identifications: SentIdentification[];
+  resetCount: number;
+  personPropertyUpdates: unknown[][];
+  init: 'run' | 'throw';
   capture: 'send' | 'throw';
+  identify: 'send' | 'throw';
+  reset: 'send' | 'throw';
 }
 
 interface PosthogDouble {
@@ -40,6 +63,9 @@ interface PosthogDouble {
   readonly client: {
     init: (key: string, config?: Partial<PostHogConfig>) => void;
     capture: (event: string, properties?: Properties | null) => void;
+    identify: (distinctId: string, ...extraArgs: unknown[]) => void;
+    reset: () => void;
+    setPersonProperties: (...args: unknown[]) => void;
   };
 }
 
@@ -54,6 +80,7 @@ const double = vi.hoisted((): PosthogDouble => {
     client: {
       init: (key, config) => {
         const current = requireState();
+        if (current.init === 'throw') throw new Error('PostHog init 실패');
         current.initializationCount += 1;
         current.initialization = { key, config: config ?? {} };
       },
@@ -61,6 +88,20 @@ const double = vi.hoisted((): PosthogDouble => {
         const current = requireState();
         if (current.capture === 'throw') throw new Error('PostHog capture 실패');
         current.sentEvents.push({ event, properties: properties ?? undefined });
+      },
+      identify: (distinctId, ...extraArgs) => {
+        const current = requireState();
+        if (current.identify === 'throw') throw new Error('PostHog identify 실패');
+        current.identifications.push({ distinctId, extraArgs });
+      },
+      reset: () => {
+        const current = requireState();
+        if (current.reset === 'throw') throw new Error('PostHog reset 실패');
+        current.resetCount += 1;
+      },
+      setPersonProperties: (...args) => {
+        const current = requireState();
+        current.personPropertyUpdates.push(args);
       },
     },
   };
@@ -83,17 +124,26 @@ const runBeforeSend = (
 
 /**
  * posthog-js 모듈을 대신한다. 모듈을 불러오는 코드의 상태까지 테스트마다 새로 시작하도록
- * 모듈 레지스트리도 함께 비운다. SDK가 받은 초기화 설정과 전송 이벤트만 관찰한다.
+ * 모듈 레지스트리도 함께 비운다. SDK가 받은 초기화 설정과 전송·식별·재설정 호출만 관찰한다.
  */
 export function fakePosthog(scenario: FakePosthogScenario = {}): FakePosthog {
+  const init = scenario.init ?? 'run';
   const capture = scenario.capture ?? 'send';
+  const identify = scenario.identify ?? 'send';
+  const reset = scenario.reset ?? 'send';
   return defineFake<FakePosthog>({
     install: () => {
       const state: PosthogState = {
         initialization: undefined,
         initializationCount: 0,
         sentEvents: [],
+        identifications: [],
+        resetCount: 0,
+        personPropertyUpdates: [],
+        init,
         capture,
+        identify,
+        reset,
       };
       vi.resetModules();
       double.state.current = state;
@@ -106,6 +156,15 @@ export function fakePosthog(scenario: FakePosthogScenario = {}): FakePosthog {
         },
         get sentEvents() {
           return state.sentEvents;
+        },
+        get identifications() {
+          return state.identifications;
+        },
+        get resetCount() {
+          return state.resetCount;
+        },
+        get personPropertyUpdates() {
+          return state.personPropertyUpdates;
         },
         beforeSend: (event) => runBeforeSend(state.initialization, event),
       };
