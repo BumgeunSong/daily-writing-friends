@@ -2,7 +2,10 @@
 // 타당성은 판정하지 않는다. 형식, 사유 유무, 검증 SHA만 본다.
 // 본문은 두 형식을 받는다. 옛 형식은 `## 검증`, 새 형식은 `## 증적`이다. 열린 PR이 옛 형식으로 남아 있어서 둘 다 읽는다.
 import { classifyPr, KINDS, NATIVE_OS_KIND } from './classify.mjs';
+import { clean, shaMatchesHead, splitRow } from './markdown.mjs';
+import { judgeReview, splitReview } from './review.mjs';
 
+export const REVIEW_KIND = '독립 리뷰';
 export const RESULTS = ['통과', '실패', '해당 없음', '생략'];
 const NEEDS_REASON = new Set(['해당 없음', '생략']);
 const NEEDS_SHA = new Set(['통과', '실패']);
@@ -33,7 +36,7 @@ export const FINDING = {
 const MEDIA_EVIDENCE = /!\[|<img\b|<video\b|user-attachments|\.(png|jpe?g|gif|webp|mp4|mov|webm)\b/i;
 const DISCRETION_MARK = /^재량 판단\s*:/;
 const DISCRETION_REASON = /^재량 판단\s*:\s*(\S.*)$/;
-const UNPROVEN_HEADING = /^###\s+증명하지 못한 것\s*$/m;
+const UNPROVEN_HEADING = /^###\s+(?:\d+\.\s*)?증명하지 못한 것\s*$/m;
 const UNPROVEN_LINE = /^\s*[-*]?\s*증명하지 못한 것\s*:/m;
 const SHA_LINE = /^\s*[-*]?\s*검증 SHA\s*:\s*`?([0-9a-fA-F]{7,40})`?\s*$/m;
 export const MAX_BODY_LINES = 30;
@@ -69,12 +72,6 @@ function stripComments(s) {
     i = close + 3;
   }
   return out;
-}
-const clean = (s) => s.replace(/`/g, '').trim();
-
-function splitRow(line) {
-  const inner = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  return inner.split(/(?<!\\)\|/).map((c) => c.trim());
 }
 
 /** 증적 섹션 본문. 하위 `###`는 포함한다. 새 형식(`## 증적`)이 옛 형식(`## 검증`)보다 먼저다. 없으면 null. */
@@ -137,21 +134,16 @@ function hasWhySection(body) {
   return lines.slice(start + 1, next === -1 ? undefined : next).some((l) => l.replace(/^\s*[-*]\s*/, '').trim());
 }
 
-function shaMatchesHead(sha, head) {
-  const s = sha.toLowerCase();
-  return /^[0-9a-f]{7,40}$/.test(s) && head.toLowerCase().startsWith(s);
-}
-
 /**
  * @param {{ body: string, headSha: string, files: string[], author?: string, changedLines?: Record<string, string[]> }} pr
- * @returns {{ status: 'pass'|'fail'|'exempt', findings: {kind: string|null, message: string}[], required: string[], rows: object[], omissions: {kind: string, reason: string}[], discretions: {kind: string, reason: string}[], nativeOsUsage: {path: string, id: string, label: string}[], nativeOsChecked: boolean }}
+ * @returns {{ status: 'pass'|'fail'|'exempt', findings: {kind: string|null, message: string}[], required: string[], rows: object[], omissions: {kind: string, reason: string}[], discretions: {kind: string, reason: string}[], nativeOsUsage: {path: string, id: string, label: string}[], nativeOsChecked: boolean, independentReview: {done: boolean, findings: string[]}|null }}
  */
 export function judge({ body, headSha, files, author = '', changedLines }) {
   const { required, exempt, nativeOsUsage, nativeOsChecked } = classifyPr({ files, author, changedLines });
   const listed = required.includes(NATIVE_OS_KIND);
   const findings = [];
   const add = (kind, message) => findings.push({ kind, message });
-  const empty = { required, rows: [], omissions: [], discretions: [], nativeOsUsage, nativeOsChecked };
+  const empty = { required, rows: [], omissions: [], discretions: [], nativeOsUsage, nativeOsChecked, independentReview: null };
 
   if (exempt) return { status: 'exempt', findings, ...empty };
 
@@ -162,8 +154,9 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
     return { status: 'fail', findings, ...empty };
   }
 
-  const { text: section, format } = extracted;
+  const { format } = extracted;
   const isNewFormat = format === 'new';
+  const { rest: section, review } = splitReview(extracted.text);
   const { rows, hasHeader } = parseRows(section);
   const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
   if (!hasHeader) add(null, FINDING.NO_TABLE);
@@ -197,10 +190,12 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
       else if (!shaMatchesHead(row.sha, headSha)) add(row.kind, FINDING.STALE_SHA);
     }
   }
+  const independentReview = isNewFormat ? judgeReview({ review, headSha }) : null;
+  independentReview?.findings.forEach((message) => add(REVIEW_KIND, message));
   if (listed && !DEVICE_LINE.test(section)) add(NATIVE_OS_KIND, FINDING.NO_DEVICE_LINE);
   for (const kind of required) {
     if (!rows.some((r) => r.kind === kind)) add(kind, FINDING.MISSING_KIND);
   }
 
-  return { status: findings.length ? 'fail' : 'pass', findings, required, rows, omissions, discretions, nativeOsUsage, nativeOsChecked };
+  return { status: findings.length ? 'fail' : 'pass', findings, required, rows, omissions, discretions, nativeOsUsage, nativeOsChecked, independentReview };
 }

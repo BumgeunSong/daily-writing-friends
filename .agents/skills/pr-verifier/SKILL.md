@@ -74,8 +74,10 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 
 - 걸린 종류마다 한 행 이상이다. 열은 변경 종류, 케이스, 검증 환경, 결과, 증적이다. 케이스 칸에는 상태를 명확한 말로 쓴다.
 - 결과는 `통과`, `실패`, `해당 없음`, `생략`이다. 뒤 둘은 증적 칸에 사유 한 줄이 필수다.
-- 표 아래에 `검증 SHA:`, 컨벤션 요약, `증명하지 못한 것:` 줄을 둔다. 검증 SHA는 7자 이상이고 PR head와 같아야 한다.
-- `증명하지 못한 것:`은 비어도 `없음`으로 둔다. 못 돌린 환경은 숨기지 말고 여기에 쓴다.
+- `## 증적`은 `### 1. 검증`, `### 2. 독립 리뷰`, `### 3. 증명하지 못한 것` 순서다. 번호와 순서를 바꾸지 않는다.
+- `### 1. 검증` 표 아래에 `검증 SHA:`와 컨벤션 요약 줄을 둔다. 검증 SHA는 7자 이상이고 PR head와 같아야 한다.
+- `### 2. 독립 리뷰`는 구현 worker가 쓴다. 표가 없거나 검토 SHA가 head와 다르면 구현 worker에게 feedback으로 돌려보낸다. 이유는 리뷰를 verifier가 대신하면 독립이 아니기 때문이다.
+- `### 3. 증명하지 못한 것`은 비어도 `없음`으로 둔다. 못 돌린 환경은 숨기지 말고 여기에 쓴다.
 - 구현 worker가 쓴 `## 왜 했는지`는 고치지 않는다. 비어 있으면 구현 worker에게 feedback으로 돌려보낸다. 이유는 verifier가 의도를 추측해 쓰면 검증 기준이 흐려지기 때문이다.
 - 본문 편집은 `gh pr edit <PR> --body-file <파일>`로 한다. 구현 worker가 쓴 `## 왜 했는지`와 `impl-worker` 주석은 보존한다.
 - 쓰고 나면 `gh pr diff <PR> --name-only > /tmp/files.txt`와 `gh pr diff <PR> > /tmp/pr.diff` 뒤 `PR_BODY="$(gh pr view <PR> --json body -q .body)" HEAD_SHA=<SHA> PR_AUTHOR=<작성자> node scripts/pr-verification/run.mjs /tmp/files.txt /tmp/pr.diff`로 자기 본문을 한 번 판정해 형식 오류를 먼저 잡는다.
