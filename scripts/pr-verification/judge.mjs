@@ -73,6 +73,7 @@ function stripComments(s) {
   }
   return out;
 }
+
 /** 증적 섹션 본문. 하위 `###`는 포함한다. 새 형식(`## 증적`)이 옛 형식(`## 검증`)보다 먼저다. 없으면 null. */
 export function extractSection(body) {
   const lines = stripComments(body).split(/\r?\n/);
