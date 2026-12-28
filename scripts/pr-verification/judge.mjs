@@ -13,6 +13,7 @@ const NEEDS_SHA = new Set(['통과', '실패']);
 export const FINDING = {
   NO_SECTION: '`## 증적` 섹션 없음 (옛 형식은 `## 검증`)',
   NO_TABLE: '증적 표 없음',
+  UNREAD_ROW: '검증 영역 안에 읽지 못한 표 행이 있음 (알려진 헤더가 없거나 변경 종류 칸이 빔)',
   NO_UNPROVEN: '`증명하지 못한 것` 항목 없음',
   NO_WHY: '`## 왜 했는지` 섹션이 없거나 비어 있음',
   TOO_LONG: '본문이 30줄을 넘음 (`details` 블록과 빈 줄은 뺀 줄 수)',
@@ -91,20 +92,37 @@ export function extractSection(body) {
   return { text: lines.slice(start + 1, end).join('\n'), format: newStart === -1 ? 'old' : 'new' };
 }
 
-/** 표 행 파싱. 열 위치는 헤더 이름으로 정한다. 헤더와 구분선은 건너뛴다. */
+const UNESCAPED_PIPE = /(?<!\\)\|/;
+const isSeparatorLine = (line) => !!line && UNESCAPED_PIPE.test(line) && SEPARATOR_CELL.test(splitRow(line)[0] ?? '');
+
+/**
+ * 표 행 파싱. 열 위치는 헤더 이름으로 정한다. 구분선은 건너뛴다.
+ * 읽지 못한 표 행은 버리지 않고 `unread`에 담는다: 알려진 헤더가 없는 행, 변경 종류 칸이 빈 행, 모르는 헤더의 표.
+ * 헤더는 구분선 바로 위 행이다. 헤더마다 열 위치를 새로 정한다.
+ */
 export function parseRows(section) {
   const rows = [];
+  const unread = [];
+  const lines = section.split('\n');
   let columns = null;
-  for (const line of section.split('\n')) {
-    if (!line.trim().startsWith('|')) continue;
+  let hasHeader = false;
+  let inTable = false;
+  lines.forEach((line, i) => {
+    const isRow = line.trim().startsWith('|') || (UNESCAPED_PIPE.test(line) && (inTable || isSeparatorLine(lines[i + 1])));
+    inTable = isRow;
+    if (!isRow) return;
     const cells = splitRow(line);
-    if (SEPARATOR_CELL.test(cells[0] ?? '')) continue;
-    if (!columns) {
-      if (clean(cells[0]) === '변경 종류') columns = cells.map((c) => COLUMN_BY_HEADER[clean(c)] ?? null);
-      continue;
+    if (SEPARATOR_CELL.test(cells[0] ?? '')) return;
+    if (isSeparatorLine(lines[i + 1])) {
+      const known = clean(cells[0]) === '변경 종류';
+      columns = known ? cells.map((c) => COLUMN_BY_HEADER[clean(c)] ?? null) : null;
+      hasHeader ||= known;
+      if (!known) unread.push(line.trim());
+      return;
     }
-    const cell = Object.fromEntries(columns.map((name, i) => [name, cells[i] ?? '']));
-    if (!clean(cell.kind ?? '')) continue;
+    if (!columns) { unread.push(line.trim()); return; }
+    const cell = Object.fromEntries(columns.map((name, j) => [name, cells[j] ?? '']));
+    if (!clean(cell.kind ?? '')) { unread.push(line.trim()); return; }
     rows.push({
       kind: normalizeKind(cell.kind),
       env: clean(cell.env ?? ''),
@@ -113,8 +131,8 @@ export function parseRows(section) {
       evidence: (cell.evidence ?? '').trim(),
       case: clean(cell.case ?? ''),
     });
-  }
-  return { rows, hasHeader: columns !== null };
+  });
+  return { rows, hasHeader, unread };
 }
 
 function normalizeKind(raw) {
@@ -122,29 +140,16 @@ function normalizeKind(raw) {
   return KINDS.find((kind) => squash(kind) === squash(clean(raw))) ?? clean(raw);
 }
 
-/** 새 형식의 검증 표: `### 1. 검증` 아래 첫 표. 소제목 없는 평문 `## 증적`은 섹션 첫 표다. 접힌 판정표는 검증 표가 아니다. */
-function verificationTable(section) {
+/**
+ * 새 형식의 검증 영역: `### 1. 검증` 아래부터 다음 소제목 전까지. 소제목 없는 평문 `## 증적`은 섹션 전체다.
+ * 영역 안에서는 `<details>` 블록만 증적이 아니다. 나머지 표 행은 모두 판정 대상이다.
+ */
+function verificationRegion(section) {
   const lines = stripDetails(section).split(/\r?\n/);
   const heading = lines.findIndex((l) => VERIFICATION_HEADING.test(l));
-  const from = heading === -1 ? 0 : heading + 1;
-  const next = heading === -1 ? -1 : lines.findIndex((l, i) => i >= from && SUBSECTION_HEADING.test(l));
-  const table = [];
-  for (let i = from; i < (next === -1 ? lines.length : next); i++) {
-    const line = lines[i];
-    if (!line.trim()) continue;
-    if (!line.trim().startsWith('|')) {
-      if (table.length) break;
-      continue;
-    }
-    if (table.length && isTableSeparator(lines[i + 1])) break;
-    table.push(line);
-  }
-  return table.join('\n');
-}
-
-function isTableSeparator(line) {
-  if (!line?.trim().startsWith('|')) return false;
-  return SEPARATOR_CELL.test(splitRow(line)[0] ?? '');
+  if (heading === -1) return lines.join('\n');
+  const next = lines.findIndex((l, i) => i > heading && SUBSECTION_HEADING.test(l));
+  return lines.slice(heading + 1, next === -1 ? undefined : next).join('\n');
 }
 
 /** `<details>` 블록과 빈 줄을 뺀 본문 줄 수. 접힌 판정표와 로그는 읽는 부담이 아니라서 센다고 하지 않는다. */
@@ -185,9 +190,10 @@ export function judge({ body, headSha, files, author = '', changedLines }) {
   const { format } = extracted;
   const isNewFormat = format === 'new';
   const { rest: section, review } = splitReview(extracted.text);
-  const { rows, hasHeader } = parseRows(isNewFormat ? verificationTable(section) : section);
+  const { rows, hasHeader, unread } = parseRows(isNewFormat ? verificationRegion(section) : section);
   const pageSha = SHA_LINE.exec(section)?.[1] ?? '';
   if (!hasHeader) add(null, FINDING.NO_TABLE);
+  if (unread.length) add(null, `${FINDING.UNREAD_ROW}: ${unread[0]}${unread.length > 1 ? ` 외 ${unread.length - 1}개` : ''}`);
   if (!UNPROVEN_HEADING.test(section) && !UNPROVEN_LINE.test(section)) add(null, FINDING.NO_UNPROVEN);
   if (isNewFormat && !hasWhySection(body)) add(null, FINDING.NO_WHY);
   if (isNewFormat && countBodyLines(body) > MAX_BODY_LINES) add(null, FINDING.TOO_LONG);

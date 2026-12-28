@@ -337,9 +337,9 @@ ${VERIFICATION_TABLE}`, `<details>
   assert.deepEqual(r.rows.map((row) => row.kind), ['UI']);
 });
 
-test('새 형식: 검증 표는 검증 소제목 아래 첫 표만 읽는다', () => {
+test('새 형식: 접힌 표는 빼고 영역 안 같은 헤더의 표는 모두 읽는다', () => {
   const body = newFormatBody(
-    '- 판정기가 details 표와 두 번째 표까지 읽었다.',
+    '- 판정기가 details 표는 읽고 두 번째 표는 버렸다.',
     `### 1. 검증
 
 <details>
@@ -358,7 +358,7 @@ ${VERIFICATION_TABLE}`,
   );
   const r = judge({ body, headSha: HEAD, files: UI_FILES });
   assert.deepEqual(r.findings, []);
-  assert.deepEqual(r.rows.map((row) => row.kind), ['UI']);
+  assert.deepEqual(r.rows.map((row) => row.kind), ['UI', '로직']);
 });
 
 test('새 형식: 검증 표 뒤 빈 줄 다음의 실패 행도 읽는다', () => {
@@ -398,19 +398,160 @@ test('새 형식: 소제목 없는 평문 ## 증적 표도 읽는다', () => {
   assert.deepEqual(r.rows.map((row) => row.kind), ['UI']);
 });
 
-test('새 형식: 빈 줄 다음 다른 헤더의 표는 검증 표로 합치지 않는다', () => {
-  const body = newFormatBody(
-    '- 검증 표 뒤에 컨벤션 판정표가 이어진다.',
-    `### 1. 검증
+const unread = (r) => messages(r).some((m) => m.startsWith(FINDING.UNREAD_ROW));
+const verdict = (verification, extra) => judge({ body: newFormatBody('- 영역 안 표 행은 버려지지 않는다.', verification, extra), headSha: HEAD, files: UI_FILES });
+const HEADER = `| 변경 종류 | 케이스 | 검증 환경 | 결과 | 증적 |
+|---|---|---|---|---|`;
+const FAIL_ROW = '| UI | 숨은 행 | 로컬 | 실패 | x |';
+
+test('새 형식: 검증 영역 안 다른 헤더의 표는 읽지 못한 행으로 올린다', () => {
+  const r = verdict(`### 1. 검증
 ${VERIFICATION_TABLE}
 
 | 규칙 | 판정 | 근거 |
 |---|---|---|
-| 구조 | 통과 | 경로가 맞다 |`,
-  );
-  const r = judge({ body, headSha: HEAD, files: UI_FILES });
+| 구조 | 통과 | 경로가 맞다 |`);
+  assert.equal(r.status, 'fail');
+  assert.ok(unread(r));
+});
+
+test('새 형식: 검증 표 뒤 같은 헤더의 둘째 표 행도 읽는다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+
+${HEADER}
+${FAIL_ROW}`);
+  assert.equal(r.status, 'fail');
+  assert.ok(messages(r).includes(FINDING.FAILED));
+  assert.deepEqual(r.rows.map((row) => row.case), ['카드', '숨은 행']);
+});
+
+test('새 형식: 설명 줄 뒤 표 행도 읽는다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+아래는 추가 확인이다.
+${FAIL_ROW}`);
+  assert.equal(r.status, 'fail');
+  assert.ok(messages(r).includes(FINDING.FAILED));
+});
+
+test('새 형식: 빈 줄 여러 개와 표 사이 문장 뒤 실패 행도 읽는다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+
+
+
+표 사이 설명.
+
+${FAIL_ROW}`);
+  assert.ok(messages(r).includes(FINDING.FAILED));
+});
+
+test('새 형식: 둘째 표가 다른 열 순서의 새 헤더를 쓰면 그 열 위치로 읽는다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+
+| 변경 종류 | 결과 | 케이스 | 검증 환경 | 증적 |
+|---|---|---|---|---|
+| UI | 실패 | 열 순서 | 로컬 | x |`);
+  assert.ok(messages(r).includes(FINDING.FAILED));
+  assert.equal(r.rows[1].case, '열 순서');
+});
+
+test('새 형식: 다른 헤더 표 뒤 행은 앞 표의 열로 읽지 않고 읽지 못한 행으로 올린다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+
+| 규칙 | 판정 | 근거 |
+|---|---|---|
+| UI | 실패 | x |`);
+  assert.ok(unread(r));
+  assert.deepEqual(r.rows.map((row) => row.case), ['카드']);
+});
+
+test('새 형식: 헤더 없이 놓인 표 행은 읽지 못한 행으로 올린다', () => {
+  const r = verdict(`### 1. 검증
+${FAIL_ROW}
+${VERIFICATION_TABLE}`);
+  assert.ok(unread(r));
+});
+
+test('새 형식: 변경 종류 칸이 빈 행은 버리지 않는다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+|  | 빈 종류 | 로컬 | 실패 | x |`);
+  assert.ok(unread(r));
+});
+
+test('새 형식: 앞 파이프 없는 표 행도 버리지 않는다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+UI | 파이프 없음 | 로컬 | 실패 | x`);
+  assert.ok(messages(r).includes(FINDING.FAILED));
+});
+
+test('새 형식: details 안 표만 제외하고 밖의 행은 읽는다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+
+<details>
+<summary>접힘</summary>
+
+${HEADER}
+| DB | 접힌 행 | 로컬 | 실패 | x |
+
+</details>
+
+${HEADER}
+${FAIL_ROW}`);
+  assert.deepEqual(r.rows.map((row) => row.case), ['카드', '숨은 행']);
+  assert.ok(messages(r).includes(FINDING.FAILED));
+  assert.ok(!unread(r));
+});
+
+test('새 형식: details 안 표는 열 구조가 달라도 읽지 못한 행으로 올리지 않는다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+
+<details>
+<summary>판정표</summary>
+
+| 규칙 | 판정 | 근거 |
+|---|---|---|
+| 구조 | 통과 | x |
+
+</details>`);
   assert.equal(r.status, 'pass');
-  assert.deepEqual(r.rows.map((row) => row.kind), ['UI']);
+});
+
+test('새 형식: 검증 영역 밖(다음 소제목 뒤)의 표는 영역이 아니다', () => {
+  const r = verdict(`### 1. 검증
+${VERIFICATION_TABLE}
+
+### 부록
+| 규칙 | 판정 | 근거 |
+|---|---|---|
+| 구조 | 통과 | x |`);
+  assert.equal(r.status, 'pass');
+});
+
+test('새 형식: 평문 ## 증적에서도 둘째 표와 설명 줄 뒤 행을 읽는다', () => {
+  const second = verdict(`${VERIFICATION_TABLE}
+
+${HEADER}
+${FAIL_ROW}`);
+  assert.ok(messages(second).includes(FINDING.FAILED));
+  const prose = verdict(`${VERIFICATION_TABLE}
+설명.
+${FAIL_ROW}`);
+  assert.ok(messages(prose).includes(FINDING.FAILED));
+});
+
+test('옛 형식: 표 뒤 둘째 표와 다른 헤더 표 행도 버리지 않는다', () => {
+  const second = judge({ body: table(row('UI', '통과', 'abcdef1', '![390](u)'), '', '| 변경 종류 | 검증 환경 | 결과 | 검증 SHA | 증적 |', '|---|---|---|---|---|', row('UI', '실패', 'abcdef1', 'x')), headSha: HEAD, files: UI_FILES });
+  assert.ok(messages(second).includes(FINDING.FAILED));
+  const other = judge({ body: table(row('UI', '통과', 'abcdef1', '![390](u)'), '', '| 규칙 | 판정 |', '|---|---|', '| 구조 | 통과 |'), headSha: HEAD, files: UI_FILES });
+  assert.ok(unread(other));
 });
 
 test('새 형식: 검증 소제목 아래 표가 없으면 뒤 소제목의 표를 읽지 않는다', () => {
