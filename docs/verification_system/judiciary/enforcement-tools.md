@@ -18,18 +18,18 @@
   - 이유: 린트로 못 가르는 판단을 기계가 읽는 증적으로 바꾸면 사람 개발자는 본문만 보면 된다.
 - 독립 리뷰 렌즈: 구현 worker의 리뷰 체크리스트에 규칙을 넣는다. 질문은 [독립 리뷰](./independent-review.md)에 있다.
   - 이유: 구현한 쪽이 아닌 눈이 봐야 합리화가 줄어든다.
-- mutation test: 단언이 실제로 버그에 죽는지를 돌려서 확인한다. 새 `it` 단언이 든 테스트 파일을 commit할 때 pre-commit hook이 돌리고, `survived`나 `uncovered`가 있으면 commit을 막는다.
-  - 이유: 방어력은 읽어서는 알 수 없고 돌려 봐야 안다.
-  - 이유: 쓴 순간에 돌려야 약한 단언이 쌓이기 전에 걸러진다. 단언이 없는 commit에서는 돌지 않아 시간 비용이 없다.
-  - 이유: 같은 검사를 PR 단계로 미루면 되돌릴 비용이 커진다. 면제는 환경변수에 이유를 적어야 하고, 이유는 PR 본문에 옮긴다.
-  - 범위: 변경된 테스트와 그 테스트가 import하는 대상 파일로 좁히고, 새 `it`이 실행하는 변이만 시험한다. 변이가 많으면 표본만 시험하고 제한 시간을 넘으면 실패로 본다.
+- mutation test(commit hook과 judge): 단언을 새로 쓰거나 바꾼 commit은 메시지 끝 `Mutation-Verified:` trailer가 있어야 한다. commit-msg hook이 trailer의 존재, 형식, 일관성을 결정적으로 본다. 질은 보지 않는다.
+  - 이유: 방어력은 읽어서는 알 수 없고 돌려 봐야 안다. 돌리는 일은 LLM이 skill 절차대로 하고, hook은 그 기록이 남았는지만 본다.
+  - 이유: hook이 LLM을 부르지 않으면 단언이 없는 commit의 비용이 0이고 판정이 흔들리지 않는다.
+  - 이유: `--no-verify` 우회는 CI의 judge가 PR의 commit 이력에서 잡는다. 섀도 모드로 시작한다.
+  - 이유: trailer는 했다는 증거일 뿐이다. verifier가 표본을 재현해야 질이 보장된다.
 
 ### 규칙별 층
 
 - 린트와 구조: 영역 정의, 규칙 세트 분리, recommended, 끄는 규칙의 이유, 끄거나 완화하는 규칙, `eslint-disable` 이유, 기준선, raw `vi` 금지, 공인 double 팩토리의 미등록 요청과 정리, `shared/ui` 테스트 금지, 부재 단언의 기다림, 조건문 금지, 수집 대조, 규칙 활성 검사, 호출 횟수 단언, 가짜 입력 타입, `ByTestId`, 약한 단언, 공유 spread, `renderHook` 감사 목록 대조, 실제 sleep, `timeout:` 상향 이유, msw 파일의 suffix, node 환경 분리.
-- PR 증적과 verifier: mutation test hook 출력, 호출 단언 사유.
+- PR 증적과 verifier: mutation test 행(trailer 요약), 호출 단언 사유.
 - 독립 리뷰 렌즈: 호출 단언, 입력의 가시성, 훅의 SUT, 끄는 이유의 타당성.
-- mutation test(commit hook): 새로 쓰거나 바꾼 단언, 핵심 입력 필드를 뒤집은 테스트.
+- mutation test(commit hook과 judge): 새로 쓰거나 바꾼 단언.
 
 ### 필수 체크
 

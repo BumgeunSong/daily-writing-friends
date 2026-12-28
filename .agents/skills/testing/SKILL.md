@@ -17,7 +17,7 @@ The goal is not coverage. **The goal is trust: after reading this test, can you 
    - **[references/unit.md](references/unit.md)** — pure functions, output-based, boundary+exception.
    - **[references/integration.md](references/integration.md)** — components/hooks/loaders, MSW + React Query + data-router, user-observable results.
    - **[references/e2e.md](references/e2e.md)** — Playwright, only for what jsdom + MSW cannot reproduce (real browser engine, real Supabase, cross-page journeys). Push down to integration first.
-4. **[references/verification.md](references/verification.md)** — If you added or changed an assertion, run the mutation loop to filter false-green. Skip for pure refactors (but record the skip).
+4. **[references/verification.md](references/verification.md)** — If you added or changed an assertion, run the `mutation-verification` skill to filter false-green and record the result in the commit trailer. Skip for pure refactors (but record the skip).
 
 Test names follow **[references/naming.md](references/naming.md)** at every level.
 
@@ -44,4 +44,4 @@ When the web parses a response from our own Edge Function, keep one JSON fixture
 - React Query **v4**, React Router **v6** data-router (`createBrowserRouter`, loaders, lazy).
 - Backend calls go to **Supabase REST** (`/rest/v1/*`, `/auth/v1/*`); tests mock the **network with MSW**, never the Supabase SDK.
 - Render helper: `renderWithProviders` (`src/test/utils/renderWithProviders.tsx`). Auth: `signInAs` (`src/test/utils/signInAs.ts`) or `vi.mock('@/shared/hooks/useAuth')` — see integration.md.
-- No Stryker; mutation verification is manual, using `vitest run <file> --coverage` (v8) for reachability.
+- Mutation verification is LLM-driven and manual (the `mutation-verification` skill); a commit-msg hook only checks that the `Mutation-Verified:` trailer exists, is well-formed, and agrees with the change.

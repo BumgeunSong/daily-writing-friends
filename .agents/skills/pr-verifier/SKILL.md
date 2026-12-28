@@ -55,10 +55,11 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 
 테스트 파일에 단언을 새로 쓰거나 바꾼 PR이 대상이다. 판정기는 행의 존재와 형식만 섀도로 본다. 질은 verifier가 본다.
 
-- mutation test 행: 종류 `mutation test`, 증적 `killed N, survived N, uncovered N`. 구현 worker는 commit hook 출력에서 옮긴다. hook을 면제했다면 면제 이유가 증적 칸에 있는지 본다. 질을 이렇게 본다.
-  - 변이가 [mutation test 절차](../testing/references/verification.md)의 다섯 조건을 지키는가. 단언을 겨누지 않은 변이는 `killed`로 치지 않는다.
-  - `survived`와 `uncovered`가 남았으면 처리했는가. 그대로 두었다면 `증명하지 못한 것`에 있는가.
-  - 본문의 개수가 맞는가. 의심되면 변이 하나를 직접 넣어 같은 결과가 나오는지 본다.
+- mutation test 행: 종류 `mutation test`, 증적 `killed N, survived N, uncovered N`. 구현 worker는 PR의 `Mutation-Verified:` trailer를 합쳐 적는다. trailer는 했다는 증거일 뿐 질을 보장하지 않는다. 질은 [mutation-verification skill](../mutation-verification/SKILL.md)의 verifier 절차로 본다.
+  - trailer의 주장을 표본으로 재현한다. `killed`가 큰 테스트 하나와 놓침 분류가 있는 테스트 하나를 골라 같은 정책의 mutation을 직접 심어 본다.
+  - mutation이 skill의 다섯 조건을 지키는가. 단언을 겨누지 않은 mutation은 `killed`로 치지 않는다.
+  - 놓침의 분류가 맞는가. 특히 "바꿔도 결과가 같음"과 "다른 테스트가 지킴"을 입력을 바꿔 확인한다. 그대로 둔 놓침이 `증명하지 못한 것`에 있는가.
+  - 재현이 trailer와 다르면 어느 commit의 trailer가 어떻게 다른지 feedback에 적는다.
 - 호출 단언 사유 행: 종류 `호출 단언 사유`. 사유가 사용자가 관찰할 수 없는 이유(외부 경계, 다음 단계 신호)인가. 이 단언을 화면이나 받은 요청 본문으로 바꿀 수 있으면 feedback으로 돌려보낸다.
 - 입력의 가시성: 새 테스트가 모듈 최상위 상수를 펼쳐 쓰지 않는가. builder라면 검증하는 입력 필드가 호출 자리에서 드러나는가.
 - 훅의 SUT: 새 `renderHook` 파일이 네 조건(자체 fetch 없음, 정책 입력이 전부 파라미터, 출력이 반환값이나 바깥 효과, 호출하는 쪽은 배선만)을 모두 지키는가. 하나라도 어기면 호출하는 단위를 SUT로 삼게 feedback한다.

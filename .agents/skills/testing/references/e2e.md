@@ -102,4 +102,4 @@ An E2E assertion is verified like any other: plant a mutation, see it fail. Proc
 - Role/label locators, no sleeps, no order dependence?
 - Own data, own cleanup, second run identical?
 - Survives `--repeat-each=10`?
-- Mutation-verified, with the result (planted mutation, prediction, outcome, classification) recorded in the PR body? The repo has no commit trailer for it.
+- Mutation-verified per the `mutation-verification` skill, with the result recorded in the `Mutation-Verified:` commit trailer?
