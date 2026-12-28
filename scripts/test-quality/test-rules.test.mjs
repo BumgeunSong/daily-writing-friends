@@ -65,3 +65,20 @@ test('raw vi를 우회하는 모양도 잡는다', async () => {
     assert.ok((await ruleIdsFor(code)).includes('no-restricted-syntax'), code);
   }
 });
+
+test('기다림 없는 부재 단언은 잡고 기다린 뒤의 부재 단언은 통과시킨다', async () => {
+  const header = "import { screen } from '@testing-library/react';\n";
+  const withoutWait = `${header}it('a', async () => { expect(screen.queryByText('x')).not.toBeInTheDocument(); });`;
+  const afterWait = `${header}it('a', async () => { await screen.findByText('y'); expect(screen.queryByText('x')).not.toBeInTheDocument(); });`;
+  assert.ok((await ruleIdsFor(withoutWait)).includes('local/await-before-absence-assertion'));
+  assert.ok(!(await ruleIdsFor(afterWait)).includes('local/await-before-absence-assertion'));
+});
+
+test('테스트 본문의 조건문은 잡는다', async () => {
+  const conditional = "it('a', () => { const v = Math.random(); if (v > 1) { expect(v).toBe(2); } });";
+  const straight = "it('a', () => { const v = Math.random(); expect(v).toBeLessThan(1); });";
+  assert.ok((await ruleIdsFor(conditional)).includes('vitest/no-conditional-in-test'));
+  assert.ok(!(await ruleIdsFor(straight)).includes('vitest/no-conditional-in-test'));
+  const conditionalTest = "if (process.env.CI) { it('a', () => { expect(1).toBe(1); }); }";
+  assert.ok((await ruleIdsFor(conditionalTest)).includes('vitest/no-conditional-tests'));
+});
