@@ -41,7 +41,8 @@ export function startBoardPagePrefetch(
             : fetchRecentPosts(boardId, BOARD_FEED_PAGE_SIZE, blockedByUsers, pageParam),
         { staleTime: FEED_STALE_TIME_MS },
       );
-      void queryClient.prefetchQuery(buildPinnedNoticesQueryKey(boardId), firstAttemptOnly(pinnedNotices, () => fetchPinnedNotices(boardId)), {
+      const pinnedNoticesAttempt = firstAttemptOnly(pinnedNotices, () => fetchPinnedNotices(boardId));
+      void queryClient.prefetchQuery(buildPinnedNoticesQueryKey(boardId), pinnedNoticesAttempt, {
         staleTime: FEED_STALE_TIME_MS,
       });
     },
@@ -49,7 +50,6 @@ export function startBoardPagePrefetch(
   };
 }
 
-/** commit/discard 이전에 실패해도 처리되지 않은 거부가 되지 않게 한다. 실패는 commit 뒤 쿼리 상태로 드러난다. */
 /**
  * 이미 시작한 요청 결과는 첫 시도에만 돌려준다. 그 요청이 실패하면 쿼리 재시도가 같은 거부를 되풀이하지 않고 새로 요청한다.
  */
@@ -58,6 +58,7 @@ function firstAttemptOnly<T>(started: Promise<T>, refetch: () => Promise<T>): ()
   return () => (attempts++ === 0 ? started : refetch());
 }
 
+/** commit/discard 이전에 실패해도 처리되지 않은 거부가 되지 않게 한다. 실패는 commit 뒤 쿼리 상태로 드러난다. */
 function settleQuietly(promise: Promise<unknown>): void {
   promise.catch(() => undefined);
 }
