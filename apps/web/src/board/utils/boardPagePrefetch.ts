@@ -25,7 +25,6 @@ export function startBoardPagePrefetch(
   const blockedByUsers = queryClient.getQueryData<string[]>(blockedByUsersQueryKey(uid)) ?? [];
   const firstPage = fetchRecentPosts(boardId, BOARD_FEED_PAGE_SIZE, blockedByUsers);
   const pinnedNotices = fetchPinnedNotices(boardId);
-  // commit/discard 이전에 실패해도 처리되지 않은 거부가 되지 않게 한다. 실패는 commit 뒤 쿼리 상태로 드러난다.
   settleQuietly(firstPage);
   settleQuietly(pinnedNotices);
 
@@ -47,6 +46,7 @@ export function startBoardPagePrefetch(
   };
 }
 
+/** commit/discard 이전에 실패해도 처리되지 않은 거부가 되지 않게 한다. 실패는 commit 뒤 쿼리 상태로 드러난다. */
 function settleQuietly(promise: Promise<unknown>): void {
   promise.catch(() => undefined);
 }

@@ -36,7 +36,6 @@ export async function boardLoader({ params }: LoaderFunctionArgs) {
           throw buildSignedOutRedirect();
         }
 
-        // 접근 검사와 같은 시각에 피드 요청을 시작한다. 결과는 검사를 통과한 뒤에만 캐시에 연결한다.
         const prefetch = startBoardPagePrefetch(queryClient, boardId, user.uid);
 
         const userData = await Sentry.startSpan({ name: 'fetchUser', op: 'db.query' }, () =>
