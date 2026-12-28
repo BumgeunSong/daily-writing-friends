@@ -3,6 +3,8 @@
 -- 분자: 대상 기수 글(posts.board_id)에 달린 comments 수. 대댓글(replies)은 세지 않는다.
 -- 분모: 구간 일수. 끝난 기수는 15일. 진행 중 기수는 오늘(KST)까지 경과한 날 수이고 오늘도 1일로 센다.
 -- 기준 기간: boards.first_day의 KST 날짜(day 0)부터 +14일. 기수끼리는 반드시 이 같은 구간으로 비교한다.
+-- 공개 범위: posts.visibility로 거르지 않는다. 비공개 글과 그 댓글도 센다.
+-- 전제: 기수 번호당 보드는 하나다. 0기와 9기는 보드가 둘이라 이 SQL이 맞지 않는다.
 -- 신규: 쓰지 않는다.
 -- 첫 글: 쓰지 않는다.
 -- KST 규칙: comments.created_at을 Asia/Seoul 날짜로 바꿔 구간을 자른다.
@@ -22,7 +24,7 @@ window_comments as (
   where (c.created_at at time zone 'Asia/Seoul')::date between t.day0 and t.day0 + 14
 ),
 elapsed as (
-  select least(15, ((now() at time zone 'Asia/Seoul')::date - day0) + 1) as days from target
+  select greatest(0, least(15, ((now() at time zone 'Asia/Seoul')::date - day0) + 1)) as days from target
 )
 select
   (select cohort from params) as cohort,

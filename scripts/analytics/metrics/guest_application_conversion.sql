@@ -2,7 +2,8 @@
 -- 정의: 대상 기수 시작 전 params.lookback_days일 안에 가입한 신규 사용자 중 대상 기수 쓰기 권한을 받은 비율.
 -- 분자: 위 신규 사용자 중 대상 기수 permission = 'write'인 사람 수.
 -- 분모: 위 신규 사용자 수.
--- 신규: users.created_at이 [기수 first_day - lookback_days, 기수 first_day) 안인 사용자. 가입은 했지만 이전 기수 권한이 없는 사람이다.
+-- 신규: users.created_at이 [기수 first_day - lookback_days, 기수 first_day) 안인 사용자. 이전 기수 권한은 보지 않는다.
+--   이전 서비스에서 옮긴 계정은 created_at이 옛 시점일 수 있어 신규에서 빠질 수 있다.
 -- 첫 글: 쓰지 않는다.
 -- KST 규칙: boards.first_day가 KST 자정이라 timestamptz 그대로 비교한다.
 -- 한계: 진짜 비회원 신청 전환율(방문 → 가입 → 신청 제출)은 PostHog 이벤트(join_viewed, signup_completed, join_submitted)에서만 나온다. 확인 안 됨.
