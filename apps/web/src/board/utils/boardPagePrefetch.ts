@@ -30,15 +30,18 @@ export function startBoardPagePrefetch(
 
   return {
     commit: () => {
+      const firstPageAttempt = firstAttemptOnly(firstPage, () =>
+        fetchRecentPosts(boardId, BOARD_FEED_PAGE_SIZE, blockedByUsers),
+      );
       void queryClient.prefetchInfiniteQuery<Post[]>(
         buildRecentPostsQueryKey(boardId, blockedByUsers),
         ({ pageParam = null }) =>
           pageParam === null
-            ? firstPage
+            ? firstPageAttempt()
             : fetchRecentPosts(boardId, BOARD_FEED_PAGE_SIZE, blockedByUsers, pageParam),
         { staleTime: FEED_STALE_TIME_MS },
       );
-      void queryClient.prefetchQuery(buildPinnedNoticesQueryKey(boardId), () => pinnedNotices, {
+      void queryClient.prefetchQuery(buildPinnedNoticesQueryKey(boardId), firstAttemptOnly(pinnedNotices, () => fetchPinnedNotices(boardId)), {
         staleTime: FEED_STALE_TIME_MS,
       });
     },
@@ -47,6 +50,14 @@ export function startBoardPagePrefetch(
 }
 
 /** commit/discard 이전에 실패해도 처리되지 않은 거부가 되지 않게 한다. 실패는 commit 뒤 쿼리 상태로 드러난다. */
+/**
+ * 이미 시작한 요청 결과는 첫 시도에만 돌려준다. 그 요청이 실패하면 쿼리 재시도가 같은 거부를 되풀이하지 않고 새로 요청한다.
+ */
+function firstAttemptOnly<T>(started: Promise<T>, refetch: () => Promise<T>): () => Promise<T> {
+  let attempts = 0;
+  return () => (attempts++ === 0 ? started : refetch());
+}
+
 function settleQuietly(promise: Promise<unknown>): void {
   promise.catch(() => undefined);
 }

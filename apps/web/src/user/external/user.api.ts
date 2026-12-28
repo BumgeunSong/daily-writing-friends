@@ -128,7 +128,7 @@ export async function createUserIfNotExists(
  */
 export async function createUserIfNotExistsViaCache(user: AuthUser): Promise<boolean> {
     const created = await createUserIfNotExists(user, (uid) =>
-        queryClient.fetchQuery({ queryKey: userQueryKey(uid), queryFn: () => fetchUser(uid) }),
+        queryClient.fetchQuery({ queryKey: userQueryKey(uid), queryFn: () => fetchUser(uid), retry: false }),
     );
     if (created) await queryClient.invalidateQueries(userQueryKey(user.uid));
     return created;

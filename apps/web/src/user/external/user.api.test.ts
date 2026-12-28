@@ -29,6 +29,12 @@ vi.mock('@/sentry', () => ({
   addSentryBreadcrumb: vi.fn(),
 }));
 
+vi.mock('@/shared/lib/queryErrorTracking', () => ({
+  trackQueryError: vi.fn(),
+  trackMutationError: vi.fn(),
+  trackQuerySuccess: vi.fn(),
+}));
+
 import { queryClient } from '@/shared/lib/queryClient';
 import { userQueryKey } from '@/user/utils/userQueryKeys';
 import { createUserIfNotExists, createUserIfNotExistsViaCache, fetchUser } from './user.api';
@@ -186,6 +192,14 @@ describe('createUserIfNotExistsViaCache', () => {
     expect(await createUserIfNotExistsViaCache(authUser)).toBe(false);
 
     expect(mockFetchUserFromSupabase).not.toHaveBeenCalled();
+  });
+
+  it('조회가 실패하면 재시도 없이 한 번만 읽고 그대로 던진다', async () => {
+    mockFetchUserFromSupabase.mockRejectedValue(new Error('network'));
+
+    await expect(createUserIfNotExistsViaCache(authUser)).rejects.toThrow('network');
+
+    expect(mockFetchUserFromSupabase).toHaveBeenCalledTimes(1);
   });
 
   it('새 행을 만들면 캐시된 null이 남지 않아 다음 조회가 새로 읽는다', async () => {

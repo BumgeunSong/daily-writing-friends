@@ -200,6 +200,20 @@ describe('게시판 첫 진입에서 글 목록을 로더가 미리 받는다', 
     expect(mockedFetchRecentPosts).toHaveBeenCalledWith(boardId, 7, ['blocker-1']);
   });
 
+  it('미리 보낸 글 요청이 일시 오류로 실패해도 재시도에서 다시 요청해 목록을 채운다', async () => {
+    const posts = [{ id: 'post-1' }] as never;
+    mockedFetchRecentPosts.mockRejectedValueOnce(new Error('flaky')).mockResolvedValue(posts);
+    mockedFetchUser.mockResolvedValue(memberWithAccess);
+
+    await loadBoard();
+
+    await vi.waitFor(
+      () => expect(queryClient.getQueryData(recentPostsKey)).toEqual({ pages: [posts], pageParams: [undefined] }),
+      { timeout: 4000 },
+    );
+    expect(mockedFetchRecentPosts).toHaveBeenCalledTimes(2);
+  });
+
   it('권한이 없으면 미리 받은 글 목록을 캐시에 쓰지 않고 403을 던진다', async () => {
     mockedFetchRecentPosts.mockResolvedValue([{ id: 'secret' }] as never);
     mockedFetchUser.mockResolvedValue({
