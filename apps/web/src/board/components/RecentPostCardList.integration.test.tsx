@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import RecentPostCardList from './RecentPostCardList';
@@ -67,11 +67,11 @@ function renderList(opts: { posts: PostRow[]; onPostsRequest?: (url: URL) => voi
   }
   server.use(postsFeedHandler({ posts: opts.posts, onRequest: opts.onPostsRequest }));
   return render(
-    <MemoryRouter>
+    inRouterStub(
       <Wrapper>
         <RecentPostCardList boardId="b1" onPostClick={() => {}} />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+    ),
   );
 }
 
@@ -95,11 +95,11 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     server.use(postsFeedErrorHandler());
     const { Wrapper } = withProviders();
     render(
-      <MemoryRouter>
+      inRouterStub(
         <Wrapper>
           <RecentPostCardList boardId="b1" onPostClick={() => {}} />
-        </Wrapper>
-      </MemoryRouter>,
+        </Wrapper>,
+      ),
     );
 
     expect(
@@ -168,11 +168,11 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
       postsFeedHandler({ posts: [...firstPagePosts, secondPagePost] }),
     );
     render(
-      <MemoryRouter>
+      inRouterStub(
         <Wrapper>
           <RecentPostCardList boardId="b1" onPostClick={() => {}} />
-        </Wrapper>
-      </MemoryRouter>,
+        </Wrapper>,
+      ),
     );
 
     await waitFor(() => {

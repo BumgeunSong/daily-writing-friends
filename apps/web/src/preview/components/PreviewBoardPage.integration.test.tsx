@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import PreviewBoardPage from './PreviewBoardPage';
@@ -33,11 +33,12 @@ vi.mock('@/shared/hooks/useAuth', async () => {
 function renderPreviewBoard() {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={['/preview']}>
+    inRouterStub(
       <Wrapper>
         <PreviewBoardPage />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+      { initialEntries: ['/preview'] },
+    ),
   );
 }
 
