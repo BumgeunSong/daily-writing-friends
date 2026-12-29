@@ -28,8 +28,13 @@ export function createRouterStub(routes: StubRoutes, { Wrapper }: Pick<RouterStu
   ]);
 }
 
+/** Mounts `routes` at `initialEntries` and returns the element to render. */
+export function inRoutesStub(routes: StubRoutes, { initialEntries, Wrapper }: RouterStubOptions = {}): ReactElement {
+  const Stub = createRouterStub(routes, { Wrapper });
+  return <Stub initialEntries={initialEntries} />;
+}
+
 /** Mounts `ui` under a catch-all route so it renders at any location. */
 export function inRouterStub(ui: ReactElement, { initialEntries, Wrapper }: RouterStubOptions = {}): ReactElement {
-  const Stub = createRouterStub([{ path: '*', Component: () => ui }], { Wrapper });
-  return <Stub initialEntries={initialEntries} />;
+  return inRoutesStub([{ path: '*', Component: () => ui }], { initialEntries, Wrapper });
 }
