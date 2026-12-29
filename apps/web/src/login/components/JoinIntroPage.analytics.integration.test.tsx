@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { createRouterStub } from '@/test/utils/routerStub';
+import { createRerenderableRouterStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAnalytics } from '@/shared/lib/analytics';
 import { useNavigate } from '@/shared/navigation';
@@ -57,7 +57,7 @@ function ChangeSearchButton() {
 
 function renderJoin(entry: string) {
   const { Wrapper } = withProviders();
-  const Stub = createRouterStub(
+  const { buildTree: buildStubTree, advanceTick } = createRerenderableRouterStub(
     [
       {
         path: '/join',
@@ -72,9 +72,12 @@ function renderJoin(entry: string) {
     ],
     { Wrapper },
   );
-  const buildTree = () => <Stub initialEntries={[entry]} />;
+  const buildTree = () => buildStubTree([entry]);
   const rendered = render(buildTree());
-  return { ...rendered, rerenderSameTree: () => rendered.rerender(buildTree()) };
+  return { ...rendered, rerenderSameTree: () => {
+      advanceTick();
+      rendered.rerender(buildTree());
+    } };
 }
 
 describe('/join 신청 퍼널 이벤트', () => {

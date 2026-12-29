@@ -1,4 +1,4 @@
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import { createContext, useContext, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { createRoutesStub, type InitialEntry, Outlet } from 'react-router';
 
 export type StubRoutes = Parameters<typeof createRoutesStub>[0];
@@ -36,4 +36,36 @@ export function inRoutesStub(routes: StubRoutes, { initialEntries, Wrapper }: Ro
 /** Mounts `ui` under a catch-all route so it renders at any location. */
 export function inRouterStub(ui: ReactElement, { initialEntries, Wrapper }: RouterStubOptions = {}): ReactElement {
   return inRoutesStub([{ path: '*', Component: () => ui }], { initialEntries, Wrapper });
+}
+
+/**
+ * `rerender` on a plain stub does not re-render the matched route component, because the router
+ * memoizes it. This stub's route components also read a tick, so `rerenderSameTree()` re-renders
+ * them synchronously, like re-rendering a `MemoryRouter` with the same children.
+ */
+export function createRerenderableRouterStub(routes: StubRoutes, { Wrapper }: Pick<RouterStubOptions, 'Wrapper'> = {}) {
+  const Tick = createContext(0);
+  let tick = 0;
+  const tracked = routes.map((route) => {
+    const Page = route.Component as ComponentType | undefined;
+    if (!Page) return route;
+    return {
+      ...route,
+      Component: () => {
+        useContext(Tick);
+        return <Page />;
+      },
+    };
+  }) as StubRoutes;
+  const Stub = createRouterStub(tracked, { Wrapper });
+  return {
+    buildTree: (initialEntries: InitialEntry[]): ReactElement => (
+      <Tick.Provider value={tick}>
+        <Stub initialEntries={initialEntries} />
+      </Tick.Provider>
+    ),
+    advanceTick: () => {
+      tick += 1;
+    },
+  };
 }
