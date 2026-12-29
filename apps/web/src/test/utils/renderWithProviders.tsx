@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type React from 'react';
-import { MemoryRouter } from 'react-router';
 import { BottomTabHandlerProvider } from '@/shared/contexts/BottomTabHandlerContext';
 import { NavigationProvider } from '@/shared/contexts/NavigationContext';
 import { AuthProvider } from '@/shared/hooks/useAuth';
+import { inRouterStub } from './routerStub';
 import { TEST_NAVIGATION_PROPS } from './testNavigationProps';
 
 export function renderWithProviders(
@@ -20,7 +20,7 @@ export function renderWithProviders(
     });
     window.history.pushState({}, 'Test page', route);
     return render(
-      <MemoryRouter initialEntries={[route]}>
+      inRouterStub(
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <NavigationProvider {...TEST_NAVIGATION_PROPS}>
@@ -29,7 +29,8 @@ export function renderWithProviders(
               </BottomTabHandlerProvider>
             </NavigationProvider>
           </AuthProvider>
-        </QueryClientProvider>
-      </MemoryRouter>
+        </QueryClientProvider>,
+        { initialEntries: [route] },
+      ),
     );
   }

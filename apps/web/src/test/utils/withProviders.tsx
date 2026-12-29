@@ -29,7 +29,7 @@ export function createTestQueryClient(): QueryClient {
  * `setQueryData(...)` before mounting the subject.
  *
  * Router-agnostic by design: tests that need routing must wrap the UI in
- * their own MemoryRouter / RouterProvider.
+ * their own `createRoutesStub` (see `routerStub.tsx`).
  */
 export function withProviders(opts: WithProvidersOptions = {}): WithProvidersResult {
   const queryClient = opts.queryClient ?? createTestQueryClient();
