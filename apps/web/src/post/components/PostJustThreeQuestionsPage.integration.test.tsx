@@ -73,6 +73,11 @@ vi.mock('@sentry/react', async () => {
   return { ...actual, captureException: (...args: unknown[]) => captureException(...args) };
 });
 
+afterEach(() => {
+  toastError.mockClear();
+  captureException.mockClear();
+});
+
 function renderPage(queryClient?: QueryClient) {
   const { Wrapper } = withProviders({ queryClient });
   return render(
@@ -339,7 +344,6 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
 
   afterEach(() => {
     authState.user = SIGNED_IN_USER;
-    captureException.mockClear();
   });
 
   it('개인화 질문이 공통 질문과 같은 풀에서 뽑혀 노출된다', async () => {
@@ -463,7 +467,6 @@ describe('개인화 질문에 답하고 3줄쓰기를 마칠 때', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    captureException.mockClear();
   });
 
   it('답한 개인화 질문은 다시 나오지 않도록 답변 시각이 기록된다', async () => {
