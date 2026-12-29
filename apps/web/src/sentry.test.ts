@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { fakeEnv } from '@/test/doubles';
 import { initSentry } from './sentry';
 
 const initOptions = () => {
@@ -8,29 +9,30 @@ const initOptions = () => {
   return vi.mocked(Sentry.init).mock.calls[0][0];
 };
 
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
-
 // 보고 정책 자체가 변경 대상이라, SDK에 넘기는 설정이 무엇을 보내는지만 확인한다.
 describe('initSentry 전송 정책', () => {
-  it('개발 환경에서는 이벤트를 보내지 않는다', () => {
-    vi.stubEnv('DEV', true);
+  describe('개발 환경', () => {
+    fakeEnv({ DEV: true });
 
-    expect(initOptions()?.enabled).toBe(false);
+    it('이벤트를 보내지 않는다', () => {
+      expect(initOptions()?.enabled).toBe(false);
+    });
   });
 
-  it('운영 환경에서는 이벤트를 보낸다', () => {
-    vi.stubEnv('DEV', false);
+  describe('운영 환경', () => {
+    fakeEnv({ DEV: false });
 
-    expect(initOptions()?.enabled).toBe(true);
+    it('이벤트를 보낸다', () => {
+      expect(initOptions()?.enabled).toBe(true);
+    });
   });
 
-  it('프로덕션 빌드여도 VITE_SENTRY_DISABLED=true로 빌드했으면 이벤트를 보내지 않는다', () => {
-    vi.stubEnv('DEV', false);
-    vi.stubEnv('VITE_SENTRY_DISABLED', 'true');
+  describe('VITE_SENTRY_DISABLED=true로 빌드한 프로덕션', () => {
+    fakeEnv({ DEV: false, VITE_SENTRY_DISABLED: 'true' });
 
-    expect(initOptions()?.enabled).toBe(false);
+    it('이벤트를 보내지 않는다', () => {
+      expect(initOptions()?.enabled).toBe(false);
+    });
   });
 });
 

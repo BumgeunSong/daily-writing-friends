@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { fakeConsole } from '@/test/doubles';
 import { mapToAuthUser, toVerifyErrorCode } from './supabaseAuth';
 
 describe('mapToAuthUser', () => {
@@ -85,6 +86,8 @@ describe('mapToAuthUser', () => {
 });
 
 describe('toVerifyErrorCode', () => {
+  const warning = fakeConsole({ silence: 'warn' });
+
   it('maps rate limit and invalid/expired kinds through', () => {
     expect(toVerifyErrorCode({ status: 429 })).toBe('rate_limit');
     expect(toVerifyErrorCode({ status: 403, code: 'otp_expired' })).toBe('invalid_or_expired');
@@ -95,17 +98,13 @@ describe('toVerifyErrorCode', () => {
   });
 
   it('sends non-OTP kinds such as already_registered to unknown, warning on the unmapped code', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(toVerifyErrorCode({ code: 'user_already_exists', message: 'User already registered' })).toBe('unknown');
-    expect(warn).toHaveBeenCalledOnce();
-    warn.mockRestore();
+    expect(warning.emitted()).toBe(true);
   });
 
   it('returns unknown without warning for code-less and null errors', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(toVerifyErrorCode(new TypeError('Failed to fetch'))).toBe('unknown');
     expect(toVerifyErrorCode(null)).toBe('unknown');
-    expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
+    expect(warning.emitted()).toBe(false);
   });
 });

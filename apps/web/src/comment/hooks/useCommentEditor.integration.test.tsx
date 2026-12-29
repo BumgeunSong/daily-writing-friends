@@ -1,6 +1,7 @@
 import { act, fireEvent, renderHook, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { fakeIntersectionObserver, fakeResizeObserver } from '@/test/doubles';
 
 import { withProviders } from '@/test/utils/withProviders';
 
@@ -9,18 +10,8 @@ import { useCommentEditor } from './useCommentEditor';
 // TipTap's Placeholder extension tracks the editor viewport via ResizeObserver
 // and IntersectionObserver, neither of which jsdom implements; stub both so the
 // editor can mount.
-beforeAll(() => {
-  class NoopObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-    takeRecords() {
-      return [];
-    }
-  }
-  vi.stubGlobal('ResizeObserver', NoopObserver);
-  vi.stubGlobal('IntersectionObserver', NoopObserver);
-});
+fakeResizeObserver();
+fakeIntersectionObserver();
 
 function renderCommentEditor(
   initialContent: string,

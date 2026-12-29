@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { fakeViewport } from '@/test/doubles';
 import { isComposingKey, resolveSlashMenuPlacement } from './slashCommandExtension';
 
 const keydown = (init: KeyboardEventInit & { keyCode?: number }) =>
@@ -24,20 +25,27 @@ describe('조합 키 판단', () => {
 });
 
 describe('메뉴 위치 결정', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  describe('좁은 화면', () => {
+    fakeViewport({ width: 390 });
 
-  it('좁은 화면이면 커서 위쪽을 먼저 노린다', () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    expect(resolveSlashMenuPlacement()).toBe('top-start');
+    it('커서 위쪽을 먼저 노린다', () => {
+      expect(resolveSlashMenuPlacement()).toBe('top-start');
+    });
   });
 
-  it('넓은 화면이면 커서 아래쪽을 먼저 노린다', () => {
-    vi.stubGlobal('matchMedia', () => ({ matches: false }));
-    expect(resolveSlashMenuPlacement()).toBe('bottom-start');
+  describe('넓은 화면', () => {
+    fakeViewport({ width: 1280 });
+
+    it('커서 아래쪽을 먼저 노린다', () => {
+      expect(resolveSlashMenuPlacement()).toBe('bottom-start');
+    });
   });
 
-  it('matchMedia가 없는 환경에서도 던지지 않고 아래쪽으로 둔다', () => {
-    vi.stubGlobal('matchMedia', undefined);
-    expect(resolveSlashMenuPlacement()).toBe('bottom-start');
+  describe('matchMedia가 없는 환경', () => {
+    fakeViewport({ matchMedia: 'unsupported' });
+
+    it('던지지 않고 아래쪽으로 둔다', () => {
+      expect(resolveSlashMenuPlacement()).toBe('bottom-start');
+    });
   });
 });

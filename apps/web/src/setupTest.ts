@@ -38,12 +38,14 @@ expect.extend({
 });
 
 if (typeof window !== 'undefined') {
-  // ResizeObserver 모킹 (UI 컴포넌트에서 필요할 수 있음)
-  global.ResizeObserver = vi.fn().mockImplementation(() => ({
-    observe: vi.fn(),
-    unobserve: vi.fn(),
-    disconnect: vi.fn(),
-  }));
+  // jsdom에는 없는 관찰자의 기본값이다. new로 만들어지므로 화살표 함수가 아니라 클래스여야 한다.
+  const noop = (): void => undefined;
+  class NoopResizeObserver {
+    observe = noop;
+    unobserve = noop;
+    disconnect = noop;
+  }
+  global.ResizeObserver = NoopResizeObserver;
 
   // 모바일 환경 테스트를 위한 matchMedia 모킹
   Object.defineProperty(window, 'matchMedia', {
@@ -60,15 +62,18 @@ if (typeof window !== 'undefined') {
     })),
   });
 
-  // IntersectionObserver 모킹 (무한 스크롤 등에 필요할 수 있음)
-  global.IntersectionObserver = vi.fn().mockImplementation(() => ({
-    observe: vi.fn(),
-    unobserve: vi.fn(),
-    disconnect: vi.fn(),
-    root: null,
-    rootMargin: '',
-    thresholds: [],
-  }));
+  class NoopIntersectionObserver {
+    readonly root = null;
+    readonly rootMargin = '';
+    readonly thresholds: readonly number[] = [];
+    observe = noop;
+    unobserve = noop;
+    disconnect = noop;
+    takeRecords(): IntersectionObserverEntry[] {
+      return [];
+    }
+  }
+  global.IntersectionObserver = NoopIntersectionObserver;
 
   afterEach(() => {
     toast.dismiss();
