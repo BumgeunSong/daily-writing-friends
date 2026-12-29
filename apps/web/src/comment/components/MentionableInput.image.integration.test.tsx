@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeIntersectionObserver, fakeResizeObserver } from '@/test/doubles';
 
 import { deferred } from '@/test/utils/deferred';
 import { withProviders } from '@/test/utils/withProviders';
@@ -24,18 +25,8 @@ vi.mock('@/user/hooks/useMentionCandidates', async () => {
 import { toast } from 'sonner';
 import { MentionableInput } from './MentionableInput';
 
-beforeAll(() => {
-  class NoopObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-    takeRecords() {
-      return [];
-    }
-  }
-  vi.stubGlobal('ResizeObserver', NoopObserver);
-  vi.stubGlobal('IntersectionObserver', NoopObserver);
-});
+fakeResizeObserver();
+fakeIntersectionObserver();
 
 beforeEach(() => {
   vi.clearAllMocks();

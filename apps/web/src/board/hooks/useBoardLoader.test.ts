@@ -4,6 +4,7 @@ import type { AuthUser } from '@/shared/hooks/useAuth';
 import { queryClient } from '@/shared/lib/queryClient';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
 import { getCurrentUser } from '@/shared/utils/authUtils';
+import { fakeConsole } from '@/test/doubles';
 import { fetchUser } from '@/user/external/user.api';
 import { boardLoader } from './useBoardLoader';
 
@@ -23,6 +24,8 @@ vi.mock('@/user/external/user.api', () => ({
   fetchUser: vi.fn(),
 }));
 
+fakeConsole({ silence: 'error' });
+
 const mockedGetCurrentUser = vi.mocked(getCurrentUser);
 const mockedFetchUser = vi.mocked(fetchUser);
 
@@ -39,7 +42,6 @@ const mockUser: AuthUser = {
 function resetSharedStateBetweenTests() {
   vi.clearAllMocks();
   queryClient.clear();
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
 }
 
 describe('boardLoader caching contract', () => {

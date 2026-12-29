@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { fakeStorage } from '@/test/doubles';
 import { sessionStore, storage } from './storage';
 
 describe('storage', () => {
@@ -33,36 +34,36 @@ describe('storage', () => {
   });
 
   describe('when window.localStorage throws', () => {
-    afterEach(() => {
-      vi.restoreAllMocks();
+    describe('on read', () => {
+      fakeStorage({ get: 'throw' });
+
+      it('returns null from get instead of throwing', () => {
+        expect(storage.get('k')).toBeNull();
+      });
     });
 
-    it('returns null from get instead of throwing', () => {
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('SecurityError');
+    describe('on write', () => {
+      fakeStorage({ set: 'throw' });
+
+      it('swallows set errors so the caller can proceed without persistence', () => {
+        expect(() => storage.set('k', 'v')).not.toThrow();
       });
-      expect(storage.get('k')).toBeNull();
     });
 
-    it('swallows set errors so the caller can proceed without persistence', () => {
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new Error('QuotaExceededError');
+    describe('on remove', () => {
+      fakeStorage({ remove: 'throw' });
+
+      it('swallows remove errors', () => {
+        expect(() => storage.remove('k')).not.toThrow();
       });
-      expect(() => storage.set('k', 'v')).not.toThrow();
     });
 
-    it('swallows remove errors', () => {
-      vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
-        throw new Error('SecurityError');
-      });
-      expect(() => storage.remove('k')).not.toThrow();
-    });
+    describe('on clear', () => {
+      fakeStorage({ clear: 'throw' });
 
-    it('swallows clear errors', () => {
-      vi.spyOn(Storage.prototype, 'clear').mockImplementation(() => {
-        throw new Error('SecurityError');
+      it('swallows clear errors', () => {
+        expect(() => storage.clear()).not.toThrow();
       });
-      expect(() => storage.clear()).not.toThrow();
     });
   });
 });

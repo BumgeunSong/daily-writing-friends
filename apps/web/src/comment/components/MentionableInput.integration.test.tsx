@@ -2,7 +2,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fakeIntersectionObserver, fakeResizeObserver } from '@/test/doubles';
 
 import { deferred, type Deferred } from '@/test/utils/deferred';
 import { withProviders } from '@/test/utils/withProviders';
@@ -51,18 +52,8 @@ vi.mock('@/user/hooks/useMentionCandidates', async () => {
 // TipTap's Placeholder extension tracks the editor viewport via ResizeObserver
 // and IntersectionObserver, neither of which jsdom implements; stub both so the
 // editor can mount.
-beforeAll(() => {
-  class NoopObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-    takeRecords() {
-      return [];
-    }
-  }
-  vi.stubGlobal('ResizeObserver', NoopObserver);
-  vi.stubGlobal('IntersectionObserver', NoopObserver);
-});
+fakeResizeObserver();
+fakeIntersectionObserver();
 
 function renderInput(
   onSubmit: (content: string, contentJson: unknown) => Promise<void>,

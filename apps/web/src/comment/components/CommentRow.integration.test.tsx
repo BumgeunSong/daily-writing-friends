@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { fakeIntersectionObserver, fakeResizeObserver } from '@/test/doubles';
 
 import type { Comment } from '@/comment/model/Comment';
 import { createTimestamp } from '@/shared/model/Timestamp';
@@ -25,18 +26,8 @@ vi.mock('@/user/hooks/useMentionCandidates', async () => {
   return { ...actual, useBoardMembers: () => ({ data: [] }) };
 });
 
-beforeAll(() => {
-  class NoopObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-    takeRecords() {
-      return [];
-    }
-  }
-  vi.stubGlobal('ResizeObserver', NoopObserver);
-  vi.stubGlobal('IntersectionObserver', NoopObserver);
-});
+fakeResizeObserver();
+fakeIntersectionObserver();
 
 const commentWithMention: Comment = {
   id: 'c1',

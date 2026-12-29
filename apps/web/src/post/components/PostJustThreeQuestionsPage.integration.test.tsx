@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import PostJustThreeQuestionsPage from './PostJustThreeQuestionsPage';
-import { fakeClock } from '@/test/doubles';
+import { fakeClock, fakeRandom } from '@/test/doubles';
 import { server } from '@/test/msw/server';
 import { createPostErrorHandler, createPostHandler } from '@/test/msw/handlers/posts';
 import {
@@ -101,10 +101,11 @@ async function answerAndAdvance(user: ReturnType<typeof userEvent.setup>, text: 
 }
 
 describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
+  // pickRandomQuestion always selects index 0 of the remaining pool, so the
+  // question sequence is deterministic: 질문1 → 질문2 → 질문3 → 질문4 → 질문5.
+  fakeRandom({ value: 0 });
+
   beforeEach(() => {
-    // pickRandomQuestion always selects index 0 of the remaining pool, so the
-    // question sequence is deterministic: 질문1 → 질문2 → 질문3 → 질문4 → 질문5.
-    vi.spyOn(Math, 'random').mockReturnValue(0);
     server.use(
       justThreeQuestionsHandler({ questions: TEST_QUESTIONS }),
       personalizedQuestionsHandler({ questions: [] }),
@@ -112,7 +113,6 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
     invalidatePostCaches.mockClear();
     optimisticallyUpdatePostingStreak.mockClear();
   });
@@ -335,14 +335,15 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
 });
 
 describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄쓰기를 시작할 때', () => {
+  const random = fakeRandom({ value: 0 });
+
   afterEach(() => {
     authState.user = SIGNED_IN_USER;
-    vi.restoreAllMocks();
     captureException.mockClear();
   });
 
   it('개인화 질문이 공통 질문과 같은 풀에서 뽑혀 노출된다', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    random.returns(0.99);
     server.use(
       justThreeQuestionsHandler({ questions: ['질문1', '질문2', '질문3'] }),
       personalizedQuestionsHandler({ questions: [{ id: 'pq-1', question: '그날 산책길에서 어떤 기분이었어요?' }] }),
@@ -353,7 +354,6 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
   });
 
   it('공통 질문이 2개뿐이어도 개인화 질문을 더해 3개가 되면 세션을 시작한다', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
     server.use(
       justThreeQuestionsHandler({ questions: ['질문1', '질문2'] }),
       personalizedQuestionsHandler({ questions: [{ id: 'pq-1', question: '개인화 질문입니다' }] }),
@@ -365,7 +365,7 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
   });
 
   it('이미 답한 개인화 질문은 다시 노출되지 않는다', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    random.returns(0.99);
     server.use(
       justThreeQuestionsHandler({ questions: ['질문1', '질문2', '질문3'] }),
       personalizedQuestionsHandler({
@@ -379,7 +379,6 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
   });
 
   it('개인화 질문을 불러오지 못하면 공통 질문만으로 세션을 시작한다', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
     server.use(
       justThreeQuestionsHandler({ questions: ['질문1', '질문2', '질문3'] }),
       personalizedQuestionsErrorHandler(),
@@ -395,7 +394,6 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
   });
 
   it('공통 질문 1개와 개인화 질문 1개로는 3개를 채우지 못해 시작하지 못한다', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
     server.use(
       justThreeQuestionsHandler({ questions: ['질문1'] }),
       personalizedQuestionsHandler({ questions: [{ id: 'pq-1', question: '개인화 질문입니다' }] }),
@@ -408,7 +406,6 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
 
   it('로그인 정보가 없으면 개인화 질문을 조회하지 않고 공통 질문으로 시작한다', async () => {
     authState.user = null;
-    vi.spyOn(Math, 'random').mockReturnValue(0);
     const onRequest = vi.fn();
     server.use(
       justThreeQuestionsHandler({ questions: ['질문1', '질문2', '질문3'] }),
@@ -421,7 +418,6 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
   });
 
   it('개인화 질문이 하나도 없으면 공통 질문만으로 세션을 시작한다', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
     server.use(
       justThreeQuestionsHandler({ questions: ['질문1', '질문2', '질문3'] }),
       personalizedQuestionsHandler({ questions: [] }),
@@ -436,7 +432,6 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
     fakeClock({ now: '2026-10-18T00:00:00.000Z', only: 'Date' });
 
     it('본인의 최근 공개 글 10개 중 10일 이내 글만 조회한다', async () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0);
       const onRequest = vi.fn();
       server.use(
         justThreeQuestionsHandler({ questions: ['질문1', '질문2', '질문3'] }),
@@ -456,8 +451,9 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
 });
 
 describe('개인화 질문에 답하고 3줄쓰기를 마칠 때', () => {
+  fakeRandom({ value: 0.99 });
+
   beforeEach(() => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.99);
     server.use(
       justThreeQuestionsHandler({ questions: ['질문1', '질문2', '질문3'] }),
       personalizedQuestionsHandler({ questions: [{ id: 'pq-1', question: '그날 산책길에서 어떤 기분이었어요?' }] }),
