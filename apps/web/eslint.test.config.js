@@ -117,7 +117,7 @@ const RAW_VI_RESTRICTED_SYNTAX = [
 
 const MSW_OUTSIDE_INTEGRATION_SYNTAX = [
   {
-    selector: ':matches(ImportDeclaration, ImportExpression)[source.value=/(^|\\/)msw(\\/|$)/]',
+    selector: ':matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/(^|\\/)msw(\\/|$)/]',
     message: MSW_OUTSIDE_INTEGRATION_MESSAGE,
   },
 ];

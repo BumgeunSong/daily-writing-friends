@@ -181,6 +181,12 @@ test('개별 timeout 상향은 옵션 객체와 세 번째 인자 모두 잡고 
     "it('a', () => { expect(1).toBe(1); }, 20000);",
     "it.skip('a', () => { expect(1).toBe(1); }, 20000);",
     "beforeEach(() => {}, 20000);",
+    "afterEach(() => {}, 20000);",
+    "beforeAll(() => {}, 20000);",
+    "afterAll(() => {}, 20000);",
+    "test('a', () => { expect(1).toBe(1); }, 20000);",
+    "describe.skip('a', () => {}, 20000);",
+    "export default { testTimeout: 20000 };",
   ];
   for (const code of raised) {
     assert.ok((await ruleIdsFor(code)).includes('no-restricted-syntax'), code);
@@ -198,6 +204,8 @@ test('msw를 쓰는 테스트 파일은 integration 접미사가 아니면 잡�
     "import { server } from '@/test/msw/server';\nit('a', () => { expect(server).toBe(server); });",
     "import { handlers } from '../test/msw/handlers';\nit('a', () => { expect(handlers).toBe(handlers); });",
     "it('a', async () => { const { http } = await import('msw'); expect(http).toBe(http); });",
+    "export { http } from 'msw';\nit('a', () => { expect(1).toBe(1); });",
+    "export * from 'msw/node';\nit('a', () => { expect(1).toBe(1); });",
   ];
   for (const code of imports) {
     assert.ok((await ruleIdsFor(code)).includes('no-restricted-syntax'), code);
