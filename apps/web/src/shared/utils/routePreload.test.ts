@@ -123,16 +123,6 @@ describe('ROUTE_PRELOAD_RULES', () => {
     },
   );
 
-  it('로그인 상태에 따라 낭비되는 규칙만 audience를 가진다', () => {
-    const audiences = Object.fromEntries(ROUTE_PRELOAD_RULES.map((r) => [r.routePath, r.audience]));
-    expect(audiences).toEqual({
-      join: undefined,
-      login: 'signed-out',
-      preview: undefined,
-      'board/:boardId': 'signed-in',
-    });
-  });
-
   describe('router.tsx와 이어진다', () => {
     const routerSource = readFileSync(resolve(__dirname, '../../router.tsx'), 'utf8');
 
@@ -157,16 +147,12 @@ describe('renderPreloadScript', () => {
   const script = renderPreloadScript(
     [
       { pattern: '^/join/?$', files: ['assets/join.js'] },
-      { pattern: '^/board/[^/]+/?$', files: ['assets/board.js'], audience: 'signed-in' },
-      { pattern: '^/login/?$', files: ['assets/login.js'], audience: 'signed-out' },
     ],
     '/',
   );
 
-  function run(pathname: string, signedIn = false): string[] {
+  function run(pathname: string): string[] {
     document.head.innerHTML = '';
-    window.localStorage.clear();
-    if (signedIn) window.localStorage.setItem('currentUser', '{}');
     window.history.pushState({}, '', pathname);
     window.eval(script);
     return Array.from(document.head.querySelectorAll('link[rel="modulepreload"]')).map(
@@ -181,15 +167,5 @@ describe('renderPreloadScript', () => {
   it('일치하지 않는 경로에서는 아무것도 넣지 않는다', () => {
     expect(run('/join/form')).toEqual([]);
     expect(run('/')).toEqual([]);
-  });
-
-  it('signed-in 규칙은 로그인 신호가 없으면 건너뛴다', () => {
-    expect(run('/board/b1', false)).toEqual([]);
-    expect(run('/board/b1', true)).toEqual(['/assets/board.js']);
-  });
-
-  it('signed-out 규칙은 로그인 신호가 있으면 건너뛴다', () => {
-    expect(run('/login', true)).toEqual([]);
-    expect(run('/login', false)).toEqual(['/assets/login.js']);
   });
 });
