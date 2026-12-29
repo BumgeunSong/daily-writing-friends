@@ -1,14 +1,14 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it } from 'vitest';
 
 import { NoticeCtaButton } from './NoticeCtaButton';
 
 function renderCta(url: string) {
   return render(
-    <MemoryRouter>
-      <NoticeCtaButton cta={{ label: '지원하기', url }} />
-    </MemoryRouter>,
+    inRouterStub(
+      <NoticeCtaButton cta={{ label: '지원하기', url }} />,
+    ),
   );
 }
 

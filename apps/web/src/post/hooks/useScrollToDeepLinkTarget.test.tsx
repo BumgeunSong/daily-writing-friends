@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeClock } from '@/test/doubles';
@@ -13,9 +13,10 @@ function Host() {
 
 function renderAt(url: string) {
   return render(
-    <MemoryRouter initialEntries={[url]}>
-      <Host />
-    </MemoryRouter>,
+    inRouterStub(
+      <Host />,
+      { initialEntries: [url] },
+    ),
   );
 }
 

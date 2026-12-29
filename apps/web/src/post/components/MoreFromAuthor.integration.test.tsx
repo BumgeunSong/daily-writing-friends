@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router';
+import { createContext, useContext } from 'react';
+import { createRouterStub, inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MoreFromAuthor } from './MoreFromAuthor';
@@ -51,11 +52,11 @@ function renderSection({ posts, blockedIds = [] }: { posts: PostRow[]; blockedId
 function renderMoreFromAuthor() {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter>
+    inRouterStub(
       <Wrapper>
         <MoreFromAuthor authorId={AUTHOR_ID} postId={CURRENT_POST_ID} />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+    ),
   );
 }
 
@@ -162,11 +163,11 @@ describe('MoreFromAuthor', () => {
     const mountSection = () => {
       const { Wrapper } = withProviders({ queryClient });
       return render(
-        <MemoryRouter>
+        inRouterStub(
           <Wrapper>
             <MoreFromAuthor authorId={AUTHOR_ID} postId={CURRENT_POST_ID} />
-          </Wrapper>
-        </MemoryRouter>,
+          </Wrapper>,
+        ),
       );
     };
     server.use(authorPostsHandler({ posts }), blocksHandler());
@@ -187,11 +188,11 @@ describe('MoreFromAuthor', () => {
     const mountSection = () => {
       const { Wrapper } = withProviders({ queryClient });
       return render(
-        <MemoryRouter>
+        inRouterStub(
           <Wrapper>
             <MoreFromAuthor authorId={AUTHOR_ID} postId={CURRENT_POST_ID} />
-          </Wrapper>
-        </MemoryRouter>,
+          </Wrapper>,
+        ),
       );
     };
     server.use(
@@ -226,12 +227,21 @@ describe('MoreFromAuthor', () => {
       blocksHandler(),
     );
     const { Wrapper } = withProviders();
+    const AuthorContext = createContext(AUTHOR_ID);
+    const Stub = createRouterStub([
+      {
+        path: '*',
+        Component: () => (
+          <Wrapper>
+            <MoreFromAuthor authorId={useContext(AuthorContext)} postId={CURRENT_POST_ID} />
+          </Wrapper>
+        ),
+      },
+    ]);
     const renderFor = (authorId: string) => (
-      <MemoryRouter>
-        <Wrapper>
-          <MoreFromAuthor authorId={authorId} postId={CURRENT_POST_ID} />
-        </Wrapper>
-      </MemoryRouter>
+      <AuthorContext.Provider value={authorId}>
+        <Stub />
+      </AuthorContext.Provider>
     );
     const { rerender } = render(renderFor(AUTHOR_ID));
     expect(await screen.findByRole('link', { name: /첫 작성자의 다른 글/ })).toBeInTheDocument();
