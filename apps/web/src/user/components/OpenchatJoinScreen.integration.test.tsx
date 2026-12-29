@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import OpenchatPage from './OpenchatPage';
@@ -35,9 +35,9 @@ vi.mock('@/user/hooks/useUserNickname', () => ({
 function renderWithRouter(ui: React.ReactElement) {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter>
-      <Wrapper>{ui}</Wrapper>
-    </MemoryRouter>,
+    inRouterStub(
+      <Wrapper>{ui}</Wrapper>,
+    ),
   );
 }
 

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it } from 'vitest';
 
 import NewsletterConsentPage from './NewsletterConsentPage';
@@ -23,9 +23,10 @@ const FIRST_PAINT = { timeout: 8000 };
 function renderPage(page: React.ReactElement, path: string) {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Wrapper>{page}</Wrapper>
-    </MemoryRouter>,
+    inRouterStub(
+      <Wrapper>{page}</Wrapper>,
+      { initialEntries: [path] },
+    ),
   );
 }
 

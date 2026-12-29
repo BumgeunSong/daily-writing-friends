@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import { NewsletterMenuRow } from './NewsletterMenuRow';
@@ -40,12 +40,12 @@ function seedReads() {
 function renderRow() {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter>
+    inRouterStub(
       <Wrapper>
         <NewsletterMenuRow />
         <Toaster />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+    ),
   );
 }
 

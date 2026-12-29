@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import NewsletterEmailPage from './NewsletterEmailPage';
@@ -47,12 +47,13 @@ function seedReads({ email = 'alice@test.local', status = 'subscribed', pending 
 function renderPage(entry = '/settings/newsletter') {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={[entry]}>
+    inRouterStub(
       <Wrapper>
         <NewsletterEmailPage />
         <Toaster />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+      { initialEntries: [entry] },
+    ),
   );
 }
 
