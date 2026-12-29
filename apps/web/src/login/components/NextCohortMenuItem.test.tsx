@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initAnalytics } from '@/shared/lib/analytics';
 import { fakeEnv, fakePosthog } from '@/test/doubles';
@@ -28,12 +28,10 @@ vi.mock('@/login/hooks/useUpcomingBoard', () => ({
 function renderItem() {
   const user = userEvent.setup({ delay: null });
   render(
-    <MemoryRouter initialEntries={['/user/settings']}>
-      <Routes>
-        <Route path="/user/settings" element={<NextCohortMenuItem />} />
-        <Route path="/join/form" element={<div>join-form-stub</div>} />
-      </Routes>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/user/settings', Component: () => <NextCohortMenuItem /> },
+        { path: '/join/form', Component: () => <div>join-form-stub</div> },
+    ], { initialEntries: ['/user/settings'] }),
   );
   return user;
 }

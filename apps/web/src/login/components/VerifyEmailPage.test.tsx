@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import VerifyEmailPage from './VerifyEmailPage';
 
@@ -25,13 +25,11 @@ function renderPage(initialState: { email?: string } = { email: 'verify@example.
   // waitFor가 부하 상황에서 간헐적으로 시간을 초과한다.
   const user = userEvent.setup({ delay: null });
   render(
-    <MemoryRouter initialEntries={[{ pathname: '/verify-email', state: initialState }]}>
-      <Routes>
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/join/onboarding" element={<div>onboarding-stub</div>} />
-        <Route path="/login" element={<div>login-stub</div>} />
-      </Routes>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/verify-email', Component: () => <VerifyEmailPage /> },
+        { path: '/join/onboarding', Component: () => <div>onboarding-stub</div> },
+        { path: '/login', Component: () => <div>login-stub</div> },
+    ], { initialEntries: [{ pathname: '/verify-email', state: initialState }] }),
   );
   return user;
 }

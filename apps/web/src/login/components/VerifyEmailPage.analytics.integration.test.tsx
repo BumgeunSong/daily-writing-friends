@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAnalytics } from '@/shared/lib/analytics';
 import { fakeEnv, fakePosthog } from '@/test/doubles';
@@ -19,14 +19,10 @@ const posthog = fakePosthog();
 
 function renderVerifyEmail() {
   return render(
-    <MemoryRouter
-      initialEntries={[{ pathname: '/verify-email', state: { email: 'verify@example.com' } }]}
-    >
-      <Routes>
-        <Route path='/verify-email' element={<VerifyEmailPage />} />
-        <Route path='/join/onboarding' element={<div>onboarding-sentinel</div>} />
-      </Routes>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/verify-email', Component: () => <VerifyEmailPage /> },
+        { path: '/join/onboarding', Component: () => <div>onboarding-sentinel</div> },
+    ], { initialEntries: [{ pathname: '/verify-email', state: { email: 'verify@example.com' } }] }),
   );
 }
 

@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signInWithEmail, signOutUser } from '@/shared/auth/supabaseAuth';
 import { initAnalytics } from '@/shared/lib/analytics';
@@ -23,15 +23,11 @@ const posthog = fakePosthog({ capture: 'throw' });
 function renderOnboarding() {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={['/join/onboarding']}>
-      <Wrapper>
-        <Routes>
-          <Route path='/join/onboarding' element={<OnboardingPage />} />
-          <Route path='/join/complete' element={<div>join-complete-sentinel</div>} />
-          <Route path='/boards' element={<div>boards-sentinel</div>} />
-        </Routes>
-      </Wrapper>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/join/onboarding', Component: () => <OnboardingPage /> },
+        { path: '/join/complete', Component: () => <div>join-complete-sentinel</div> },
+        { path: '/boards', Component: () => <div>boards-sentinel</div> },
+    ], { initialEntries: ['/join/onboarding'], Wrapper }),
   );
 }
 
