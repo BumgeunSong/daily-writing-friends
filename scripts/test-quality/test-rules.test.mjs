@@ -147,3 +147,86 @@ test('공인 double 경로의 공유 상수 spread도 잡는다', async () => {
   const code = 'const BASE = { id: 1 };\nexport const make = () => ({ ...BASE });';
   assert.ok((await ruleIdsFor(code, 'src/test/doubles/fakeEnv.ts')).includes('local/no-shared-spread-in-test'));
 });
+
+const INTEGRATION_FILE = 'src/board/components/RecentPostCardList.integration.test.tsx';
+const INTEGRATION_FILE_IN_TEST_DIR = 'src/test/infra.integration.test.tsx';
+const sleepCases = [
+  "it('a', async () => { await new Promise((r) => setTimeout(r, 400)); });",
+  "it('a', async () => { await new Promise((resolve) => window.setTimeout(resolve, 0)); });",
+  "it('a', async () => { await new Promise((resolve) => { globalThis.setTimeout(resolve, 10); }); });",
+];
+
+test('실제 sleep은 모든 모양을 잡고 fake timers와 waitFor는 통과시킨다', async () => {
+  for (const code of sleepCases) {
+    assert.ok((await ruleIdsFor(code)).includes('no-restricted-syntax'), code);
+  }
+  const fakeTimers = "import { vi } from 'vitest';\nit('a', async () => { await vi.advanceTimersByTimeAsync(400); });";
+  const polled = "import { waitFor } from '@testing-library/react';\nit('a', async () => { await waitFor(() => expect(1).toBe(1)); });";
+  const bareTimer = "it('a', () => { setTimeout(() => {}, 10); });";
+  assert.ok(!(await ruleIdsFor(polled)).includes('no-restricted-syntax'));
+  assert.ok(!(await ruleIdsFor(bareTimer)).includes('no-restricted-syntax'));
+  assert.equal((await ruleIdsFor(fakeTimers)).filter((id) => id === 'no-restricted-syntax').length, 2);
+});
+
+test('실제 sleep은 integration 파일에서도 잡는다', async () => {
+  assert.ok((await ruleIdsFor(sleepCases[0], INTEGRATION_FILE)).includes('no-restricted-syntax'));
+});
+
+test('개별 timeout 상향은 옵션 객체와 세 번째 인자 모두 잡고 이유를 적은 disable만 통과시킨다', async () => {
+  const header = "import { screen, waitFor } from '@testing-library/react';\n";
+  const raised = [
+    `${header}it('a', async () => { await screen.findByText('x', undefined, { timeout: 5000 }); });`,
+    `${header}it('a', async () => { await waitFor(() => expect(1).toBe(1), { timeout: 8000 }); });`,
+    "describe('a', { timeout: 20000 }, () => { it('b', () => { expect(1).toBe(1); }); });",
+    "it('a', () => { expect(1).toBe(1); }, 20000);",
+    "it.skip('a', () => { expect(1).toBe(1); }, 20000);",
+    "beforeEach(() => {}, 20000);",
+    "afterEach(() => {}, 20000);",
+    "beforeAll(() => {}, 20000);",
+    "afterAll(() => {}, 20000);",
+    "test('a', () => { expect(1).toBe(1); }, 20000);",
+    "describe.skip('a', () => {}, 20000);",
+    "export default { testTimeout: 20000 };",
+  ];
+  for (const code of raised) {
+    assert.ok((await ruleIdsFor(code)).includes('no-restricted-syntax'), code);
+  }
+  const described = "// eslint-disable-next-line no-restricted-syntax -- 실제 브라우저 폰트 로드를 기다린다\nconst OPTIONS = { timeout: 8000 };\nexport { OPTIONS };";
+  assert.ok(!(await ruleIdsFor(described)).includes('no-restricted-syntax'));
+  const named = "it('a', () => { expect(1).toBe(1); });";
+  assert.ok(!(await ruleIdsFor(named)).includes('no-restricted-syntax'));
+});
+
+test('msw를 쓰는 테스트 파일은 integration 접미사가 아니면 잡는다', async () => {
+  const imports = [
+    "import { http } from 'msw';\nit('a', () => { expect(http).toBe(http); });",
+    "import { setupServer } from 'msw/node';\nit('a', () => { expect(setupServer).toBe(setupServer); });",
+    "import { server } from '@/test/msw/server';\nit('a', () => { expect(server).toBe(server); });",
+    "import { handlers } from '../test/msw/handlers';\nit('a', () => { expect(handlers).toBe(handlers); });",
+    "it('a', async () => { const { http } = await import('msw'); expect(http).toBe(http); });",
+    "export { http } from 'msw';\nit('a', () => { expect(1).toBe(1); });",
+    "export * from 'msw/node';\nit('a', () => { expect(1).toBe(1); });",
+  ];
+  for (const code of imports) {
+    assert.ok((await ruleIdsFor(code)).includes('no-restricted-syntax'), code);
+    assert.ok((await ruleIdsFor(code, 'src/test/tier-separation.test.ts')).includes('no-restricted-syntax'), code);
+    assert.ok(!(await ruleIdsFor(code, INTEGRATION_FILE)).includes('no-restricted-syntax'), code);
+    assert.ok(!(await ruleIdsFor(code, INTEGRATION_FILE_IN_TEST_DIR)).includes('no-restricted-syntax'), code);
+  }
+});
+
+test('msw 이름이 든 다른 경로는 msw 규칙에 걸리지 않는다', async () => {
+  const lookalikes = "import { x } from '@/shared/mswitch';\nimport { y } from 'msw-like';\nit('a', () => { expect(x).toBe(y); });";
+  assert.ok(!(await ruleIdsFor(lookalikes)).includes('no-restricted-syntax'));
+});
+
+test('msw 규칙이 걸린 블록에서도 raw vi는 계속 잡는다', async () => {
+  const code = "import { vi } from 'vitest';\nit('a', () => { vi.fn(); });";
+  assert.equal((await ruleIdsFor(code)).filter((id) => id === 'no-restricted-syntax').length, 2);
+});
+
+test('setup과 msw 헬퍼는 msw를 import해도 통과한다', async () => {
+  const code = "import { server } from './test/msw/server';\nexport const s = server;";
+  assert.ok(!(await ruleIdsFor(code, 'src/setupTest.integration.ts')).includes('no-restricted-syntax'));
+  assert.ok(!(await ruleIdsFor("import { setupServer } from 'msw/node';\nexport const s = setupServer;", 'src/test/msw/server.ts')).includes('no-restricted-syntax'));
+});

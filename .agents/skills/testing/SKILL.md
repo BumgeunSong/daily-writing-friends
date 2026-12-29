@@ -23,14 +23,15 @@ Test names follow **[references/naming.md](references/naming.md)** at every leve
 
 ## File conventions
 
-Tests are colocated with source (next to the file, or in a sibling `__tests__/`). Two Vitest projects, routed by filename:
+Tests are colocated with source (next to the file, or in a sibling `__tests__/`). Three Vitest projects, routed by filename:
 
 | Kind | Extension | Vitest project | Setup | MSW |
 |---|---|---|---|---|
-| Unit | `*.test.ts(x)` | `unit` | `setupTest.ts` | off |
+| Unit (logic) | `*.test.ts` | `unit-node` (node env) | `setupTest.ts` | off |
+| Unit (DOM) | `*.test.tsx` | `unit` (jsdom) | `setupTest.ts` | off |
 | Integration | `*.integration.test.tsx` | `integration` | `setupTest.ts` + `setupTest.integration.ts` | on (`onUnhandledRequest: 'error'`) |
 
-**Missing the `.integration` suffix routes the file to the unit project with no MSW → silent false green.** This is the #1 filename mistake.
+**Missing the `.integration` suffix routes the file to the unit project with no MSW → silent false green.** This is the #1 filename mistake. A `.test.ts` that needs the DOM declares `// @vitest-environment jsdom` on its first line; without it the file fails at once in the node project.
 
 - Config: `apps/web/vite.config.ts` (`test.projects`). Run: `pnpm --filter web test` / `test:run` / `test:coverage`.
 - E2E (Playwright): new specs go only in the root `tests/` folder (`*.spec.ts`, local Supabase, root `playwright.config.ts`). Rules: [references/e2e.md](references/e2e.md). Which specs CI runs and how to confirm collection are in e2e.md §0.

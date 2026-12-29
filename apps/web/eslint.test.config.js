@@ -9,7 +9,7 @@ import vitest from '@vitest/eslint-plugin';
 import eslintComments from '@eslint-community/eslint-plugin-eslint-comments';
 import { PROJECT_BOUNDARY_CONFIGS } from './eslint.project-boundaries.js';
 import { PROJECT_RULES } from './eslint.project-rules.js';
-import { AUTHORIZED_DOUBLE_GLOBS, TEST_FILE_GLOBS } from './eslint.test-scope.js';
+import { AUTHORIZED_DOUBLE_GLOBS, INTEGRATION_TEST_GLOBS, TEST_FILE_GLOBS, TEST_FILE_ONLY_GLOBS } from './eslint.test-scope.js';
 import { turnOffWithReasons } from './eslint.turn-off-with-reasons.js';
 
 // 테스트 영역 전용 설정. 영역의 정의는 eslint.test-scope.js 한 곳이다.
@@ -40,6 +40,13 @@ const RESTRICTED_MATCHERS = {
   toBeDefined: WEAK_MATCHER_MESSAGE,
 };
 
+const REAL_SLEEP_MESSAGE =
+  '실제로 기다리는 테스트는 느리고, 기다린 시간이 짧으면 간헐 실패가 된다. findBy*나 waitFor로 조건을 기다리거나 fake timers로 시간을 앞당긴다.';
+const TIMEOUT_RAISE_MESSAGE =
+  '개별 timeout 상향은 느린 테스트를 숨긴다. 쓰려면 eslint-disable에 `-- 이유`로 왜 기본 시간이 모자란지 적는다.';
+const MSW_OUTSIDE_INTEGRATION_MESSAGE =
+  'msw를 쓰는 테스트는 *.integration.test.ts(x)여야 한다. unit 셋업에는 msw 서버가 없어 핸들러가 적용되지 않고 요청이 실제 네트워크로 나간다.';
+
 const FAKE_INPUT_MESSAGE =
   '`as unknown as`는 프로덕션 타입이 바뀌어도 컴파일이 통과해 낡은 모양의 데이터로 테스트가 돈다. 타입을 따라가는 테스트용 팩토리로 만든다.';
 const BY_TEST_ID_MESSAGE =
@@ -55,6 +62,19 @@ const COMMON_RESTRICTED_SYNTAX = [
   {
     selector: ':matches(CallExpression > Identifier.callee, CallExpression > MemberExpression.callee > Identifier.property)[name=/^(get|query|find)(All)?ByTestId$/]',
     message: BY_TEST_ID_MESSAGE,
+  },
+  {
+    selector: "NewExpression[callee.name='Promise'] CallExpression:matches([callee.name='setTimeout'], [callee.property.name='setTimeout'])",
+    message: REAL_SLEEP_MESSAGE,
+  },
+  {
+    selector: "ObjectExpression > Property:matches([key.name='timeout'], [key.name='testTimeout'])",
+    message: TIMEOUT_RAISE_MESSAGE,
+  },
+  {
+    selector:
+      ":matches(CallExpression[callee.name=/^(it|test|beforeEach|afterEach|beforeAll|afterAll)$/], CallExpression[callee.object.name=/^(it|test|describe)$/]) > Literal.arguments[raw=/^[0-9]/]",
+    message: TIMEOUT_RAISE_MESSAGE,
   },
 ];
 
@@ -79,28 +99,49 @@ const RAW_VI_MESSAGE =
  * import 지점과 식별자 사용 지점을 모두 잡아, 별칭 import나 변수에 담기, 구조분해, namespace import로 우회하지 못하게 한다.
  * 공인 double 경로(AUTHORIZED_DOUBLE_GLOBS)는 이 설정에서 빠진다.
  */
+const RAW_VI_RESTRICTED_SYNTAX = [
+  { selector: ':matches(ImportSpecifier[imported.name=/^(vi|vitest)$/], ImportSpecifier[imported.value=/^(vi|vitest)$/])', message: RAW_VI_MESSAGE },
+  {
+    selector: ':matches(MemberExpression[computed=true] > Literal.property, ObjectPattern > Property > Literal.key)[value=/^(vi|vitest)$/]',
+    message: RAW_VI_MESSAGE,
+  },
+  {
+    selector: "ImportDeclaration[source.value='vitest'] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier)",
+    message: RAW_VI_MESSAGE,
+  },
+  {
+    selector: 'Identifier[name=/^(vi|vitest)$/]:not(ImportSpecifier > Identifier):not(ObjectExpression > Property > Identifier.key)',
+    message: RAW_VI_MESSAGE,
+  },
+];
+
+const MSW_OUTSIDE_INTEGRATION_SYNTAX = [
+  {
+    selector: ':matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=/(^|\\/)msw(\\/|$)/]',
+    message: MSW_OUTSIDE_INTEGRATION_MESSAGE,
+  },
+];
+
 const NO_RAW_VI = {
   files: TEST_FILE_GLOBS,
   ignores: AUTHORIZED_DOUBLE_GLOBS,
-  rules: {
-    'no-restricted-syntax': [
-      'warn',
-      ...COMMON_RESTRICTED_SYNTAX,
-      { selector: ':matches(ImportSpecifier[imported.name=/^(vi|vitest)$/], ImportSpecifier[imported.value=/^(vi|vitest)$/])', message: RAW_VI_MESSAGE },
-      {
-        selector: ':matches(MemberExpression[computed=true] > Literal.property, ObjectPattern > Property > Literal.key)[value=/^(vi|vitest)$/]',
-        message: RAW_VI_MESSAGE,
-      },
-      {
-        selector: "ImportDeclaration[source.value='vitest'] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier)",
-        message: RAW_VI_MESSAGE,
-      },
-      {
-        selector: 'Identifier[name=/^(vi|vitest)$/]:not(ImportSpecifier > Identifier):not(ObjectExpression > Property > Identifier.key)',
-        message: RAW_VI_MESSAGE,
-      },
-    ],
-  },
+  rules: { 'no-restricted-syntax': ['warn', ...COMMON_RESTRICTED_SYNTAX, ...RAW_VI_RESTRICTED_SYNTAX] },
+};
+
+/**
+ * msw를 쓰는 테스트 파일은 integration 접미사여야 한다. 규칙 설정은 블록 사이에서 합쳐지지 않으므로
+ * 이 영역에 겹치는 항목(영역 공통, raw vi)을 함께 적는다.
+ */
+const MSW_ONLY_IN_INTEGRATION_TESTS = {
+  files: TEST_FILE_ONLY_GLOBS,
+  ignores: [...INTEGRATION_TEST_GLOBS, ...AUTHORIZED_DOUBLE_GLOBS],
+  rules: { 'no-restricted-syntax': ['warn', ...COMMON_RESTRICTED_SYNTAX, ...RAW_VI_RESTRICTED_SYNTAX, ...MSW_OUTSIDE_INTEGRATION_SYNTAX] },
+};
+
+const MSW_ONLY_IN_INTEGRATION_TESTS_IN_DOUBLES = {
+  files: ['src/test/**/*.{test,spec}.{ts,tsx}'],
+  ignores: INTEGRATION_TEST_GLOBS,
+  rules: { 'no-restricted-syntax': ['warn', ...COMMON_RESTRICTED_SYNTAX, ...MSW_OUTSIDE_INTEGRATION_SYNTAX] },
 };
 
 /** 공인 double 경로는 NO_RAW_VI에서 빠지므로, 영역 공통 항목을 따로 건다. */
@@ -135,4 +176,4 @@ const configs = [
   { rules: turnOffWithReasons(RULES_TURNED_OFF_IN_TESTS) },
 ];
 
-export default tseslint.config([...configs.map((config) => ({ ...config, files: TEST_FILE_GLOBS })), NO_RAW_VI, COMMON_RESTRICTED_SYNTAX_IN_DOUBLES]);
+export default tseslint.config([...configs.map((config) => ({ ...config, files: TEST_FILE_GLOBS })), NO_RAW_VI, COMMON_RESTRICTED_SYNTAX_IN_DOUBLES, MSW_ONLY_IN_INTEGRATION_TESTS, MSW_ONLY_IN_INTEGRATION_TESTS_IN_DOUBLES]);
