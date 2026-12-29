@@ -133,3 +133,17 @@ test('ByTestId는 이유를 적은 disable로만 쓸 수 있다', async () => {
   const described = "// eslint-disable-next-line no-restricted-syntax -- 접근성 트리에 없는 캔버스\nconst a = (s: { getByTestId: (id: string) => void }) => s.getByTestId('x');\nexport { a };";
   assert.ok(!(await ruleIdsFor(described)).includes('no-restricted-syntax'));
 });
+
+test('모듈 최상위 객체 상수의 spread는 잡고 테스트 안의 입력은 통과시킨다', async () => {
+  const shared = "const BASE = { id: 1 };\nit('a', () => { const v = { ...BASE, name: 'x' }; expect(v.id).toBe(1); });";
+  const inline = "it('a', () => { const v = { id: 1, name: 'x' }; expect(v.id).toBe(1); });";
+  const local = "it('a', () => { const base = { id: 1 }; const v = { ...base, name: 'x' }; expect(v.id).toBe(1); });";
+  assert.ok((await ruleIdsFor(shared)).includes('local/no-shared-spread-in-test'));
+  assert.ok(!(await ruleIdsFor(inline)).includes('local/no-shared-spread-in-test'));
+  assert.ok(!(await ruleIdsFor(local)).includes('local/no-shared-spread-in-test'));
+});
+
+test('공인 double 경로의 공유 상수 spread도 잡는다', async () => {
+  const code = 'const BASE = { id: 1 };\nexport const make = () => ({ ...BASE });';
+  assert.ok((await ruleIdsFor(code, 'src/test/doubles/fakeEnv.ts')).includes('local/no-shared-spread-in-test'));
+});

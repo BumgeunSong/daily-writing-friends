@@ -29,6 +29,15 @@ export function renderReport(result, { shadow = true } = {}) {
     for (const f of result.findings) out.push(`- ${f.kind ? `[${f.kind}] ` : ''}${f.message}`);
     out.push('');
   }
+  if (result.shadowFindings.length) {
+    out.push('섀도 판정(테스트 영역 법의 증적 행과 commit trailer, 판정에 영향 없음):');
+    for (const f of result.shadowFindings) out.push(`- [${f.kind}] ${f.message}`);
+    out.push('');
+  }
+  if (result.status !== 'exempt' && !result.commitsChecked) {
+    out.push('commit trailer 판정 안 함: commit 목록을 받지 못함');
+    out.push('');
+  }
   if (result.omissions.length) {
     out.push('생략 기록(법 개정 근거로 집계):');
     for (const o of result.omissions) out.push(`- ${o.kind}: ${o.reason}`);

@@ -51,6 +51,19 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 
 - 변경과 관련된 vitest를 돌려 출력을 남긴다. `Tests N passed` 줄을 본다. 종료 코드 1만으로 실패라 단정하지 않는다.
 
+### 테스트 영역 법의 증적 행
+
+테스트 파일에 단언을 새로 쓰거나 바꾼 PR이 대상이다. 판정기는 행의 존재와 형식만 섀도로 본다. 질은 verifier가 본다.
+
+- mutation test 행: 종류 `mutation test`, 증적 `killed N, survived N, uncovered N`. 구현 worker는 PR의 `Mutation-Verified:` trailer를 합쳐 적는다. trailer는 했다는 증거일 뿐 질을 보장하지 않는다. 질은 [mutation-verification skill](../mutation-verification/SKILL.md)의 verifier 절차로 본다.
+  - trailer의 주장을 표본으로 재현한다. `killed`가 큰 테스트 하나와 놓침 분류가 있는 테스트 하나를 골라 같은 정책의 mutation을 직접 심어 본다.
+  - mutation이 skill의 다섯 조건을 지키는가. 단언을 겨누지 않은 mutation은 `killed`로 치지 않는다.
+  - 놓침의 분류가 맞는가. 특히 "바꿔도 결과가 같음"과 "다른 테스트가 지킴"을 입력을 바꿔 확인한다. 그대로 둔 놓침이 `증명하지 못한 것`에 있는가.
+  - 재현이 trailer와 다르면 어느 commit의 trailer가 어떻게 다른지 feedback에 적는다.
+- 호출 단언 사유 행: 종류 `호출 단언 사유`. 사유가 사용자가 관찰할 수 없는 이유(외부 경계, 다음 단계 신호)인가. 이 단언을 화면이나 받은 요청 본문으로 바꿀 수 있으면 feedback으로 돌려보낸다.
+- 입력의 가시성: 새 테스트가 모듈 최상위 상수를 펼쳐 쓰지 않는가. builder라면 검증하는 입력 필드가 호출 자리에서 드러나는가.
+- 훅의 SUT: 새 `renderHook` 파일이 네 조건(자체 fetch 없음, 정책 입력이 전부 파라미터, 출력이 반환값이나 바깥 효과, 호출하는 쪽은 배선만)을 모두 지키는가. 하나라도 어기면 호출하는 단위를 SUT로 삼게 feedback한다.
+
 ### 네이티브 OS
 
 - `scripts/pr-verification/native-os-apis.mjs`의 API가 변경 줄에 있을 때 걸린다. 걸린 근거는 판정기 리포트의 `네이티브 OS 근거`에 나온다.
@@ -74,6 +87,7 @@ description: verifier worker로 PR을 검증할 때 쓴다. 변경 종류별 검
 
 - 걸린 종류마다 한 행 이상이다. 열은 변경 종류, 케이스, 검증 환경, 결과, 증적이다. 케이스 칸에는 상태를 명확한 말로 쓴다.
 - 결과는 `통과`, `실패`, `해당 없음`, `생략`이다. 뒤 둘은 증적 칸에 사유 한 줄이 필수다.
+- 테스트 파일에 단언을 새로 쓰거나 바꾼 PR은 `mutation test` 행을, 호출 단언이 있으면 `호출 단언 사유` 행을 더한다. 형식은 [PR 검증 법](../../../docs/pr-verification-law.md)에 있다.
 - `## 증적`은 `### 1. 검증`, `### 2. 독립 리뷰`, `### 3. 증명하지 못한 것` 순서다. 번호와 순서를 바꾸지 않는다.
 - `### 1. 검증` 표 아래에 `검증 SHA:`와 컨벤션 요약 줄을 둔다. 검증 SHA는 7자 이상이고 PR head와 같아야 한다.
 - `### 2. 독립 리뷰`는 구현 worker가 쓴다. 표가 없거나 검토 SHA가 head와 다르면 구현 worker에게 feedback으로 돌려보낸다. 이유는 리뷰를 verifier가 대신하면 독립이 아니기 때문이다.

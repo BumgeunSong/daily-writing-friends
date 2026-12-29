@@ -67,6 +67,7 @@ const TEST_RULE_OVERRIDES = {
   'vitest/no-conditional-in-test': 'error',
   'vitest/no-conditional-tests': 'error',
   'vitest/no-restricted-matchers': ['warn', RESTRICTED_MATCHERS],
+  'local/no-shared-spread-in-test': 'warn',
   'max-lines-per-function': ['warn', { max: MAX_LINES_PER_TEST_FUNCTION, skipBlankLines: true, skipComments: true }],
 };
 

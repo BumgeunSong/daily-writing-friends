@@ -20,6 +20,10 @@ describe('passwordChecks', () => {
     expect(passwordChecks('abc12345').hasLetter).toBe(true);
   });
 
+  it('counts uppercase letters as letters', () => {
+    expect(passwordChecks('ABCD1234').hasLetter).toBe(true);
+  });
+
   it('flags number presence', () => {
     expect(passwordChecks('abcdefgh').hasNumber).toBe(false);
     expect(passwordChecks('abcd1234').hasNumber).toBe(true);

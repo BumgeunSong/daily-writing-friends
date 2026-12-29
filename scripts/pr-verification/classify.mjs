@@ -19,6 +19,8 @@ function isMailOrNotification(path) {
   return m[1].startsWith('newsletter-') || m[1] === 'create-notification';
 }
 
+export const isTestFile = (path) => TEST_FILE.test(path);
+
 /** 파일 하나가 걸리는 종류 목록. 면제와 테스트 파일은 빈 배열. */
 export function classifyFile(path) {
   if (isExempt(path) || TEST_FILE.test(path)) return [];

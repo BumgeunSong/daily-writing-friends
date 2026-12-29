@@ -26,7 +26,7 @@
     "test-quality:check": "node scripts/test-quality/check-baseline.mjs",
     "test-quality:update": "node scripts/test-quality/check-baseline.mjs --update",
     "test-quality:seed": "node scripts/test-quality/check-baseline.mjs --seed",
-    "test-quality:test": "node --test scripts/test-quality/*.test.mjs",
+    "test-quality:test": "node --test scripts/test-quality/*.test.mjs scripts/mutation-trailer/*.test.mjs",
     "lint-rules:test": "node --test eslint-local-rules/*.test.js",
     "error-handling:test": "node --test scripts/error-handling/*.test.mjs eslint-local-rules/error-handling-rules.test.js",
     "gate:check": "node visual-gate/check.mjs",
