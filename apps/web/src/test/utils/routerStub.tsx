@@ -41,7 +41,7 @@ export function inRouterStub(ui: ReactElement, { initialEntries, Wrapper }: Rout
 /**
  * `rerender` on a plain stub does not re-render the matched route component, because the router
  * memoizes it. This stub's route components also read a tick, so `rerenderSameTree()` re-renders
- * them synchronously, like re-rendering a `MemoryRouter` with the same children.
+ * them synchronously, like re-rendering a router element with the same children.
  */
 export function createRerenderableRouterStub(routes: StubRoutes, { Wrapper }: Pick<RouterStubOptions, 'Wrapper'> = {}) {
   const Tick = createContext(0);
