@@ -1,6 +1,5 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
-import { createRoutesStub, Outlet } from 'react-router';
-import type { InitialEntry } from 'react-router';
+import { createRoutesStub, type InitialEntry, Outlet } from 'react-router';
 
 export type StubRoutes = Parameters<typeof createRoutesStub>[0];
 
