@@ -164,6 +164,6 @@
     "typescript-eslint": "^8.59.2",
     "vite": "^6.4.6",
     "vite-plugin-component-debugger": "^2.3.2",
-    "vitest": "^3.2.6"
+    "vitest": "^4.1.11"
   }
 }
