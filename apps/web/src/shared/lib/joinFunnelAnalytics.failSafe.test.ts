@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fakeEnv, fakePosthog, fakeStorage } from '@/test/doubles';
 

@@ -158,9 +158,19 @@ export default defineConfig(({ mode }) => {
         {
           extends: true,
           test: {
+            name: 'unit-node',
+            environment: 'node',
+            include: ['src/**/*.{test,spec}.{js,ts}'],
+            exclude: ['src/**/*.integration.test.{ts,tsx}'],
+            setupFiles: ['./src/setupTest.ts'],
+          },
+        },
+        {
+          extends: true,
+          test: {
             name: 'unit',
             environment: 'jsdom',
-            include: ['src/**/*.{test,spec}.{js,jsx,ts,tsx}'],
+            include: ['src/**/*.{test,spec}.{jsx,tsx}'],
             exclude: ['src/**/*.integration.test.{ts,tsx}'],
             setupFiles: ['./src/setupTest.ts'],
           },

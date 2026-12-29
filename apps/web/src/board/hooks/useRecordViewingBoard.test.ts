@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SESSION_KEYS, STORAGE_KEYS } from '@/shared/lib/storage';

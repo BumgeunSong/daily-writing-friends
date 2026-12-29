@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { renderCommentContentHtml } from './contentUtils';
 import { linkifyElement, toSafeHref } from './linkifyElement';
