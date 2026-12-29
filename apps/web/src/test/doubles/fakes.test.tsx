@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { Toaster } from '@/shared/ui/sonner';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fakeClock,
   fakeConsole,
@@ -231,14 +231,14 @@ describe('fakeWindowScroll', () => {
   const scroll = fakeWindowScroll();
 
   it('스크롤 요청이 없으면 위치가 없다', () => {
-    expect(scroll.requestedTop()).toBeUndefined();
+    expect(scroll.requested()).toBeUndefined();
   });
 
-  it('옵션 객체와 좌표 쌍 요청의 세로 위치를 관찰한다', () => {
+  it('옵션 객체와 좌표 쌍 요청의 세로 위치와 동작 방식을 관찰한다', () => {
     window.scrollTo({ top: 240, behavior: 'instant' });
-    expect(scroll.requestedTop()).toBe(240);
+    expect(scroll.requested()).toEqual({ top: 240, behavior: 'instant' });
     window.scrollTo(0, 80);
-    expect(scroll.requestedTop()).toBe(80);
+    expect(scroll.requested()).toEqual({ top: 80 });
   });
 });
 
@@ -273,6 +273,17 @@ describe('fakeImageLoader', () => {
   });
 
   it('createImageBitmap이 없는 브라우저를 대신한다', () => {
+    expect(window.createImageBitmap).toBeUndefined();
+  });
+});
+
+describe('fakeImageLoader가 덮는 createImageBitmap', () => {
+  beforeEach(() => {
+    vi.stubGlobal('createImageBitmap', () => Promise.resolve({}));
+  });
+  fakeImageLoader({ width: 1, height: 1 });
+
+  it('이미 있던 createImageBitmap도 없는 브라우저로 만든다', () => {
     expect(window.createImageBitmap).toBeUndefined();
   });
 });

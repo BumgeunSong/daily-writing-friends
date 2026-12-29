@@ -26,7 +26,7 @@ describe('useRouteScrollRestoration', () => {
     window.sessionStorage.setItem('route-scroll:board-29', '240');
     renderHook(() => useRouteScrollRestoration('board-29'));
 
-    expect(scroll.requestedTop()).toBe(240);
+    expect(scroll.requested()).toEqual({ top: 240, behavior: 'instant' });
   });
 
   it('PUSH 진입은 기본으로 복원하지 않는다', () => {
@@ -34,7 +34,7 @@ describe('useRouteScrollRestoration', () => {
     window.sessionStorage.setItem('route-scroll:board-29', '240');
     renderHook(() => useRouteScrollRestoration('board-29'));
 
-    expect(scroll.requestedTop()).toBeUndefined();
+    expect(scroll.requested()).toBeUndefined();
   });
 
   it('restoreOnMount가 true면 PUSH 진입에서도 복원한다', () => {
@@ -42,6 +42,6 @@ describe('useRouteScrollRestoration', () => {
     window.sessionStorage.setItem('route-scroll:board-29', '240');
     renderHook(() => useRouteScrollRestoration('board-29', { restoreOnMount: true }));
 
-    expect(scroll.requestedTop()).toBe(240);
+    expect(scroll.requested()).toEqual({ top: 240, behavior: 'instant' });
   });
 });
