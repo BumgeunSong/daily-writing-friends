@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -147,7 +147,7 @@ describe('MentionableInput — Pattern 4 (form with callback)', () => {
     expect(submit).toBeDisabled();
 
     gate.resolve();
-    await vi.waitFor(() => expect(submit).not.toBeDisabled());
+    await waitFor(() => expect(submit).not.toBeDisabled());
     expect(editorText().trim()).toBe('');
   });
 
@@ -187,7 +187,7 @@ describe('MentionableInput — Pattern 4 (form with callback)', () => {
 
     gate.reject(new Error('network down'));
 
-    await vi.waitFor(() => expect(submit).not.toBeDisabled());
+    await waitFor(() => expect(submit).not.toBeDisabled());
     expect(editorText()).toContain('실패해도 입력은 남아야');
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });

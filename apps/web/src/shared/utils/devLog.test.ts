@@ -1,16 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { fakeClock } from '@/test/doubles';
 import { buildLogEntry } from './devLog';
 import type { DevLogOptions } from './devLog';
 
 describe('buildLogEntry', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2024-01-15T10:30:00.000Z'));
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+  fakeClock({ now: '2024-01-15T10:30:00.000Z' });
 
   it('creates structured entry with required fields', () => {
     const options: DevLogOptions = {

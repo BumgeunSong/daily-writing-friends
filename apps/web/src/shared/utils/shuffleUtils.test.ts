@@ -1,20 +1,15 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { fakeClock } from '@/test/doubles';
 import { getHourBasedSeed, seededRandom, shuffleArray } from './shuffleUtils';
 
 describe('shuffleUtils', () => {
   describe('getHourBasedSeed', () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-
-    afterEach(() => {
-      vi.useRealTimers();
-    });
+    const clock = fakeClock({ now: '2025-01-01T00:00:00' });
 
     it('should generate seed based on date and hour', () => {
       // January 15, 2025 at 14:30
       const testDate = new Date(2025, 0, 15, 14, 30, 0);
-      vi.setSystemTime(testDate);
+      clock.jumpTo(testDate);
 
       const seed = getHourBasedSeed();
 
@@ -26,10 +21,10 @@ describe('shuffleUtils', () => {
       const date1 = new Date(2025, 0, 15, 10, 0, 0);
       const date2 = new Date(2025, 0, 15, 11, 0, 0);
 
-      vi.setSystemTime(date1);
+      clock.jumpTo(date1);
       const seed1 = getHourBasedSeed();
 
-      vi.setSystemTime(date2);
+      clock.jumpTo(date2);
       const seed2 = getHourBasedSeed();
 
       expect(seed1).not.toBe(seed2);
@@ -39,10 +34,10 @@ describe('shuffleUtils', () => {
       const date1 = new Date(2025, 0, 15, 14, 0, 0);
       const date2 = new Date(2025, 0, 15, 14, 59, 59);
 
-      vi.setSystemTime(date1);
+      clock.jumpTo(date1);
       const seed1 = getHourBasedSeed();
 
-      vi.setSystemTime(date2);
+      clock.jumpTo(date2);
       const seed2 = getHourBasedSeed();
 
       expect(seed1).toBe(seed2);
@@ -52,10 +47,10 @@ describe('shuffleUtils', () => {
       const date1 = new Date(2025, 0, 15, 14, 0, 0);
       const date2 = new Date(2025, 0, 16, 14, 0, 0);
 
-      vi.setSystemTime(date1);
+      clock.jumpTo(date1);
       const seed1 = getHourBasedSeed();
 
-      vi.setSystemTime(date2);
+      clock.jumpTo(date2);
       const seed2 = getHourBasedSeed();
 
       expect(seed1).not.toBe(seed2);
@@ -65,10 +60,10 @@ describe('shuffleUtils', () => {
       const date1 = new Date(2025, 0, 15, 14, 0, 0);
       const date2 = new Date(2025, 1, 15, 14, 0, 0);
 
-      vi.setSystemTime(date1);
+      clock.jumpTo(date1);
       const seed1 = getHourBasedSeed();
 
-      vi.setSystemTime(date2);
+      clock.jumpTo(date2);
       const seed2 = getHourBasedSeed();
 
       expect(seed1).not.toBe(seed2);

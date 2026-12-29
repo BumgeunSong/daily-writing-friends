@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,7 +70,7 @@ describe('Replies — submit failure handling', () => {
 
     await user.click(screen.getByText('drive-submit'));
 
-    await vi.waitFor(() => expect(submitOutcome).toHaveBeenCalledWith('rejected'));
+    await waitFor(() => expect(submitOutcome).toHaveBeenCalledWith('rejected'));
     expect(toastError).toHaveBeenCalled();
   });
 
@@ -80,7 +80,7 @@ describe('Replies — submit failure handling', () => {
 
     await user.click(screen.getByText('drive-submit'));
 
-    await vi.waitFor(() => expect(submitOutcome).toHaveBeenCalledWith('resolved'));
+    await waitFor(() => expect(submitOutcome).toHaveBeenCalledWith('resolved'));
     expect(toastError).not.toHaveBeenCalled();
   });
 });
