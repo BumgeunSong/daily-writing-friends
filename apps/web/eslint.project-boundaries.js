@@ -97,8 +97,8 @@ export const PROJECT_BOUNDARY_CONFIGS = [
           },
           {
             // Route params are a string | undefined runtime boundary; the chokepoint
-            // owns the react-router-dom dependency and offers useRequiredParams.
-            name: 'react-router-dom',
+            // owns the react-router dependency and offers useRequiredParams.
+            name: 'react-router',
             importNames: ['useParams', 'useSearchParams'],
             message:
               'URL 파라미터 접근(useParams/useSearchParams)은 @/shared/navigation 초크포인트를 통해 가져오세요. 필수 파라미터는 useRequiredParams로 받을 수 있습니다.',

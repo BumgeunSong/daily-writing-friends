@@ -1,5 +1,5 @@
 import './index.css';
-import { RouterProvider } from 'react-router-dom';
+import { RouterProvider } from 'react-router/dom';
 import { BottomTabHandlerProvider } from '@/shared/contexts/BottomTabHandlerContext';
 import { NavigationProvider } from '@/shared/contexts/NavigationContext';
 import { router } from './router';

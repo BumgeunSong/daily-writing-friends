@@ -1,4 +1,4 @@
-import type { useNavigation } from 'react-router-dom';
+import type { useNavigation } from 'react-router';
 
 /**
  * Show-delay before painting the navigation progress bar.
@@ -7,7 +7,7 @@ import type { useNavigation } from 'react-router-dom';
 export const NAV_PROGRESS_SHOW_DELAY_MS = 150;
 
 /**
- * Derived from react-router-dom's actual `useNavigation()` return type so this
+ * Derived from react-router's actual `useNavigation()` return type so this
  * union stays in lock-step with the library — if a future RR release adds a
  * state, TypeScript will surface it here rather than letting it drift silently.
  */

@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/react';
-import type { LoaderFunctionArgs } from 'react-router-dom';
+import type { LoaderFunctionArgs } from 'react-router';
 import {
   buildAccessDenialResponse,
   checkBoardAccess,

@@ -6,7 +6,7 @@ import {
   matchRoutes,
   useLocation,
   useNavigationType,
-} from 'react-router-dom';
+} from 'react-router';
 import { isIndexedDbConnectionError } from '@/shared/lib/queryErrorTracking';
 
 // Configuration constants
@@ -91,6 +91,22 @@ export const isSentryEnabled = (env: { DEV: boolean; VITE_SENTRY_DISABLED?: stri
   !env.DEV && env.VITE_SENTRY_DISABLED !== 'true';
 
 /**
+ * 페이지로드와 내비게이션 트랜잭션 이름을 라우트 패턴(예: /board/:boardId)으로 남기는 통합.
+ */
+export const createRouterTracingIntegration = () =>
+  Sentry.reactRouterV7BrowserTracingIntegration({
+    useEffect,
+    useLocation,
+    useNavigationType,
+    createRoutesFromChildren,
+    matchRoutes,
+    // Web Vitals (LCP/FCP/CLS) are captured by PerformanceObserver,
+    // so fetch/XHR span instrumentation stays off to avoid critical-path cost.
+    traceFetch: false,
+    traceXHR: false,
+  });
+
+/**
  * Initialize Sentry with comprehensive error tracking configuration
  */
 export const initSentry = (): void => {
@@ -102,17 +118,7 @@ export const initSentry = (): void => {
     release: import.meta.env.VITE_SENTRY_RELEASE || undefined,
     sendDefaultPii: true,
     integrations: [
-      Sentry.reactRouterV6BrowserTracingIntegration({
-        useEffect,
-        useLocation,
-        useNavigationType,
-        createRoutesFromChildren,
-        matchRoutes,
-        // Web Vitals (LCP/FCP/CLS) are captured by PerformanceObserver,
-        // so fetch/XHR span instrumentation stays off to avoid critical-path cost.
-        traceFetch: false,
-        traceXHR: false,
-      }),
+      createRouterTracingIntegration(),
     ],
     tracesSampleRate: SENTRY_CONFIG.TRACE_SAMPLE_RATE,
     tracePropagationTargets: [
@@ -184,5 +190,11 @@ export const setSentryTags = (tags: Record<string, string>) => {
   Sentry.setTags(tags);
 };
 
-export const sentryCreateBrowserRouter = Sentry.wrapCreateBrowserRouterV6(createBrowserRouter);
+/**
+ * 통합이 만들어진 뒤에야 래퍼가 동작하므로, 래핑은 호출 시점까지 미룬다.
+ * 모듈 로드 시점에 감싸면 initSentry 전이라 래퍼가 원본 함수를 그대로 돌려준다.
+ * 페이지로드 이름도 router 생성 시점에 바뀌므로 main이 instrument를 router보다 먼저 import한다.
+ */
+export const sentryCreateBrowserRouter: typeof createBrowserRouter = (routes, opts) =>
+  Sentry.wrapCreateBrowserRouterV7(createBrowserRouter)(routes, opts);
 

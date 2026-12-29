@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { ChevronDown } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link } from "react-router"
 import { fetchBoardTitle } from "@/board/utils/boardUtils"
 import StatusMessage from "@/shared/components/StatusMessage"
 import type React from "react"

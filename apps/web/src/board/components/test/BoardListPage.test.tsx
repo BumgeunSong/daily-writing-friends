@@ -29,13 +29,13 @@ vi.mock('@sentry/react', () => ({
   withScope: vi.fn((cb: (scope: Record<string, unknown>) => void) => cb({ setContext: vi.fn(), setFingerprint: vi.fn() })),
   addBreadcrumb: vi.fn(),
   startSpan: vi.fn((_ctx: unknown, cb: () => unknown) => cb()),
-  wrapCreateBrowserRouterV6: vi.fn((createRouter: unknown) => createRouter),
-  reactRouterV6BrowserTracingIntegration: vi.fn(),
+  wrapCreateBrowserRouterV7: vi.fn((createRouter: unknown) => createRouter),
+  reactRouterV7BrowserTracingIntegration: vi.fn(),
 }));
 
-// react-router-dom: Link만 mock, 나머지는 실제 모듈 사용
-vi.mock('react-router-dom', async () => {
-  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+// react-router: Link만 mock, 나머지는 실제 모듈 사용
+vi.mock('react-router', async () => {
+  const actual = await vi.importActual<typeof import('react-router')>('react-router');
   return {
     ...actual,
     Link: ({ children, ...props }: { children: React.ReactNode }) => <a {...props}>{children}</a>,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigation as useRouterNavigation } from 'react-router-dom';
+import { useNavigation as useRouterNavigation } from 'react-router';
 import {
   NAV_PROGRESS_SHOW_DELAY_MS,
   shouldShowProgressBar,

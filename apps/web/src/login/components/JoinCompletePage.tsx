@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { useLocation } from "react-router-dom"
+import { useLocation } from "react-router"
 import { useAuth } from "@/shared/hooks/useAuth"
 import { readLocationState } from "@/shared/navigation"
 import { OpenchatJoinScreen } from "@/user/components/OpenchatJoinScreen"

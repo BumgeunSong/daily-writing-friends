@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from 'react-router-dom';
+import type { LoaderFunctionArgs } from 'react-router';
 import { fetchRecentPosts } from '@/post/external/post.api';
 import { getCurrentUser } from '@/shared/utils/authUtils';
 import { getBlockedByUsers } from '@/user/external/user.api';
