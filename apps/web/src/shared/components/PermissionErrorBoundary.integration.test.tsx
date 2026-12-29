@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS, storage } from '@/shared/lib/storage';
 import { createTestQueryClient } from '@/test/utils/withProviders';
@@ -19,23 +19,22 @@ const BOARD_LIST_CONTENT = '내 게시판 목록';
  * access-denial Response, and PermissionErrorBoundary as its errorElement.
  */
 function renderDeniedBoardRoute(status: number) {
-  const router = createMemoryRouter(
-    [
-      {
-        path: '/board/:boardId',
-        loader: () => {
-          throw new Response('Access denied - insufficient board permissions', { status });
-        },
-        element: <div>{BOARD_CONTENT}</div>,
-        errorElement: <PermissionErrorBoundary />,
-      },
-      { path: '/boards', element: <div>{BOARD_LIST_CONTENT}</div> },
-    ],
-    { initialEntries: ['/board/previous-cohort'] },
-  );
   return render(
     <QueryClientProvider client={createTestQueryClient()}>
-      <RouterProvider router={router} />
+      {inRoutesStub(
+        [
+          {
+            path: '/board/:boardId',
+            loader: () => {
+              throw new Response('Access denied - insufficient board permissions', { status });
+            },
+            Component: () => <div>{BOARD_CONTENT}</div>,
+            ErrorBoundary: PermissionErrorBoundary,
+          },
+          { path: '/boards', Component: () => <div>{BOARD_LIST_CONTENT}</div> },
+        ],
+        { initialEntries: ['/board/previous-cohort'] },
+      )}
     </QueryClientProvider>,
   );
 }
