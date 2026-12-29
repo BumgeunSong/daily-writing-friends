@@ -8,6 +8,8 @@ export interface FakeStorageScenario {
   readonly set?: 'run' | 'throw';
   /** removeItem을 호출했을 때 저장소가 던지는 실패를 선언한다. */
   readonly remove?: 'run' | 'throw';
+  /** clear를 호출했을 때 저장소가 던지는 실패를 선언한다. 키와 무관하다. */
+  readonly clear?: 'run' | 'throw';
   /** 실패를 낼 키 목록. 생략하면 모든 키에서 실패한다. */
   readonly keys?: readonly string[];
 }
@@ -55,6 +57,13 @@ export function fakeStorage(scenario: FakeStorageScenario = {}): void {
           ) {
             if (shouldFail(key)) throw new Error('storage set failed');
             original.setItem(this, key, value);
+          }),
+        );
+      }
+      if (scenario.clear === 'throw') {
+        spies.push(
+          vi.spyOn(Storage.prototype, 'clear').mockImplementation(() => {
+            throw new Error('storage clear failed');
           }),
         );
       }

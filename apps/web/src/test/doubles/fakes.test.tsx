@@ -4,11 +4,16 @@ import { Toaster } from '@/shared/ui/sonner';
 import { describe, expect, it } from 'vitest';
 import {
   fakeClock,
+  fakeConsole,
   fakeEnv,
+  fakeImageLoader,
   fakeIntersectionObserver,
+  fakeRandom,
+  fakeResizeObserver,
   fakeStorage,
   fakeUserAgent,
   fakeViewport,
+  fakeWindowScroll,
   respondOnlyTo,
 } from '.';
 
@@ -167,6 +172,137 @@ describe('fakeIntersectionObserver', () => {
     other.disconnect();
     observer.enter(target);
     expect(seen).toBe(true);
+  });
+});
+
+describe('fakeResizeObserver', () => {
+  const observer = fakeResizeObserver();
+
+  it('관찰 중인 대상의 크기 변화를 구동한다', () => {
+    const target = document.createElement('div');
+    const sizes: number[] = [];
+    new ResizeObserver((entries) => {
+      sizes.push(entries[0].contentRect.width);
+    }).observe(target);
+    observer.resize(target, { width: 320, height: 40 });
+    observer.resize(target, { width: 480, height: 40 });
+    expect(sizes).toEqual([320, 480]);
+  });
+
+  it('관찰하지 않는 대상은 던진다', () => {
+    expect(() => observer.resize(document.createElement('div'), { width: 1, height: 1 })).toThrow();
+  });
+
+  it('disconnect한 observer는 더 이상 구동하지 않는다', () => {
+    const target = document.createElement('div');
+    let seen = false;
+    const resizeObserver = new ResizeObserver(() => {
+      seen = true;
+    });
+    resizeObserver.observe(target);
+    resizeObserver.disconnect();
+    expect(() => observer.resize(target, { width: 1, height: 1 })).toThrow();
+    expect(seen).toBe(false);
+  });
+});
+
+describe('fakeRandom', () => {
+  const random = fakeRandom({ value: 0.25 });
+
+  it('선언한 값을 돌려주고 returns로 바꾼다', () => {
+    expect(Math.random()).toBe(0.25);
+    random.returns(0.75);
+    expect(Math.random()).toBe(0.75);
+  });
+
+  it('앞 테스트에서 바꾼 값은 다음 테스트에 새지 않는다', () => {
+    expect(Math.random()).toBe(0.25);
+  });
+});
+
+describe('fakeRandom 선언 밖', () => {
+  it('선언한 describe가 끝나면 실제 난수로 돌아온다', () => {
+    const draws = new Set(Array.from({ length: 20 }, () => Math.random()));
+    expect(draws.size).toBeGreaterThan(1);
+  });
+});
+
+describe('fakeWindowScroll', () => {
+  const scroll = fakeWindowScroll();
+
+  it('스크롤 요청이 없으면 위치가 없다', () => {
+    expect(scroll.requestedTop()).toBeUndefined();
+  });
+
+  it('옵션 객체와 좌표 쌍 요청의 세로 위치를 관찰한다', () => {
+    window.scrollTo({ top: 240, behavior: 'instant' });
+    expect(scroll.requestedTop()).toBe(240);
+    window.scrollTo(0, 80);
+    expect(scroll.requestedTop()).toBe(80);
+  });
+});
+
+describe('fakeConsole', () => {
+  const warning = fakeConsole({ silence: 'warn' });
+
+  it('출력이 없으면 출력 여부가 거짓이다', () => {
+    expect(warning.emitted()).toBe(false);
+  });
+
+  it('침묵시킨 수준의 출력이 있으면 출력 여부가 참이다', () => {
+    console.warn('경고');
+    expect(warning.emitted()).toBe(true);
+  });
+
+  it('앞 테스트의 출력 여부는 다음 테스트에 새지 않는다', () => {
+    expect(warning.emitted()).toBe(false);
+  });
+});
+
+describe('fakeImageLoader', () => {
+  fakeImageLoader({ width: 640, height: 480 });
+
+  it('불러온 이미지는 선언한 크기를 갖는다', async () => {
+    const image = new Image();
+    const loaded = new Promise<void>((resolve) => {
+      image.onload = () => resolve();
+    });
+    image.src = 'blob:test';
+    await loaded;
+    expect([image.width, image.height]).toEqual([640, 480]);
+  });
+
+  it('createImageBitmap이 없는 브라우저를 대신한다', () => {
+    expect(window.createImageBitmap).toBeUndefined();
+  });
+});
+
+describe('fakeImageLoader 읽기 실패', () => {
+  fakeImageLoader({ width: 1, height: 1, fileReader: 'error' });
+
+  it('FileReader가 읽기 실패를 알린다', async () => {
+    const reader = new FileReader();
+    const failed = new Promise<void>((resolve) => {
+      reader.onerror = () => resolve();
+    });
+    reader.readAsDataURL(new Blob(['x']));
+    await expect(failed).resolves.toBeUndefined();
+  });
+});
+
+describe('fakeStorage clear', () => {
+  fakeStorage({ clear: 'throw' });
+
+  it('선언하면 clear가 던진다', () => {
+    expect(() => window.localStorage.clear()).toThrow('storage clear failed');
+  });
+});
+
+describe('fakeViewport matchMedia 미지원', () => {
+  fakeViewport({ matchMedia: 'unsupported' });
+
+  it('matchMedia가 없다', () => {
+    expect(window.matchMedia).toBeUndefined();
   });
 });
 

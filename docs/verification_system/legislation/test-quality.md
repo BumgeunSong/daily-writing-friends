@@ -262,6 +262,11 @@
   - 시간은 `fakeClock`으로 다룬다. 시작 시각을 반드시 선언하고, 시나리오는 `advance`(타이머를 실행하며 앞으로)와 `jumpTo`(타이머 없이 시각만 이동)로 움직인다. 실제 비동기 대기와 함께 시각만 고정할 때는 `only: 'Date'`를 선언한다.
   - 조건을 기다릴 때는 `vi.waitFor`가 아니라 testing-library의 `waitFor`와 `findBy*`를 쓴다.
   - 시간에 기대는 콜백은 spy로 세지 않는다. 콜백이 바꾼 화면 상태를 단언한다.
+  - 브라우저 API 대역은 대신하는 대상의 상태를 선언하고 결과만 관찰한다.
+    - 관찰자는 `fakeResizeObserver`와 `fakeIntersectionObserver`로 구동한다(`resize`, `enter`, `leave`). 구동할 필요가 없으면 setup이 깔아 둔 기본 관찰자를 쓴다.
+    - 무작위는 `fakeRandom`, 스크롤 요청은 `fakeWindowScroll`(요청된 위치를 값으로 읽는다), 이미지 불러오기는 `fakeImageLoader`, 환경 변수는 `fakeEnv`, 저장소 실패는 `fakeStorage`, `matchMedia`는 `fakeViewport`다.
+    - 기대한 경고나 에러 출력은 `fakeConsole`로 침묵시키고 출력 여부만 본다. 출력 내용과 횟수는 단언하지 않는다.
+  - `new`로 만들어지는 전역(관찰자, 생성자)의 대역은 화살표 함수 mock이 아니라 클래스로 만든다. 화살표 함수는 `new`로 부를 수 없어서 러너 버전이 오르면 `is not a constructor`로 깨진다.
   - 쿼리나 호출 문자열마다 응답을 적지 않는다. 대신하는 대상의 상태를 선언하면 구현의 문자열이 바뀌어도 테스트가 깨지지 않는다.
 - 이유: raw `vi`는 호출 방식과 인자를 단언하게 만들어 테스트가 구현에 묶인다. 동작이 같아도 구현을 바꾸면 깨지고, 그 수리가 변경 비용이 된다.
 - 이유: 서버를 `vi`로 대신하면 우리가 상상한 응답이 굳는다. msw는 요청 경계에서 응답하므로 요청 모양이 어긋나면 테스트가 먼저 알려 준다.
