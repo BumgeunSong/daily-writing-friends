@@ -24,6 +24,9 @@ tests/
 1. 로컬 Supabase를 띄운다: `supabase start`. 마이그레이션이 모두 적용되어 있어야 한다.
 2. 의존성을 설치한다: `pnpm install`. 브라우저가 없으면 `pnpm exec playwright install chromium`.
 3. dev 서버는 Playwright가 띄운다(`webServer`). 기본 포트는 `5174`이고 `E2E_PORT`로 바꾼다.
+4. `.env.local`은 필요 없다. Supabase 값과 가짜 `VITE_FIREBASE_*`를 `playwright.config.ts`의 `webServer.env`가 주입한다. CI도 같다.
+
+로컬에서는 `reuseExistingServer`가 true다. 같은 포트에 dev 서버가 이미 떠 있으면 Playwright가 그 서버를 재사용하고 `webServer.env` 주입값은 무시된다. worktree마다 `E2E_PORT`를 다르게 지정해 남의 서버를 재사용하지 않게 한다.
 
 `global-setup.ts`가 `http://127.0.0.1:54321/auth/v1/health`로 Supabase를 확인하고 아래 두 스크립트로 시드한다. Supabase가 꺼져 있으면 실패한다.
 
