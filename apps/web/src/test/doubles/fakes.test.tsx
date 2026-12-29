@@ -10,6 +10,7 @@ import {
   fakeIntersectionObserver,
   fakeRandom,
   fakeResizeObserver,
+  fakeScrollIntoView,
   fakeStorage,
   fakeUserAgent,
   fakeViewport,
@@ -172,6 +173,40 @@ describe('fakeIntersectionObserver', () => {
     other.disconnect();
     observer.enter(target);
     expect(seen).toBe(true);
+  });
+});
+
+describe('fakeIntersectionObserver 전체 구동', () => {
+  const observer = fakeIntersectionObserver();
+
+  it('관찰 중인 모든 대상의 들어오고 나감을 한꺼번에 구동한다', () => {
+    const states: boolean[] = [];
+    const watcher = new IntersectionObserver((entries) => {
+      states.push(entries[0].isIntersecting);
+    });
+    watcher.observe(document.createElement('div'));
+    watcher.observe(document.createElement('div'));
+    observer.enterAll();
+    observer.leaveAll();
+    expect(states).toEqual([true, true, false, false]);
+  });
+
+  it('관찰 중인 대상이 없으면 던진다', () => {
+    expect(() => observer.enterAll()).toThrow();
+  });
+});
+
+describe('fakeScrollIntoView', () => {
+  const scroll = fakeScrollIntoView();
+
+  it('스크롤 요청이 없으면 요청이 없다', () => {
+    expect(scroll.requested()).toBeUndefined();
+  });
+
+  it('요청받은 요소와 옵션을 관찰한다', () => {
+    const target = document.createElement('div');
+    target.scrollIntoView({ block: 'center' });
+    expect(scroll.requested()).toEqual({ target, options: { block: 'center' } });
   });
 });
 
