@@ -1,5 +1,5 @@
 import { Edit, Trash2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type { Post } from '@/post/model/Post';
 import { userProfilePath } from '@/shared/constants/routes';
 import { Button } from '@/shared/ui/button';

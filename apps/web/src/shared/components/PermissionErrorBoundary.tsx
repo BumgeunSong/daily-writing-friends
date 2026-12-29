@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
 import React from 'react';
-import { useRouteError, isRouteErrorResponse } from 'react-router-dom';
+import { useRouteError, isRouteErrorResponse } from 'react-router';
 
 import { userBoardsQueryKey } from '@/shared/lib/userBoardsQueryKey';
 import { useAuth } from '@/shared/hooks/useAuth';

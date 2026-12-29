@@ -1,4 +1,4 @@
-import { redirect } from 'react-router-dom';
+import { redirect } from 'react-router';
 import { ROUTES } from '@/shared/constants/routes';
 import { SupabaseNetworkError } from '@/shared/external/supabaseClient';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';

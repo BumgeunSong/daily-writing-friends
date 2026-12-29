@@ -33,9 +33,9 @@ vi.mock('@sentry/react', () => ({
   reactRouterV6BrowserTracingIntegration: vi.fn(),
 }));
 
-// react-router-dom: Link만 mock, 나머지는 실제 모듈 사용
-vi.mock('react-router-dom', async () => {
-  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+// react-router: Link만 mock, 나머지는 실제 모듈 사용
+vi.mock('react-router', async () => {
+  const actual = await vi.importActual<typeof import('react-router')>('react-router');
   return {
     ...actual,
     Link: ({ children, ...props }: { children: React.ReactNode }) => <a {...props}>{children}</a>,

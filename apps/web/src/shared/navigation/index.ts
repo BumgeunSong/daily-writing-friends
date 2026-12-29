@@ -3,7 +3,7 @@
  * this module with expo-router shims of the same shape — call sites unchanged.
  *
  * Router infrastructure (RouterProvider, loaders, Outlet, etc.) intentionally
- * stays imported directly from react-router-dom; it's web-specific glue the
+ * stays imported directly from react-router; it's web-specific glue the
  * RN app rewrites entirely.
  */
 export {
@@ -13,7 +13,7 @@ export {
   useSearchParams,
   Link,
   Navigate,
-} from 'react-router-dom';
+} from 'react-router';
 
 export type {
   LinkProps,
@@ -21,7 +21,7 @@ export type {
   Params,
   NavigateFunction,
   NavigateOptions,
-} from 'react-router-dom';
+} from 'react-router';
 
 /** Read required route params, narrowing `string | undefined` to `string` or null (see useRequiredParams). */
 export { useRequiredParams } from './useRequiredParams';

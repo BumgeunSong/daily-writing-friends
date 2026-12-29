@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { redirect, useMatches, type LoaderFunctionArgs } from 'react-router-dom';
+import { redirect, useMatches, type LoaderFunctionArgs } from 'react-router';
 import type { Toaster as ToasterComponent } from '@/shared/ui/sonner';
 import { sentryCreateBrowserRouter } from '@/sentry';
 import './index.css';

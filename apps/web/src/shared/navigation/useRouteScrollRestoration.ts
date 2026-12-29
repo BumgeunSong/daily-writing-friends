@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import { useNavigationType } from 'react-router-dom';
+import { useNavigationType } from 'react-router';
 
 const SCROLL_STORAGE_PREFIX = 'route-scroll:';
 
