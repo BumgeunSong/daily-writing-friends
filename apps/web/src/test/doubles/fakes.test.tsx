@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { Toaster } from '@/shared/ui/sonner';
 import { describe, expect, it } from 'vitest';
@@ -51,6 +51,29 @@ describe('fakeClock', () => {
     expect(fired).toBe(false);
     clock.advance(1000);
     expect(fired).toBe(true);
+  });
+
+  it('jumpTo는 시각만 옮기고 예약된 타이머는 실행하지 않는다', () => {
+    let fired = false;
+    setTimeout(() => {
+      fired = true;
+    }, 1000);
+    clock.jumpTo('2026-03-01T09:00:00Z');
+    expect(clock.now().toISOString()).toBe('2026-03-01T09:00:00.000Z');
+    expect(fired).toBe(false);
+  });
+});
+
+describe('fakeClock Date만 고정', () => {
+  fakeClock({ now: '2026-01-01T00:00:00Z', only: 'Date' });
+
+  it('시각은 고정되고 타이머는 실제로 흐른다', async () => {
+    let fired = false;
+    setTimeout(() => {
+      fired = true;
+    }, 5);
+    await waitFor(() => expect(fired).toBe(true));
+    expect(new Date().toISOString()).toBe('2026-01-01T00:00:00.000Z');
   });
 });
 
