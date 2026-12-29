@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   ROUTE_PRELOAD_RULES,
   buildRoutePreloadMap,
@@ -30,6 +30,7 @@ const joinRule: RoutePreloadRule = {
   sources: ['/login/components/JoinIntroPage.tsx'],
 };
 
+const ignoreWarning = () => undefined;
 const byLocale = (a: string, b: string) => a.localeCompare(b);
 
 describe('buildRoutePreloadMap', () => {
@@ -44,7 +45,7 @@ describe('buildRoutePreloadMap', () => {
       chunk('assets/dep-b.js'),
     );
 
-    const [entry] = buildRoutePreloadMap(bundle, [joinRule], vi.fn());
+    const [entry] = buildRoutePreloadMap(bundle, [joinRule], ignoreWarning);
 
     expect(entry.pattern).toBe(joinRule.pattern);
     expect(entry.files.sort(byLocale)).toEqual(['assets/dep-a.js', 'assets/dep-b.js', 'assets/join.js']);
@@ -61,7 +62,7 @@ describe('buildRoutePreloadMap', () => {
       chunk('assets/dep-a.js'),
     );
 
-    const [entry] = buildRoutePreloadMap(bundle, [joinRule], vi.fn());
+    const [entry] = buildRoutePreloadMap(bundle, [joinRule], ignoreWarning);
 
     expect(entry.files.sort(byLocale)).toEqual(['assets/dep-a.js', 'assets/join.js']);
   });
@@ -75,7 +76,7 @@ describe('buildRoutePreloadMap', () => {
       chunk('assets/a.js', { imports: ['assets/join.js'] }),
     );
 
-    const [entry] = buildRoutePreloadMap(bundle, [joinRule], vi.fn());
+    const [entry] = buildRoutePreloadMap(bundle, [joinRule], ignoreWarning);
 
     expect(entry.files.sort(byLocale)).toEqual(['assets/a.js', 'assets/join.js']);
   });
@@ -90,12 +91,13 @@ describe('buildRoutePreloadMap', () => {
       pattern: '^/login/?$',
       sources: ['/login/components/LoginPage.tsx'],
     };
-    const warn = vi.fn();
+    const warnings: string[] = [];
 
-    const entries = buildRoutePreloadMap(bundle, [joinRule, loginRule], warn);
+    const entries = buildRoutePreloadMap(bundle, [joinRule, loginRule], (message) => warnings.push(message));
 
     expect(entries.map((e) => e.pattern)).toEqual([loginRule.pattern]);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('JoinIntroPage'));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('JoinIntroPage');
   });
 });
 
