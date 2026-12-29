@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createRouterStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAnalytics } from '@/shared/lib/analytics';
 import { useNavigate } from '@/shared/navigation';
@@ -31,24 +31,24 @@ function ChangeSearchButton() {
 
 function renderPreview(entry: string) {
   const { Wrapper } = withProviders();
+  const Stub = createRouterStub(
+    [
+      {
+        path: '/preview',
+        Component: () => (
+          <>
+            <PreviewBoardPage />
+            <ChangeSearchButton />
+          </>
+        ),
+      },
+      { path: '/join', Component: () => <div>join-sentinel</div> },
+    ],
+    { Wrapper },
+  );
   const buildTree = () => (
     <StrictMode>
-      <MemoryRouter initialEntries={[entry]}>
-        <Wrapper>
-          <Routes>
-            <Route
-              path='/preview'
-              element={
-                <>
-                  <PreviewBoardPage />
-                  <ChangeSearchButton />
-                </>
-              }
-            />
-            <Route path='/join' element={<div>join-sentinel</div>} />
-          </Routes>
-        </Wrapper>
-      </MemoryRouter>
+      <Stub initialEntries={[entry]} />
     </StrictMode>
   );
   const rendered = render(buildTree());

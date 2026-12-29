@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import PreviewPostDetailPage from './PreviewPostDetailPage';
@@ -32,7 +32,7 @@ vi.mock('@/shared/hooks/useAuth', async () => {
 });
 
 /**
- * Mounts the detail page at the given entry under a MemoryRouter so that an
+ * Mounts the detail page at the given entry under a route stub so that an
  * in-render `navigate('/preview', { replace: true })` resolves to a defined
  * route. The `/preview` destination renders a sentinel rather than the full
  * board, keeping the redirect assertion focused. The router wraps `Wrapper`
@@ -42,14 +42,10 @@ vi.mock('@/shared/hooks/useAuth', async () => {
 function renderDetailAt(entry: string) {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={[entry]}>
-      <Wrapper>
-        <Routes>
-          <Route path="/preview" element={<div>preview-board-sentinel</div>} />
-          <Route path="/preview/post/:previewPostId" element={<PreviewPostDetailPage />} />
-        </Routes>
-      </Wrapper>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/preview', Component: () => <div>preview-board-sentinel</div> },
+        { path: '/preview/post/:previewPostId', Component: () => <PreviewPostDetailPage /> },
+    ], { initialEntries: [entry], Wrapper }),
   );
 }
 
