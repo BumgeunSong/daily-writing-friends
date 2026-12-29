@@ -1,4 +1,5 @@
 // src/main.tsx
+import './instrument';
 import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -10,10 +11,6 @@ import { recordFirstVisitCampaign } from '@/shared/lib/joinFunnelAnalytics';
 import { queryClient } from '@/shared/lib/queryClient';
 import { registerChunkReloadHandler } from '@/shared/utils/registerChunkReloadHandler';
 import { router } from './router';
-import { initSentry } from './sentry';
-
-// Initialize Sentry first
-initSentry();
 
 void initAnalytics();
 recordFirstVisitCampaign(window.location.search);

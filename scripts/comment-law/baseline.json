@@ -92,7 +92,7 @@
     "apps/web/src/login/utils/oauthConsent.ts": 3,
     "apps/web/src/login/utils/onboardingDerived.ts": 1,
     "apps/web/src/login/utils/onboardingSubmit.ts": 1,
-    "apps/web/src/main.tsx": 3,
+    "apps/web/src/main.tsx": 2,
     "apps/web/src/notification/components/NotificationsPage.tsx": 11,
     "apps/web/src/notification/hooks/useNotificationActorPrefetch.ts": 1,
     "apps/web/src/notification/hooks/useNotificationRefresh.ts": 2,
