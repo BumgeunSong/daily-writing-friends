@@ -1,7 +1,22 @@
 context platform=ios
-open "http://localhost:${WEB_PORT}/test/editor"
+open "http://localhost:${WEB_PORT}/login"
 wait 5000
-wait 'label="Italic"' 60000
+wait 'label="이메일로 로그인"' 180000
+wait 10000
+press 'role="textfield" label="이메일"'
+wait 2000
+fill 'role="textfield" label="이메일"' "e2e@example.com"
+press 'role=button label="Next"'
+wait 2000
+fill 'label="비밀번호" editable=true' "test1234"
+press 200 120
+wait 1000
+press 'label="이메일로 로그인"'
+wait 'label="Open Writing Options"' 90000
+press 'label="Open Writing Options"'
+wait 'label="Create Normal Post"' 10000
+press 'label="Create Normal Post"'
+wait 'label="Italic"' 90000
 gesture pan 340 748 -300 0 600
 wait 2000
 wait 'label="Insert Image"' 8000
@@ -16,4 +31,10 @@ wait 'role=button label="Done" enabled=true' 5000
 press 'label="Done"'
 wait text "이미지 3장이 업로드되었습니다." 30000
 screenshot ./ios-multi-image-done.png
+press 125 166
+fill 125 166 "모바일 QA 실제 흐름"
+press 'label="글 저장"'
+wait text "다른 글 보러 가기" 60000
+wait 4000
+screenshot ./ios-post-saved.png
 close

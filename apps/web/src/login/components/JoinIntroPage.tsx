@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import ActiveUserProfileList from '@/login/components/ActiveUserProfileList';
 import CohortDetailsCard from '@/login/components/CohortDetailsCard';
 import CountdownSection from '@/login/components/CountdownSection';
@@ -14,14 +15,29 @@ import { useDaysUntilCohortStart } from '@/login/hooks/useDaysUntilCohortStart';
 import { useIsUserInWaitingList } from '@/login/hooks/useIsUserInWaitingList';
 import { useUpcomingBoard } from '@/login/hooks/useUpcomingBoard';
 import NoticeSection from '@/shared/components/NoticeSection';
+import { PrivacyPolicyLink } from '@/shared/components/PrivacyPolicyLink';
 import { useAuth } from '@/shared/hooks/useAuth';
+import { JOIN_VIEW_SOURCES, trackJoinViewed } from '@/shared/lib/joinFunnelAnalytics';
+import { useLocation } from '@/shared/navigation';
 
 export default function JoinIntroPage() {
   // Data hooks
   const { data: upcomingBoard } = useUpcomingBoard();
   const { data: activeUsers } = useActiveUser();
   const { isInWaitingList, isLoading: isCheckingWaitingList } = useIsUserInWaitingList();
-  const { currentUser } = useAuth();
+  const { currentUser, loading } = useAuth();
+  const location = useLocation();
+  const hasTrackedJoinViewed = useRef(false);
+
+  useEffect(() => {
+    if (loading || hasTrackedJoinViewed.current) return;
+    hasTrackedJoinViewed.current = true;
+    trackJoinViewed({
+      source: JOIN_VIEW_SOURCES.JOIN,
+      isLoggedIn: Boolean(currentUser),
+      search: location.search,
+    });
+  }, [loading, currentUser, location.search]);
 
   // Business logic hooks
   const daysRemaining = useDaysUntilCohortStart(upcomingBoard?.firstDay);
@@ -62,6 +78,7 @@ export default function JoinIntroPage() {
           <CohortDetailsCard upcomingBoard={upcomingBoard} />
           <NoticeSection />
         </SectionWrapper>
+        <PrivacyPolicyLink />
       </IntroContentSection>
     </IntroPageLayout>
   );

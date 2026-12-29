@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '@/shared/hooks/useAuth';
 import { queryClient } from '@/shared/lib/queryClient';

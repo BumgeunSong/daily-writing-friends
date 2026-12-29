@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import NewsletterEmailPage from './NewsletterEmailPage';
@@ -44,10 +44,10 @@ function seedReads({ email = 'alice@test.local', status = 'subscribed', pending 
   );
 }
 
-function renderPage() {
+function renderPage(entry = '/settings/newsletter') {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <Wrapper>
         <NewsletterEmailPage />
         <Toaster />
@@ -67,6 +67,22 @@ describe('NewsletterEmailPage', () => {
     expect(screen.getByRole('button', { name: '확인 메일 다시 보내기' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '이메일 변경 취소' })).toBeInTheDocument();
     expect(screen.queryByText(/확인 대기/)).not.toBeInTheDocument();
+  });
+
+  it('?change=email로 열면 이메일 변경 폼이 펼쳐진 채 시작한다', async () => {
+    seedReads();
+    renderPage('/settings/newsletter?change=email');
+
+    expect(await screen.findByRole('textbox', { name: '새로 받을 이메일' }, FIRST_PAINT)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /alice@test\.local/, expanded: true })).toBeInTheDocument();
+  });
+
+  it('쿼리 없이 열면 폼은 닫혀 있다', async () => {
+    seedReads();
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: /alice@test\.local/, expanded: false }, FIRST_PAINT)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: '새로 받을 이메일' })).not.toBeInTheDocument();
   });
 
   it('같은 주소나 잘못된 주소로는 보내기가 눌리지 않는다', async () => {

@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import devLogPlugin from './vite-plugin-dev-log';
+import routePreloadPlugin from './vite-plugin-route-preload';
 import { resolveSentryRelease } from './src/shared/utils/sentryRelease';
 
 /**
@@ -130,7 +131,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         output: {
           manualChunks: {
-            'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+            'react-vendor': ['react', 'react-dom', 'react-router'],
             'firebase-vendor': ['firebase/app'],
             'sentry-vendor': ['@sentry/react'],
             'supabase-vendor': ['@supabase/supabase-js'],
@@ -157,9 +158,19 @@ export default defineConfig(({ mode }) => {
         {
           extends: true,
           test: {
+            name: 'unit-node',
+            environment: 'node',
+            include: ['src/**/*.{test,spec}.{js,ts}'],
+            exclude: ['src/**/*.integration.test.{ts,tsx}'],
+            setupFiles: ['./src/setupTest.ts'],
+          },
+        },
+        {
+          extends: true,
+          test: {
             name: 'unit',
             environment: 'jsdom',
-            include: ['src/**/*.{test,spec}.{js,jsx,ts,tsx}'],
+            include: ['src/**/*.{test,spec}.{jsx,tsx}'],
             exclude: ['src/**/*.integration.test.{ts,tsx}'],
             setupFiles: ['./src/setupTest.ts'],
           },
@@ -192,6 +203,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       devLogPlugin(),
+      routePreloadPlugin(),
       // 프로덕션 빌드에서 __e2e-login.html 제외
       // generateBundle은 public/ 파일을 보지 못하므로 closeBundle에서 직접 삭제
       ...(isProduction

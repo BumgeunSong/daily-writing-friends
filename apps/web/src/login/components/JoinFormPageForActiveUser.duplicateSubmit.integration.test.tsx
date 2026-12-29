@@ -1,9 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { initAnalytics } from '@/shared/lib/analytics';
+import { fakeEnv, fakePosthog } from '@/test/doubles';
 import { supabaseFallthrough } from '@/test/msw/handlers/supabaseFallthrough';
 import { server } from '@/test/msw/server';
 import { withProviders } from '@/test/utils/withProviders';
@@ -11,6 +14,17 @@ import { withProviders } from '@/test/utils/withProviders';
 import JoinFormPageForActiveUser from './JoinFormPageForActiveUser';
 
 const ALICE = { uid: 'alice', email: 'alice@test.local', displayName: 'Alice', photoURL: null };
+
+fakeEnv({
+  PROD: true,
+  VITE_POSTHOG_KEY: 'phc_test_key',
+  VITE_POSTHOG_HOST: 'https://eu.i.posthog.com',
+});
+const posthog = fakePosthog();
+
+beforeEach(async () => {
+  await initAnalytics();
+});
 
 vi.mock('@/shared/hooks/useAuth', async () => {
   const actual = await vi.importActual('@/shared/hooks/useAuth');
@@ -85,18 +99,29 @@ function waitingUsersTable(seed: WaitingRow[]) {
   return rows;
 }
 
-async function submitJoinForm() {
+function formOf(button: HTMLButtonElement): HTMLFormElement {
+  if (!button.form) throw new Error('제출 버튼에 연결된 폼이 없다');
+  return button.form;
+}
+
+function renderJoinForm() {
   const { Wrapper } = withProviders();
   render(
-    <MemoryRouter initialEntries={['/join/form/active-user']}>
-      <Wrapper>
-        <Routes>
-          <Route path="/join/form/active-user" element={<JoinFormPageForActiveUser />} />
-          <Route path="/join/complete" element={<div>신청 완료 화면</div>} />
-        </Routes>
-      </Wrapper>
-    </MemoryRouter>,
+    <StrictMode>
+      <MemoryRouter initialEntries={['/join/form/active-user']}>
+        <Wrapper>
+          <Routes>
+            <Route path="/join/form/active-user" element={<JoinFormPageForActiveUser />} />
+            <Route path="/join/complete" element={<div>신청 완료 화면</div>} />
+          </Routes>
+        </Wrapper>
+      </MemoryRouter>
+    </StrictMode>,
   );
+}
+
+async function submitJoinForm() {
+  renderJoinForm();
   const user = userEvent.setup({ delay: null });
   await user.click(await screen.findByRole('button', { name: '제출하기' }));
 }
@@ -109,6 +134,23 @@ describe('다음 기수 신청 폼 제출', { timeout: 20000 }, () => {
 
     expect(await screen.findByText('신청 완료 화면')).toBeInTheDocument();
     expect(waiting.filter((r) => r.user_id === 'alice')).toHaveLength(1);
+    expect(posthog.sentEvents).toEqual([
+      { event: 'join_form_viewed', properties: { is_member: true, cohort: 12 } },
+      { event: 'join_submitted', properties: { is_member: true, cohort: 12 } },
+    ]);
+  });
+
+  it('제출을 연달아 두 번 보내도 join_submitted를 한 번만 보낸다', async () => {
+    waitingUsersTable([]);
+    renderJoinForm();
+
+    await screen.findByRole('button', { name: '제출하기' });
+    const form = formOf(screen.getByRole<HTMLButtonElement>('button', { name: '제출하기' }));
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(await screen.findByText('신청 완료 화면')).toBeInTheDocument();
+    expect(posthog.sentEvents.filter((event) => event.event === 'join_submitted')).toHaveLength(1);
   });
 
   it('이미 대기자인 사용자가 다시 제출해도 오류 없이 신청 완료 화면을 보고 기록은 하나만 남는다', async () => {

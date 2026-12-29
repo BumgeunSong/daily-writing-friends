@@ -3,6 +3,7 @@ import { useIsUserInWaitingList } from '@/login/hooks/useIsUserInWaitingList';
 import { useUpcomingBoard } from '@/login/hooks/useUpcomingBoard';
 import { nextCohortMenuLabel } from '@/login/utils/joinRouting';
 import { ROUTES } from '@/shared/constants/routes';
+import { JOIN_CTA_SOURCES, trackJoinCtaClicked } from '@/shared/lib/joinFunnelAnalytics';
 import { useNavigate } from '@/shared/navigation';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -13,11 +14,21 @@ export function NextCohortMenuItem() {
   const { data: upcomingBoard } = useUpcomingBoard();
   const { isInWaitingList } = useIsUserInWaitingList();
 
+  const handleClick = () => {
+    trackJoinCtaClicked({
+      cta: JOIN_CTA_SOURCES.SETTINGS_NEXT_COHORT,
+      isLoggedIn: true,
+      isMember: true,
+      cohort: upcomingBoard?.cohort,
+    });
+    navigate(ROUTES.JOIN_FORM);
+  };
+
   return (
     <Button
       variant="ghost"
       className="reading-hover reading-focus flex h-14 w-full items-center justify-start gap-3 rounded-none border-b border-border/30 px-4 text-base transition-[background-color] duration-200"
-      onClick={() => navigate(ROUTES.JOIN_FORM)}
+      onClick={handleClick}
     >
       <SquareArrowRight
         className={isInWaitingList ? 'size-5 text-muted-foreground' : 'size-5 text-ring'}

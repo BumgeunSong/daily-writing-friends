@@ -10,11 +10,12 @@ export function registerNewsletterTools(server: McpServer) {
   const kindSchema = z
     .enum(['newsletter', 'consent_request'])
     .describe('newsletter: send to every subscriber who consented. consent_request: ask members who have not answered yet to consent (no promotion in the body)');
-  const subjectSchema = z.string().min(1).max(200).regex(/^[^\r\n]+$/, 'single line').describe('Mail subject (single line). "(광고)" is added by the server only when configured');
+  const subjectSchema = z.string().min(1).max(200).regex(/^[^\r\n]+$/, 'single line').optional().describe('Mail subject (single line). "(광고)" is added by the server only when configured. Required for newsletter. For consent_request, omit both subject and bodyHtml to use the confirmed consent-request copy');
   const bodyHtmlSchema = z
     .string()
     .min(1)
     .max(100_000)
+    .optional()
     .describe('Mail body as HTML. The server keeps only p, h1, h2, strong, em, u, s, a, blockquote, ul, ol, li, br, hr and wraps it in the common template (avatar header, unsubscribe footer). Links must be http, https or an in-app path starting with "/"');
   const mailArgs = { kind: kindSchema, subject: subjectSchema, bodyHtml: bodyHtmlSchema };
 

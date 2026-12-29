@@ -1,15 +1,11 @@
+// @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react';
-import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { fakeClock } from '@/test/doubles';
 import { useTypingPresence } from '../useTypingPresence';
 
 describe('useTypingPresence', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+  const clock = fakeClock({ now: '2026-01-01T00:00:00Z' });
 
   it('stays typing through continuous pings shorter than idleDelay', () => {
     const { result } = renderHook(() => useTypingPresence({ idleDelay: 2000 }));
@@ -17,7 +13,7 @@ describe('useTypingPresence', () => {
     for (let i = 0; i < 30; i++) {
       act(() => {
         result.current.ping();
-        vi.advanceTimersByTime(100);
+        clock.advance(100);
       });
     }
 
@@ -33,7 +29,7 @@ describe('useTypingPresence', () => {
     expect(result.current.isTyping).toBe(true);
 
     act(() => {
-      vi.advanceTimersByTime(2000);
+      clock.advance(2000);
     });
     expect(result.current.isTyping).toBe(false);
   });
@@ -45,7 +41,7 @@ describe('useTypingPresence', () => {
       result.current.ping();
     });
     act(() => {
-      vi.advanceTimersByTime(1500);
+      clock.advance(1500);
     });
     expect(result.current.isTyping).toBe(true);
 
@@ -53,12 +49,12 @@ describe('useTypingPresence', () => {
       result.current.ping();
     });
     act(() => {
-      vi.advanceTimersByTime(1500);
+      clock.advance(1500);
     });
     expect(result.current.isTyping).toBe(true);
 
     act(() => {
-      vi.advanceTimersByTime(500);
+      clock.advance(500);
     });
     expect(result.current.isTyping).toBe(false);
   });
@@ -75,7 +71,7 @@ describe('useTypingPresence', () => {
     unmount();
 
     expect(() => {
-      vi.advanceTimersByTime(5000);
+      clock.advance(5000);
     }).not.toThrow();
   });
 });

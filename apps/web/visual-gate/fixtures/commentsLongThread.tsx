@@ -1,4 +1,4 @@
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import Comments from '@/comment/components/Comments';
 import { PostVisibility } from '@/post/model/Post';
 import { authHandlers } from '@/test/msw/handlers/auth';

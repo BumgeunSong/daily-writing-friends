@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Routes, Route } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import VerifyEmailPage from './VerifyEmailPage';
 
 vi.mock('@/shared/auth/supabaseAuth', () => ({
@@ -40,10 +40,6 @@ describe('VerifyEmailPage state machine', () => {
   beforeEach(() => {
     sessionStorage.clear();
     mockedVerify.mockReset();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it('renders entry state with the email visible', () => {

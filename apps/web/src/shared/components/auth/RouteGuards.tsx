@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 import { useAuth } from '@/shared/hooks/useAuth';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
 import { Navigate, useLocation } from '@/shared/navigation';

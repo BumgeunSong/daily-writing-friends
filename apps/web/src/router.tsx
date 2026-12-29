@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { redirect, useMatches, type LoaderFunctionArgs } from 'react-router-dom';
+import { redirect, useMatches, type LoaderFunctionArgs } from 'react-router';
 import type { Toaster as ToasterComponent } from '@/shared/ui/sonner';
 import { sentryCreateBrowserRouter } from '@/sentry';
 import './index.css';
@@ -97,6 +97,13 @@ const publicRoutes = {
       lazy: async () => {
         const { default: NewsletterUnsubscribePage } = await import('@/user/components/NewsletterUnsubscribePage');
         return { Component: NewsletterUnsubscribePage };
+      },
+    },
+    {
+      path: 'privacy',
+      lazy: async () => {
+        const { default: PrivacyPolicyPage } = await import('@/user/components/PrivacyPolicyPage');
+        return { Component: PrivacyPolicyPage };
       },
     },
     {
@@ -472,12 +479,4 @@ export const router = sentryCreateBrowserRouter([
       catchAllRedirectRoute,
     ],
   },
-], {
-  future: {
-    v7_relativeSplatPath: true,
-    v7_partialHydration: true,
-    v7_normalizeFormMethod: true,
-    v7_startTransition: true,
-    v7_fetcherPersist: true,
-  },
-});
+]);

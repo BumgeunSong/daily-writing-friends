@@ -1,5 +1,6 @@
 import { useNavigate } from '@/shared/navigation';
 import { ROUTES } from '@/shared/constants/routes';
+import { JOIN_CTA_SOURCES, trackJoinCtaClicked } from '@/shared/lib/joinFunnelAnalytics';
 import { SESSION_KEYS, sessionStore } from '@/shared/lib/storage';
 import { Button } from '@/shared/ui/button';
 
@@ -38,10 +39,11 @@ export default function IntroCTA({
   };
 
   const handlePrimaryClick = () => {
+    trackJoinCtaClicked({ cta: JOIN_CTA_SOURCES.JOIN_INTRO, isLoggedIn, cohort });
     if (isLoggedIn) {
       navigate(ROUTES.JOIN_FORM);
     } else {
-      goToLoginWith(ROUTES.JOIN);
+      goToLoginWith(ROUTES.JOIN_FORM);
     }
   };
 

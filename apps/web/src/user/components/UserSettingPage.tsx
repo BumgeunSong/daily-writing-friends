@@ -1,4 +1,4 @@
-import { Heart, KeyRound, LogOut, Trash2, Moon, Sun } from 'lucide-react';
+import { Heart, KeyRound, ShieldCheck, LogOut, Trash2, Moon, Sun } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from '@/shared/navigation';
 import { toast } from 'sonner';
@@ -155,6 +155,14 @@ export default function UserSettingPage({ nextCohortMenuItem }: UserSettingPageP
           </AlertDialog>
           {nextCohortMenuItem}
           <OpenchatMenuRow />
+          <Button
+            variant="ghost"
+            className="reading-hover reading-focus flex h-14 w-full items-center justify-start gap-3 rounded-none border-b border-border/30 px-4 text-base transition-[background-color] duration-200"
+            onClick={() => navigate(ROUTES.PRIVACY)}
+          >
+            <ShieldCheck className="size-5 text-muted-foreground" />
+            <span className="text-foreground">개인정보 처리방침</span>
+          </Button>
           <Button
             asChild
             variant="ghost"

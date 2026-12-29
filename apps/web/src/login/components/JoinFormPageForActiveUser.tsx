@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { useEffect } from "react"
-import { useNavigate } from "react-router-dom"
+import { useEffect, useRef } from "react"
+import { useNavigate } from "react-router"
 import { toast } from "sonner"
 import type { Board } from "@/board/model/Board"
 import { ROUTES } from "@/shared/constants/routes"
@@ -9,6 +9,7 @@ import { useIsUserInWaitingList } from "@/login/hooks/useIsUserInWaitingList"
 import { UPCOMING_BOARD_QUERY_KEY, useUpcomingBoard } from "@/login/hooks/useUpcomingBoard"
 import type { JoinFormDataForActiveUser } from "@/login/model/join"
 import { useAuth } from '@/shared/hooks/useAuth'
+import { trackJoinFormViewed, trackJoinSubmitted } from '@/shared/lib/joinFunnelAnalytics'
 import { addUserToBoardWaitingList } from "@/board/utils/boardUtils"
 import { addReviewToBoard } from "@/shared/utils/reviewUtils"
 import { useUserNickname } from "@/user/hooks/useUserNickname"
@@ -26,6 +27,8 @@ export default function JoinFormPageForActiveUser() {
     const { data: upcomingBoard, isLoading: isBoardLoading } = useUpcomingBoard()
     const { isInWaitingList, isLoading: isCheckingWaitingList } = useIsUserInWaitingList()
     const { title, subtitle } = titleAndSubtitle(upcomingBoard)
+    const hasTrackedFormViewed = useRef(false)
+    const hasTrackedSubmit = useRef(false)
 
     // Already on the waiting list — short-circuit to the notice page. The dispatcher should
     // normally catch this first, but a direct deep-link still needs the guard.
@@ -53,6 +56,10 @@ export default function JoinFormPageForActiveUser() {
       });
 
       if (result.success) {
+        if (!hasTrackedSubmit.current) {
+          hasTrackedSubmit.current = true
+          trackJoinSubmitted({ isMember: true, cohort: result.cohort })
+        }
         navigate(ROUTES.JOIN_COMPLETE, {
           state: { name: result.name, cohort: result.cohort },
         });
@@ -65,6 +72,13 @@ export default function JoinFormPageForActiveUser() {
     }
 
     const isLoading = isBoardLoading || isCheckingWaitingList;
+    const isFormVisible = !isLoading && Boolean(upcomingBoard) && !isInWaitingList;
+
+    useEffect(() => {
+      if (!isFormVisible || hasTrackedFormViewed.current) return;
+      hasTrackedFormViewed.current = true;
+      trackJoinFormViewed({ isMember: true, cohort: upcomingBoard?.cohort });
+    }, [isFormVisible, upcomingBoard?.cohort]);
 
     if (isLoading) {
       return null;

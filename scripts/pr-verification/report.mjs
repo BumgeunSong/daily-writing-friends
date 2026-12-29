@@ -7,6 +7,9 @@ const LABEL = { pass: '통과', fail: '위반 있음', exempt: '면제(자동 �
 
 export function renderReport(result, { shadow = true } = {}) {
   const out = [MARKER, `### 검증 판정: ${LABEL[result.status]}${shadow ? ' (섀도 모드, PR을 막지 않음)' : ''}`, ''];
+  if (result.independentReview) {
+    out.push(`독립 리뷰: ${result.independentReview.done ? '했다' : '안 했다'}`, '');
+  }
   if (result.required.length) {
     out.push('필수 증적:');
     for (const k of result.required) out.push(`- ${k}: ${REQUIRED_EVIDENCE[k]}`);
@@ -24,6 +27,15 @@ export function renderReport(result, { shadow = true } = {}) {
   if (result.findings.length) {
     out.push('위반:');
     for (const f of result.findings) out.push(`- ${f.kind ? `[${f.kind}] ` : ''}${f.message}`);
+    out.push('');
+  }
+  if (result.shadowFindings.length) {
+    out.push('섀도 판정(테스트 영역 법의 증적 행과 commit trailer, 판정에 영향 없음):');
+    for (const f of result.shadowFindings) out.push(`- [${f.kind}] ${f.message}`);
+    out.push('');
+  }
+  if (result.status !== 'exempt' && !result.commitsChecked) {
+    out.push('commit trailer 판정 안 함: commit 목록을 받지 못함');
     out.push('');
   }
   if (result.omissions.length) {

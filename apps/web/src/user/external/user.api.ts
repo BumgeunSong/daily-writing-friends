@@ -84,34 +84,35 @@ export async function uploadUserProfilePhoto(userId: string, file: File): Promis
  * Supabase에 User가 없으면 생성하는 함수입니다.
  * 이미 존재하는 경우 아무 작업도 수행하지 않습니다.
  * 이 함수는 Auth에서 로그인된 유저가 Users 테이블에도 존재해야 할 때 사용됩니다.
+ * @returns 새 행을 만들었으면 true, 이미 있어 건드리지 않았으면 false
  */
-export async function createUserIfNotExists(user: AuthUser): Promise<void> {
+export async function createUserIfNotExists(user: AuthUser): Promise<boolean> {
     const existing = await fetchUser(user.uid);
-    if (!existing) {
+    if (existing) return false;
 
-        const requiredFields: UserRequiredFields = {
-            uid: user.uid,
-            // 표시 이름이 예약어(매글푸들)면 비워 두고 온보딩에서 직접 입력받는다.
-            // 그대로 INSERT하면 사칭 방지 트리거가 가입 자체를 거부한다.
-            realName: withoutReservedName(user.displayName),
-            nickname: withoutReservedName(user.displayName),
-            email: user.email,
-            profilePhotoURL: user.photoURL,
-            onboardingComplete: false,
-        }
-
-        const defaultUserFields: UserOptionalFields = {
-            bio: null,
-            phoneNumber: null,
-            kakaoId: null,
-            referrer: null,
-            updatedAt: null,
-        }
-        await createUser({
-            ...requiredFields,
-            ...defaultUserFields,
-        });
+    const requiredFields: UserRequiredFields = {
+        uid: user.uid,
+        // 표시 이름이 예약어(매글푸들)면 비워 두고 온보딩에서 직접 입력받는다.
+        // 그대로 INSERT하면 사칭 방지 트리거가 가입 자체를 거부한다.
+        realName: withoutReservedName(user.displayName),
+        nickname: withoutReservedName(user.displayName),
+        email: user.email,
+        profilePhotoURL: user.photoURL,
+        onboardingComplete: false,
     }
+
+    const defaultUserFields: UserOptionalFields = {
+        bio: null,
+        phoneNumber: null,
+        kakaoId: null,
+        referrer: null,
+        updatedAt: null,
+    }
+    await createUser({
+        ...requiredFields,
+        ...defaultUserFields,
+    });
+    return true;
 }
 
 /**

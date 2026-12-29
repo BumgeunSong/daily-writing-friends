@@ -1,5 +1,6 @@
 import { useNavigate } from '@/shared/navigation';
 import { Button } from '@/shared/ui/button';
+import { JOIN_CTA_SOURCES, trackJoinCtaClicked } from '@/shared/lib/joinFunnelAnalytics';
 import type React from 'react';
 
 /**
@@ -15,9 +16,16 @@ import type React from 'react';
  *   keeps the action present without dominating the layout. Mirrors the app's
  *   writing FAB conventions (`rounded-full`, `reading-shadow`, hover-scale).
  */
-export const PreviewJoinCTA: React.FC = () => {
+interface PreviewJoinCTAProps {
+  isLoggedIn: boolean;
+}
+
+export const PreviewJoinCTA: React.FC<PreviewJoinCTAProps> = ({ isLoggedIn }) => {
   const navigate = useNavigate();
-  const goToJoin = () => navigate('/join');
+  const goToJoin = () => {
+    trackJoinCtaClicked({ cta: JOIN_CTA_SOURCES.PREVIEW_JOIN, isLoggedIn });
+    navigate('/join');
+  };
 
   return (
     <>

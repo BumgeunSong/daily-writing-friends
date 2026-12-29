@@ -26,3 +26,6 @@ if ! printf '%s' "$subject" | grep -qE "$pattern"; then
   echo ""
   exit 1
 fi
+
+# 단언이 바뀐 테스트 commit은 `Mutation-Verified:` trailer가 있어야 한다.
+node scripts/mutation-trailer/commit-msg.mjs "$1"

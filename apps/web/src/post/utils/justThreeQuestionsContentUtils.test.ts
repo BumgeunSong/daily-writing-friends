@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { extractPlainText, renderPostBodyHtml } from '@/shared/content/contentUtils';
 import { Editor } from '@tiptap/core';

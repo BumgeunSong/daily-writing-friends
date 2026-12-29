@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 
 import { CommentHeader } from './CommentHeader';
 import type { WritingBadge } from '@/stats/model/WritingStats';
@@ -66,7 +66,7 @@ describe('CommentHeader badges prop (Refactor 1)', () => {
     renderHeader();
 
     expect(screen.getByText('이몽룡')).toBeInTheDocument();
-    await vi.waitFor(() => expect(fetchCommentingData).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fetchCommentingData).toHaveBeenCalledTimes(1));
   });
 });
 

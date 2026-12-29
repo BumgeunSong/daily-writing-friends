@@ -17,20 +17,21 @@ The goal is not coverage. **The goal is trust: after reading this test, can you 
    - **[references/unit.md](references/unit.md)** — pure functions, output-based, boundary+exception.
    - **[references/integration.md](references/integration.md)** — components/hooks/loaders, MSW + React Query + data-router, user-observable results.
    - **[references/e2e.md](references/e2e.md)** — Playwright, only for what jsdom + MSW cannot reproduce (real browser engine, real Supabase, cross-page journeys). Push down to integration first.
-4. **[references/verification.md](references/verification.md)** — If you added or changed an assertion, run the mutation loop to filter false-green. Skip for pure refactors (but record the skip).
+4. **[references/verification.md](references/verification.md)** — If you added or changed an assertion, run the `mutation-verification` skill to filter false-green and record the result in the commit trailer. Skip for pure refactors (but record the skip).
 
 Test names follow **[references/naming.md](references/naming.md)** at every level.
 
 ## File conventions
 
-Tests are colocated with source (next to the file, or in a sibling `__tests__/`). Two Vitest projects, routed by filename:
+Tests are colocated with source (next to the file, or in a sibling `__tests__/`). Three Vitest projects, routed by filename:
 
 | Kind | Extension | Vitest project | Setup | MSW |
 |---|---|---|---|---|
-| Unit | `*.test.ts(x)` | `unit` | `setupTest.ts` | off |
+| Unit (logic) | `*.test.ts` | `unit-node` (node env) | `setupTest.ts` | off |
+| Unit (DOM) | `*.test.tsx` | `unit` (jsdom) | `setupTest.ts` | off |
 | Integration | `*.integration.test.tsx` | `integration` | `setupTest.ts` + `setupTest.integration.ts` | on (`onUnhandledRequest: 'error'`) |
 
-**Missing the `.integration` suffix routes the file to the unit project with no MSW → silent false green.** This is the #1 filename mistake.
+**Missing the `.integration` suffix routes the file to the unit project with no MSW → silent false green.** This is the #1 filename mistake. A `.test.ts` that needs the DOM declares `// @vitest-environment jsdom` on its first line; without it the file fails at once in the node project.
 
 - Config: `apps/web/vite.config.ts` (`test.projects`). Run: `pnpm --filter web test` / `test:run` / `test:coverage`.
 - E2E (Playwright): new specs go only in the root `tests/` folder (`*.spec.ts`, local Supabase, root `playwright.config.ts`). Rules: [references/e2e.md](references/e2e.md). Which specs CI runs and how to confirm collection are in e2e.md §0.
@@ -44,4 +45,4 @@ When the web parses a response from our own Edge Function, keep one JSON fixture
 - React Query **v4**, React Router **v6** data-router (`createBrowserRouter`, loaders, lazy).
 - Backend calls go to **Supabase REST** (`/rest/v1/*`, `/auth/v1/*`); tests mock the **network with MSW**, never the Supabase SDK.
 - Render helper: `renderWithProviders` (`src/test/utils/renderWithProviders.tsx`). Auth: `signInAs` (`src/test/utils/signInAs.ts`) or `vi.mock('@/shared/hooks/useAuth')` — see integration.md.
-- No Stryker; mutation verification is manual, using `vitest run <file> --coverage` (v8) for reachability.
+- Mutation verification is LLM-driven and manual (the `mutation-verification` skill); a commit-msg hook only checks that the `Mutation-Verified:` trailer exists, is well-formed, and agrees with the change.

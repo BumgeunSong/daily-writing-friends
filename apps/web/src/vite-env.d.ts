@@ -9,6 +9,9 @@ interface ImportMetaEnv {
     readonly VITE_USE_FIREBASE_EMULATOR: string;
     readonly VITE_FIREBASE_MEASUREMENT_ID: string;
     readonly VITE_SENTRY_RELEASE?: string;
+    readonly VITE_SENTRY_DISABLED?: string;
+    readonly VITE_POSTHOG_KEY?: string;
+    readonly VITE_POSTHOG_HOST?: string;
     // 기타 환경 변수...
   }
 

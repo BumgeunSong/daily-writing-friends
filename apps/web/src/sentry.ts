@@ -6,7 +6,7 @@ import {
   matchRoutes,
   useLocation,
   useNavigationType,
-} from 'react-router-dom';
+} from 'react-router';
 import { isIndexedDbConnectionError } from '@/shared/lib/queryErrorTracking';
 
 // Configuration constants
@@ -84,28 +84,41 @@ function sanitizeEvent(event: Sentry.Event): void {
 }
 
 /**
+ * Sentry 전송 여부. 개발 모드이거나 `VITE_SENTRY_DISABLED=true`로 빌드했으면 보내지 않는다.
+ * 프로덕션 빌드를 로컬에서 서빙하는 QA 실행이 운영 Sentry에 이벤트를 쌓지 않게 하는 끄기 스위치다.
+ */
+export const isSentryEnabled = (env: { DEV: boolean; VITE_SENTRY_DISABLED?: string }): boolean =>
+  !env.DEV && env.VITE_SENTRY_DISABLED !== 'true';
+
+/**
+ * 페이지로드와 내비게이션 트랜잭션 이름을 라우트 패턴(예: /board/:boardId)으로 남기는 통합.
+ */
+export const createRouterTracingIntegration = () =>
+  Sentry.reactRouterV7BrowserTracingIntegration({
+    useEffect,
+    useLocation,
+    useNavigationType,
+    createRoutesFromChildren,
+    matchRoutes,
+    // Web Vitals (LCP/FCP/CLS) are captured by PerformanceObserver,
+    // so fetch/XHR span instrumentation stays off to avoid critical-path cost.
+    traceFetch: false,
+    traceXHR: false,
+  });
+
+/**
  * Initialize Sentry with comprehensive error tracking configuration
  */
 export const initSentry = (): void => {
   Sentry.init({
     dsn: SENTRY_CONFIG.DSN,
     // 개발 환경(로컬, dev 서버로 띄우는 e2e)의 결함은 로컬에서 바로 드러나므로 Sentry로 보내지 않는다.
-    enabled: !import.meta.env.DEV,
+    enabled: isSentryEnabled(import.meta.env),
     environment: 'production',
     release: import.meta.env.VITE_SENTRY_RELEASE || undefined,
     sendDefaultPii: true,
     integrations: [
-      Sentry.reactRouterV6BrowserTracingIntegration({
-        useEffect,
-        useLocation,
-        useNavigationType,
-        createRoutesFromChildren,
-        matchRoutes,
-        // Web Vitals (LCP/FCP/CLS) are captured by PerformanceObserver,
-        // so fetch/XHR span instrumentation stays off to avoid critical-path cost.
-        traceFetch: false,
-        traceXHR: false,
-      }),
+      createRouterTracingIntegration(),
     ],
     tracesSampleRate: SENTRY_CONFIG.TRACE_SAMPLE_RATE,
     tracePropagationTargets: [
@@ -177,5 +190,11 @@ export const setSentryTags = (tags: Record<string, string>) => {
   Sentry.setTags(tags);
 };
 
-export const sentryCreateBrowserRouter = Sentry.wrapCreateBrowserRouterV6(createBrowserRouter);
+/**
+ * 통합이 만들어진 뒤에야 래퍼가 동작하므로, 래핑은 호출 시점까지 미룬다.
+ * 모듈 로드 시점에 감싸면 initSentry 전이라 래퍼가 원본 함수를 그대로 돌려준다.
+ * 페이지로드 이름도 router 생성 시점에 바뀌므로 main이 instrument를 router보다 먼저 import한다.
+ */
+export const sentryCreateBrowserRouter: typeof createBrowserRouter = (routes, opts) =>
+  Sentry.wrapCreateBrowserRouterV7(createBrowserRouter)(routes, opts);
 

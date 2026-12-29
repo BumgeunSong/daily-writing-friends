@@ -18,11 +18,7 @@ function unquotePath(raw) {
   return Buffer.from(bytes).toString('utf8');
 }
 
-/**
- * @param {string} diffText `gh pr diff` 출력
- * @returns {Record<string, string[]>} 파일 경로 → 새 쪽 변경 줄(추가 줄과 맥락 줄, 앞의 한 글자 제거). 삭제된 파일은 없다.
- */
-export function parseChangedLines(diffText) {
+function walkDiff(diffText, keepsLine) {
   const byFile = {};
   let current = null;
   let inHeader = false;
@@ -36,7 +32,16 @@ export function parseChangedLines(diffText) {
       continue;
     }
     if (line.startsWith('@@')) { inHeader = false; continue; }
-    if (!inHeader && current && (line.startsWith('+') || line.startsWith(' '))) byFile[current].push(line.slice(1));
+    if (!inHeader && current && keepsLine(line[0])) byFile[current].push(line.slice(1));
   }
   return byFile;
 }
+
+/**
+ * @param {string} diffText `gh pr diff` 출력
+ * @returns {Record<string, string[]>} 파일 경로 → 새 쪽 변경 줄(추가 줄과 맥락 줄, 앞의 한 글자 제거). 삭제된 파일은 없다.
+ */
+export const parseChangedLines = (diffText) => walkDiff(diffText, (mark) => mark === '+' || mark === ' ');
+
+/** 파일 경로 → 추가된 줄만. 새로 쓰거나 바꾼 줄을 가를 때 쓴다. 맥락 줄은 바뀌지 않았으므로 뺀다. */
+export const parseAddedLines = (diffText) => walkDiff(diffText, (mark) => mark === '+');
