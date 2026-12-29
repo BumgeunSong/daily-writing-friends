@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeIntersectionObserver, fakeResizeObserver } from '@/test/doubles';
 
@@ -42,11 +42,11 @@ function renderInput(
 ) {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter>
+    inRouterStub(
       <Wrapper>
         <MentionableInput boardId='b1' allowImage onSubmit={onSubmit} {...props} />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+    ),
   );
 }
 

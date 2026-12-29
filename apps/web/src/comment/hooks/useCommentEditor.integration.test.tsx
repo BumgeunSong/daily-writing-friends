@@ -1,5 +1,5 @@
 import { act, fireEvent, renderHook, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeIntersectionObserver, fakeResizeObserver } from '@/test/doubles';
 
@@ -27,11 +27,7 @@ function renderCommentEditor(
         onSubmit,
       }),
     {
-      wrapper: ({ children }) => (
-        <MemoryRouter>
-          <Wrapper>{children}</Wrapper>
-        </MemoryRouter>
-      ),
+      wrapper: ({ children }) => inRouterStub(<Wrapper>{children}</Wrapper>),
     },
   );
 }

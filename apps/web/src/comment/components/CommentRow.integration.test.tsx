@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeIntersectionObserver, fakeResizeObserver } from '@/test/doubles';
 
@@ -56,11 +56,11 @@ describe('CommentRow editing', () => {
     const user = userEvent.setup({ delay: null });
     const { Wrapper } = withProviders();
     render(
-      <MemoryRouter>
+      inRouterStub(
         <Wrapper>
           <CommentRow boardId="b1" postId="p1" comment={commentWithMention} isAuthor />
-        </Wrapper>
-      </MemoryRouter>,
+        </Wrapper>,
+      ),
     );
 
     const [editButton] = screen.getAllByRole('button');

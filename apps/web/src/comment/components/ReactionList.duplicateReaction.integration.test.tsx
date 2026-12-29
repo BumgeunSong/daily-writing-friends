@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import { makeCommentRow, makeReactionRow, type ReactionRowWire } from '@/test/fixtures/comment';
@@ -104,11 +104,11 @@ async function pickEmoji(emoji: string) {
 function renderReactionList() {
   const { Wrapper } = withProviders();
   render(
-    <MemoryRouter>
+    inRouterStub(
       <Wrapper>
         <ReactionList entity={{ type: 'comment', boardId: 'b1', postId: 'p1', commentId: 'c1' }} />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+    ),
   );
 }
 

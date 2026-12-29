@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeIntersectionObserver, fakeResizeObserver } from '@/test/doubles';
 
@@ -61,11 +61,11 @@ function renderInput(
 ) {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter>
+    inRouterStub(
       <Wrapper>
         <MentionableInput boardId="b1" initialContent={initialContent} onSubmit={onSubmit} />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+    ),
   );
 }
 
