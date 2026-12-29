@@ -74,7 +74,6 @@ describe('Sentry 라우터 트랜잭션 이름', () => {
         expect(names('pageload')).toEqual(['/board/:boardId']);
         expect(new Set(names('navigation'))).toEqual(new Set(['/board/:boardId/post/:postId', '/*']));
       },
-      { timeout: 12000 },
     );
-  }, 15000);
+  });
 });
