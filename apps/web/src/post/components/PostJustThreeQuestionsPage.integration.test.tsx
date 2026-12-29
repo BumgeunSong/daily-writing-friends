@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import PostJustThreeQuestionsPage from './PostJustThreeQuestionsPage';
+import { fakeClock } from '@/test/doubles';
 import { server } from '@/test/msw/server';
 import { createPostErrorHandler, createPostHandler } from '@/test/msw/handlers/posts';
 import {
@@ -336,7 +337,6 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
 describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄쓰기를 시작할 때', () => {
   afterEach(() => {
     authState.user = SIGNED_IN_USER;
-    vi.useRealTimers();
     vi.restoreAllMocks();
     captureException.mockClear();
   });
@@ -376,26 +376,6 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
 
     expect(await screen.findByText('질문3')).toBeInTheDocument();
     expect(screen.queryByText(/이미 답한 질문/)).not.toBeInTheDocument();
-  });
-
-  it('본인의 최근 공개 글 10개 중 10일 이내 글만 조회한다', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-10-18T00:00:00.000Z'));
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    const onRequest = vi.fn();
-    server.use(
-      justThreeQuestionsHandler({ questions: ['질문1', '질문2', '질문3'] }),
-      personalizedQuestionsHandler({ questions: [], onRequest }),
-    );
-    renderPage();
-
-    await screen.findByRole('textbox');
-
-    const { searchParams } = onRequest.mock.calls[0][0] as URL;
-    expect(searchParams.get('author_id')).toBe('eq.alice');
-    expect(searchParams.get('visibility')).toBe('neq.private');
-    expect(searchParams.get('limit')).toBe('10');
-    expect(searchParams.get('created_at')).toBe('gte.2026-10-08T00:00:00.000Z');
   });
 
   it('개인화 질문을 불러오지 못하면 공통 질문만으로 세션을 시작한다', async () => {
@@ -450,6 +430,28 @@ describe('최근 글에서 파생된 개인화 질문이 있는 유저가 3줄�
 
     expect(await screen.findByText('질문1')).toBeInTheDocument();
     expect(captureException).not.toHaveBeenCalled();
+  });
+
+  describe('시각이 고정된 날', () => {
+    fakeClock({ now: '2026-10-18T00:00:00.000Z', only: 'Date' });
+
+    it('본인의 최근 공개 글 10개 중 10일 이내 글만 조회한다', async () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const onRequest = vi.fn();
+      server.use(
+        justThreeQuestionsHandler({ questions: ['질문1', '질문2', '질문3'] }),
+        personalizedQuestionsHandler({ questions: [], onRequest }),
+      );
+      renderPage();
+
+      await screen.findByRole('textbox');
+
+      const { searchParams } = onRequest.mock.calls[0][0] as URL;
+      expect(searchParams.get('author_id')).toBe('eq.alice');
+      expect(searchParams.get('visibility')).toBe('neq.private');
+      expect(searchParams.get('limit')).toBe('10');
+      expect(searchParams.get('created_at')).toBe('gte.2026-10-08T00:00:00.000Z');
+    });
   });
 });
 

@@ -1,6 +1,8 @@
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { fakeClock } from '@/test/doubles';
 
 import { useScrollToDeepLinkTarget } from './useScrollToDeepLinkTarget';
 
@@ -20,21 +22,18 @@ function renderAt(url: string) {
 describe('useScrollToDeepLinkTarget', () => {
   let scrollIntoView: ReturnType<typeof vi.fn>;
 
+  const clock = fakeClock({ now: '2026-01-01T00:00:00Z' });
+
   beforeEach(() => {
-    vi.useFakeTimers();
     scrollIntoView = vi.fn();
     // jsdom does not implement scrollIntoView; install a stub to observe calls.
     Element.prototype.scrollIntoView = scrollIntoView;
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it('scrolls the ?commentId target into view once it has rendered', () => {
     renderAt('/board/b/post/p?commentId=c-1');
 
-    vi.advanceTimersByTime(50);
+    clock.advance(50);
 
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
   });
@@ -42,7 +41,7 @@ describe('useScrollToDeepLinkTarget', () => {
   it('does nothing when the URL has no deep-link target', () => {
     renderAt('/board/b/post/p');
 
-    vi.advanceTimersByTime(50);
+    clock.advance(50);
 
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
@@ -50,7 +49,7 @@ describe('useScrollToDeepLinkTarget', () => {
   it('does not scroll when the target element is absent (degrades to top)', () => {
     renderAt('/board/b/post/p?replyId=missing');
 
-    vi.advanceTimersByTime(200);
+    clock.advance(200);
 
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
