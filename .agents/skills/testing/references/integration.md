@@ -18,7 +18,7 @@ Applies to code the [quadrant](strategy.md) marked integration (quadrant 3: shal
 ## File convention
 
 - Extension: `*.integration.test.tsx` (**required** — routes to the `integration` Vitest project with MSW via `setupTest.integration.ts`). Missing the suffix → unit project, no MSW → silent false green.
-- Render with `renderWithProviders` (`src/test/utils/renderWithProviders.tsx`: MemoryRouter + QueryClient `retry:false` + AuthProvider + NavigationProvider). Loader tests use `createMemoryRouter` + `RouterProvider` instead (see [§3](#3-queries) note).
+- Render with `renderWithProviders` (`src/test/utils/renderWithProviders.tsx`: createRoutesStub 라우터 + QueryClient `retry:false` + AuthProvider + NavigationProvider). Router-dependent tests use `createRoutesStub` via `src/test/utils/routerStub.tsx` (`inRouterStub` for a single page, `inRoutesStub` for several routes); never `MemoryRouter`. Loader tests also use `createRoutesStub` with a route `loader` (see [§3](#3-queries) note).
 - Reference tests: `apps/web/src/board/components/RecentPostCardList.integration.test.tsx` (infinite-query list: pagination + empty + error), `apps/web/src/comment/components/CommentInput.integration.test.tsx` (form + callback with `vi.fn` + `deferred`, not MSW).
 
 ## 0. <a id="0-before"></a>Before you write — MANDATORY
@@ -102,7 +102,7 @@ screen.findByText('편의점 픽업').closest('li')?.querySelector('button');
 ```
 
 - Infinite-list / IntersectionObserver: use `react-intersection-observer`'s `mockAllIsIntersecting`, not a global stub.
-- **Loader tests**: `createMemoryRouter` + `RouterProvider`, never nested inside `MemoryRouter`. Keep loader integration to ONE thin test; test `errorElement`/boundary directly with a stubbed `useRouteError`, not through the loader.
+- **Loader tests**: `createRoutesStub` with a route `loader` (`routerStub.tsx`), never nested inside another router. Keep loader integration to ONE thin test; test the `ErrorBoundary` directly with a stubbed `useRouteError`, not through the loader.
 
 ### 3.1 <a id="31-selectors"></a>Screen-text selectors
 
