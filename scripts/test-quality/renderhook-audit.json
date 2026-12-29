@@ -88,12 +88,6 @@
     "reason": "입력이 전부 파라미터이고 반환값만 낸다"
   },
   {
-    "file": "apps/web/src/shared/hooks/__tests__/useInfiniteScroll.test.ts",
-    "verdict": "허용",
-    "failed": [],
-    "reason": "입력이 전부 파라미터이고 반환 ref와 바깥 효과만 낸다"
-  },
-  {
     "file": "apps/web/src/shared/hooks/__tests__/useTheme.test.tsx",
     "verdict": "위반",
     "failed": [

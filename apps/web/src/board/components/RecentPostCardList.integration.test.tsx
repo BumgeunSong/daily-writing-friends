@@ -118,7 +118,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     expect(requests.length).toBeGreaterThanOrEqual(1);
     expect(requests[0].searchParams.has('created_at')).toBe(false);
 
-    sentinel.enterAll();
+    act(() => sentinel.enterAll());
 
     await waitFor(() => {
       const cursorCalls = requests.filter((u) => u.searchParams.get('created_at')?.startsWith('lt.'));
@@ -174,7 +174,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     });
     const resolvedButtonCount = countProfileButtons();
 
-    sentinel.enterAll();
+    act(() => sentinel.enterAll());
     await screen.findAllByText(SECOND_PAGE_TITLE);
 
     expect(countProfileButtons()).toBe(resolvedButtonCount);
@@ -198,7 +198,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     await screen.findAllByRole('button', { name: '게시글 상세로 이동' });
 
     // Trigger the cursor fetch and wait for the empty page to settle.
-    sentinel.enterAll();
+    act(() => sentinel.enterAll());
     await waitFor(() => {
       const cursorCalls = requests.filter((u) => u.searchParams.get('created_at')?.startsWith('lt.'));
       expect(cursorCalls.length).toBeGreaterThanOrEqual(1);
@@ -211,10 +211,10 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     const requestsAfterExhaustion = requests.length;
 
     // Sentinel re-enters view several times after exhaustion — must not fetch.
-    sentinel.leaveAll();
-    sentinel.enterAll();
-    sentinel.leaveAll();
-    sentinel.enterAll();
+    act(() => sentinel.leaveAll());
+    act(() => sentinel.enterAll());
+    act(() => sentinel.leaveAll());
+    act(() => sentinel.enterAll());
     await new Promise((resolve) => setTimeout(resolve, 30));
 
     expect(requests.length).toBe(requestsAfterExhaustion);
