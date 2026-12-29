@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { mockAllIsIntersecting } from 'react-intersection-observer/test-utils';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { inRouterStub } from '@/test/utils/routerStub';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import RecentPostCardList from './RecentPostCardList';
 import type { Post } from '@/post/model/Post';
 import { deduplicateAuthorIds } from '@/post/utils/batchPostCardDataUtils';
+import { fakeIntersectionObserver } from '@/test/doubles';
 import { server } from '@/test/msw/server';
 import { postsFeedErrorHandler, postsFeedHandler } from '@/test/msw/handlers/posts';
 import { pendingPostCardBatchHandlers } from '@/test/msw/handlers/postCardBatch';
@@ -76,13 +76,7 @@ function renderList(opts: { posts: PostRow[]; onPostsRequest?: (url: URL) => voi
 }
 
 describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
-  beforeEach(() => {
-    mockAllIsIntersecting(false);
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+  const sentinel = fakeIntersectionObserver();
 
   it('renders empty state with "글 쓰러 가기" CTA when no posts exist', async () => {
     renderList({ posts: [] });
@@ -124,7 +118,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     expect(requests.length).toBeGreaterThanOrEqual(1);
     expect(requests[0].searchParams.has('created_at')).toBe(false);
 
-    mockAllIsIntersecting(true);
+    sentinel.enterAll();
 
     await waitFor(() => {
       const cursorCalls = requests.filter((u) => u.searchParams.get('created_at')?.startsWith('lt.'));
@@ -180,7 +174,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     });
     const resolvedButtonCount = countProfileButtons();
 
-    mockAllIsIntersecting(true);
+    sentinel.enterAll();
     await screen.findAllByText(SECOND_PAGE_TITLE);
 
     expect(countProfileButtons()).toBe(resolvedButtonCount);
@@ -204,7 +198,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     await screen.findAllByRole('button', { name: '게시글 상세로 이동' });
 
     // Trigger the cursor fetch and wait for the empty page to settle.
-    mockAllIsIntersecting(true);
+    sentinel.enterAll();
     await waitFor(() => {
       const cursorCalls = requests.filter((u) => u.searchParams.get('created_at')?.startsWith('lt.'));
       expect(cursorCalls.length).toBeGreaterThanOrEqual(1);
@@ -217,10 +211,10 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     const requestsAfterExhaustion = requests.length;
 
     // Sentinel re-enters view several times after exhaustion — must not fetch.
-    mockAllIsIntersecting(false);
-    mockAllIsIntersecting(true);
-    mockAllIsIntersecting(false);
-    mockAllIsIntersecting(true);
+    sentinel.leaveAll();
+    sentinel.enterAll();
+    sentinel.leaveAll();
+    sentinel.enterAll();
     await new Promise((resolve) => setTimeout(resolve, 30));
 
     expect(requests.length).toBe(requestsAfterExhaustion);

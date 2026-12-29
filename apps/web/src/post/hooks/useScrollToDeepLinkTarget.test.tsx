@@ -1,8 +1,8 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { inRouterStub } from '@/test/utils/routerStub';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { fakeClock } from '@/test/doubles';
+import { fakeClock, fakeScrollIntoView } from '@/test/doubles';
 
 import { useScrollToDeepLinkTarget } from './useScrollToDeepLinkTarget';
 
@@ -21,22 +21,16 @@ function renderAt(url: string) {
 }
 
 describe('useScrollToDeepLinkTarget', () => {
-  let scrollIntoView: ReturnType<typeof vi.fn>;
-
   const clock = fakeClock({ now: '2026-01-01T00:00:00Z' });
-
-  beforeEach(() => {
-    scrollIntoView = vi.fn();
-    // jsdom does not implement scrollIntoView; install a stub to observe calls.
-    Element.prototype.scrollIntoView = scrollIntoView;
-  });
+  const scroll = fakeScrollIntoView();
 
   it('scrolls the ?commentId target into view once it has rendered', () => {
     renderAt('/board/b/post/p?commentId=c-1');
 
     clock.advance(50);
 
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+    expect(scroll.requested()?.target).toBe(screen.getByText('target comment'));
+    expect(scroll.requested()?.options).toEqual({ behavior: 'smooth', block: 'center' });
   });
 
   it('does nothing when the URL has no deep-link target', () => {
@@ -44,7 +38,7 @@ describe('useScrollToDeepLinkTarget', () => {
 
     clock.advance(50);
 
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scroll.requested()).toBeUndefined();
   });
 
   it('does not scroll when the target element is absent (degrades to top)', () => {
@@ -52,6 +46,6 @@ describe('useScrollToDeepLinkTarget', () => {
 
     clock.advance(200);
 
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scroll.requested()).toBeUndefined();
   });
 });
