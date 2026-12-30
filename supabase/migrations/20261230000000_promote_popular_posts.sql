@@ -13,6 +13,9 @@
 --
 -- 롤백: supabase/rollbacks/20261230000000_promote_popular_posts.down.sql
 
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+
 ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS promoted_at timestamptz;
 
 -- type CHECK 에 post_promoted 추가. 새 제약이 옛 허용값의 상위집합이라 VALIDATE 가 실패하지 않는다.
@@ -103,3 +106,5 @@ EXCEPTION WHEN OTHERS THEN
   RAISE WARNING 'promote-popular-posts not scheduled (pg_cron unavailable): %', SQLERRM;
 END;
 $$;
+
+COMMIT;

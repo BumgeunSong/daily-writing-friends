@@ -21,6 +21,7 @@ on:
       - 'tests/e2e/sql/newsletter-email-change.test.sql'
       - 'tests/e2e/sql/newsletter-claim-concurrency.test.sh'
       - 'tests/e2e/sql/reactions-multiple-emojis.test.sql'
+      - 'tests/e2e/sql/promote-popular-posts.test.sql'
       - '.github/workflows/oauth-write-guard.yml'
   workflow_dispatch:
 
@@ -83,3 +84,8 @@ jobs:
         run: |
           DB=$(docker ps --format '{{.Names}}' | grep '^supabase_db_')
           docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/e2e/sql/reactions-multiple-emojis.test.sql
+
+      - name: Run promote popular posts test
+        run: |
+          DB=$(docker ps --format '{{.Names}}' | grep '^supabase_db_')
+          docker exec -i "$DB" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/e2e/sql/promote-popular-posts.test.sql
