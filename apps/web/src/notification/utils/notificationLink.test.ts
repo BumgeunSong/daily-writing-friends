@@ -71,7 +71,16 @@ describe('buildNotificationLink', () => {
   });
 
   it('links a promotion notice to the post edit page', () => {
-    const n = { ...base, type: NotificationType.POST_PROMOTED } as Notification;
+    const n: Notification = {
+      id: 'n-promoted',
+      boardId: 'board-1',
+      postId: 'post-1',
+      fromUserId: 'user-1',
+      message: 'm',
+      timestamp: createTimestamp(new Date()),
+      read: false,
+      type: NotificationType.POST_PROMOTED,
+    };
     expect(buildNotificationLink(n)).toBe('/board/board-1/edit/post-1');
   });
 });

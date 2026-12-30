@@ -102,10 +102,16 @@ describe('parseNotificationRow', () => {
 
     it('parses POST_PROMOTED', () => {
       const result = parseNotificationRow({
-        ...baseRow,
+        id: 'n-promoted',
         type: NotificationType.POST_PROMOTED,
+        board_id: 'b1',
+        post_id: 'p1',
         comment_id: null,
         reply_id: null,
+        actor_id: 'u1',
+        message: 'promoted',
+        created_at: '2026-01-15T09:00:00Z',
+        read: false,
       });
       expect(result.type).toBe(NotificationType.POST_PROMOTED);
     });
