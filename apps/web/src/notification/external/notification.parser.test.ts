@@ -100,6 +100,25 @@ describe('parseNotificationRow', () => {
       expect(result.type).toBe(NotificationType.LIKE_ON_POST);
     });
 
+    it('parses POST_PROMOTED', () => {
+      const result = parseNotificationRow({
+        id: 'n-promoted',
+        type: NotificationType.POST_PROMOTED,
+        board_id: 'b1',
+        post_id: 'p1',
+        comment_id: null,
+        reply_id: null,
+        actor_id: 'u1',
+        message: 'promoted',
+        created_at: '2026-01-15T09:00:00Z',
+        read: false,
+      });
+      expect(result.type).toBe(NotificationType.POST_PROMOTED);
+      expect(result.boardId).toBe('b1');
+      expect(result.postId).toBe('p1');
+      expect(result.fromUserId).toBe('u1');
+    });
+
     it('parses MENTION_ON_COMMENT', () => {
       const result = parseNotificationRow({
         ...baseRow,

@@ -76,6 +76,9 @@ export function parseNotificationRow(row: SupabaseNotificationRow): Notification
       }
       return { ...base, type: NotificationType.MENTION_ON_REPLY, replyId: row.reply_id };
 
+    case NotificationType.POST_PROMOTED:
+      return { ...base, type: NotificationType.POST_PROMOTED };
+
     default: {
       const _exhaustive: never = row.type;
       throw new Error(`Notification ${row.id}: unhandled notification type: ${String(_exhaustive)}`);

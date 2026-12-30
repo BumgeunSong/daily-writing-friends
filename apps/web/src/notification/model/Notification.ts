@@ -9,6 +9,7 @@ export enum NotificationType {
   LIKE_ON_POST = 'like_on_post',
   MENTION_ON_COMMENT = 'mention_on_comment',
   MENTION_ON_REPLY = 'mention_on_reply',
+  POST_PROMOTED = 'post_promoted',
 }
 
 interface NotificationBase {
@@ -63,6 +64,10 @@ export interface MentionOnReplyNotification extends NotificationBase {
   replyId: string;
 }
 
+export interface PostPromotedNotification extends NotificationBase {
+  type: NotificationType.POST_PROMOTED;
+}
+
 export type Notification =
   | CommentNotification
   | ReplyOnCommentNotification
@@ -71,4 +76,5 @@ export type Notification =
   | ReactionOnReplyNotification
   | LikeNotification
   | MentionOnCommentNotification
-  | MentionOnReplyNotification;
+  | MentionOnReplyNotification
+  | PostPromotedNotification;
