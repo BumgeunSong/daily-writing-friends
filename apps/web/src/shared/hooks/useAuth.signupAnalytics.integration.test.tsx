@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signInWithEmail, signOutUser } from '@/shared/auth/supabaseAuth';
 import { initAnalytics } from '@/shared/lib/analytics';
@@ -29,11 +29,11 @@ function AuthProbe() {
 function renderAuthProbe() {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter>
+    inRouterStub(
       <Wrapper>
         <AuthProbe />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+    ),
   );
 }
 

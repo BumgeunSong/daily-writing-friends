@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PostDetailHeader } from './PostDetailHeader';
@@ -29,7 +29,7 @@ const POST: Post = {
 
 function renderHeader(props: Partial<React.ComponentProps<typeof PostDetailHeader>> = {}) {
   return render(
-    <MemoryRouter>
+    inRouterStub(
       <PostDetailHeader
         post={POST}
         authorData={AUTHOR}
@@ -39,8 +39,8 @@ function renderHeader(props: Partial<React.ComponentProps<typeof PostDetailHeade
         onDelete={vi.fn()}
         navigate={vi.fn()}
         {...props}
-      />
-    </MemoryRouter>,
+      />,
+    ),
   );
 }
 

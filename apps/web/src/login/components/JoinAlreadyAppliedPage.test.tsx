@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRouterStub, inRoutesStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import JoinAlreadyAppliedPage from './JoinAlreadyAppliedPage';
 
@@ -26,13 +26,11 @@ vi.mock('@/login/hooks/useUpcomingBoard', () => ({
 function renderPage() {
   const user = userEvent.setup({ delay: null });
   render(
-    <MemoryRouter initialEntries={['/join/already-applied']}>
-      <Routes>
-        <Route path="/join/already-applied" element={<JoinAlreadyAppliedPage />} />
-        <Route path="/join/form" element={<div>join-form-stub</div>} />
-        <Route path="/boards" element={<div>boards-stub</div>} />
-      </Routes>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/join/already-applied', Component: () => <JoinAlreadyAppliedPage /> },
+        { path: '/join/form', Component: () => <div>join-form-stub</div> },
+        { path: '/boards', Component: () => <div>boards-stub</div> },
+    ], { initialEntries: ['/join/already-applied'] }),
   );
   return user;
 }
@@ -56,18 +54,14 @@ describe('JoinAlreadyAppliedPage', () => {
   it('시작일이 있으면 칩을 보여 주고 없으면 숨긴다', () => {
     upcomingBoard.data = { cohort: 12, firstDay: { toDate: () => new Date('2026-06-30T15:00:00Z') } };
     const { unmount } = render(
-      <MemoryRouter>
-        <JoinAlreadyAppliedPage />
-      </MemoryRouter>,
+      inRouterStub(<JoinAlreadyAppliedPage />),
     );
     expect(screen.getByText('7월 1일 수요일에 시작해요')).toBeInTheDocument();
     unmount();
 
     upcomingBoard.data = { cohort: 12 };
     render(
-      <MemoryRouter>
-        <JoinAlreadyAppliedPage />
-      </MemoryRouter>,
+      inRouterStub(<JoinAlreadyAppliedPage />),
     );
     expect(screen.queryByText(/에 시작해요/)).not.toBeInTheDocument();
   });
@@ -87,12 +81,10 @@ describe('JoinAlreadyAppliedPage', () => {
   it('조회 중에는 신청 폼으로 보내지 않고 스켈레톤을 보여 준다', () => {
     waitingList.state = { ...waitingList.state, isInWaitingList: false, isLoading: true };
     const { container } = render(
-      <MemoryRouter initialEntries={['/join/already-applied']}>
-        <Routes>
-          <Route path="/join/already-applied" element={<JoinAlreadyAppliedPage />} />
-          <Route path="/join/form" element={<div>join-form-stub</div>} />
-        </Routes>
-      </MemoryRouter>,
+      inRoutesStub([
+          { path: '/join/already-applied', Component: () => <JoinAlreadyAppliedPage /> },
+          { path: '/join/form', Component: () => <div>join-form-stub</div> },
+      ], { initialEntries: ['/join/already-applied'] }),
     );
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.queryByText('join-form-stub')).not.toBeInTheDocument();

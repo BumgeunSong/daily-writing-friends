@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import PostJustThreeQuestionsPage from './PostJustThreeQuestionsPage';
@@ -81,14 +81,10 @@ afterEach(() => {
 function renderPage(queryClient?: QueryClient) {
   const { Wrapper } = withProviders({ queryClient });
   return render(
-    <MemoryRouter initialEntries={['/create/board-1/just-three-questions']}>
-      <Wrapper>
-        <Routes>
-          <Route path="/create/:boardId/just-three-questions" element={<PostJustThreeQuestionsPage />} />
-          <Route path="/board/:boardId/post/:postId" element={<div>게시글 상세</div>} />
-        </Routes>
-      </Wrapper>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/create/:boardId/just-three-questions', Component: () => <PostJustThreeQuestionsPage /> },
+        { path: '/board/:boardId/post/:postId', Component: () => <div>게시글 상세</div> },
+    ], { initialEntries: ['/create/board-1/just-three-questions'], Wrapper }),
   );
 }
 

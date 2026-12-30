@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createRerenderableRouterStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAnalytics } from '@/shared/lib/analytics';
 import { useNavigate } from '@/shared/navigation';
@@ -31,28 +31,31 @@ function ChangeSearchButton() {
 
 function renderPreview(entry: string) {
   const { Wrapper } = withProviders();
+  const { buildTree: buildStubTree, advanceTick } = createRerenderableRouterStub(
+    [
+      {
+        path: '/preview',
+        Component: () => (
+          <>
+            <PreviewBoardPage />
+            <ChangeSearchButton />
+          </>
+        ),
+      },
+      { path: '/join', Component: () => <div>join-sentinel</div> },
+    ],
+    { Wrapper },
+  );
   const buildTree = () => (
     <StrictMode>
-      <MemoryRouter initialEntries={[entry]}>
-        <Wrapper>
-          <Routes>
-            <Route
-              path='/preview'
-              element={
-                <>
-                  <PreviewBoardPage />
-                  <ChangeSearchButton />
-                </>
-              }
-            />
-            <Route path='/join' element={<div>join-sentinel</div>} />
-          </Routes>
-        </Wrapper>
-      </MemoryRouter>
+      {buildStubTree([entry])}
     </StrictMode>
   );
   const rendered = render(buildTree());
-  return { ...rendered, rerenderSameTree: () => rendered.rerender(buildTree()) };
+  return { ...rendered, rerenderSameTree: () => {
+      advanceTick();
+      rendered.rerender(buildTree());
+    } };
 }
 
 describe('미리보기 신청 퍼널 이벤트', () => {

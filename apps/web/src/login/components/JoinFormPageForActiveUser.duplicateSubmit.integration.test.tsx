@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initAnalytics } from '@/shared/lib/analytics';
@@ -108,14 +108,10 @@ function renderJoinForm() {
   const { Wrapper } = withProviders();
   render(
     <StrictMode>
-      <MemoryRouter initialEntries={['/join/form/active-user']}>
-        <Wrapper>
-          <Routes>
-            <Route path="/join/form/active-user" element={<JoinFormPageForActiveUser />} />
-            <Route path="/join/complete" element={<div>신청 완료 화면</div>} />
-          </Routes>
-        </Wrapper>
-      </MemoryRouter>
+      {inRoutesStub([
+          { path: '/join/form/active-user', Component: () => <JoinFormPageForActiveUser /> },
+          { path: '/join/complete', Component: () => <div>신청 완료 화면</div> },
+      ], { initialEntries: ['/join/form/active-user'], Wrapper })}
     </StrictMode>,
   );
 }

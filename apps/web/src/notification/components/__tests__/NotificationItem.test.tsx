@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { type FirebaseTimestamp } from '@/shared/model/Timestamp';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, it, expect } from 'vitest';
 import type { Notification } from '@/notification/model/Notification';
 import { NotificationType } from '@/notification/model/Notification';
@@ -34,11 +34,11 @@ const renderWithRouter = (component: React.ReactNode) => {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+    inRouterStub(
+      <QueryClientProvider client={queryClient}>
         {component}
-      </MemoryRouter>
-    </QueryClientProvider>
+      </QueryClientProvider>,
+    ),
   );
 };
 

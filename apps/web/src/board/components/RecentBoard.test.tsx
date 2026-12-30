@@ -1,11 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { useNavigationType } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Board } from '@/board/model/Board';
 import { userBoardsQueryKey } from '@/shared/lib/userBoardsQueryKey';
 import { SESSION_KEYS, STORAGE_KEYS } from '@/shared/lib/storage';
 import { createTimestamp } from '@/shared/model/Timestamp';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { createTestQueryClient } from '@/test/utils/withProviders';
 import { useLocation, useParams } from '@/shared/navigation';
 import RecentBoard from './RecentBoard';
@@ -45,8 +46,11 @@ function BoardListStub() {
   return <h1>게시판 목록</h1>;
 }
 
+let boardArrivalType: ReturnType<typeof useNavigationType> | undefined;
+
 function BoardStub() {
   const { boardId } = useParams();
+  boardArrivalType = useNavigationType();
   const location = useLocation();
   const restoreBoardScroll = (location.state as { restoreBoardScroll?: boolean } | null)?.restoreBoardScroll;
   return <h1>{`게시판 ${boardId}${restoreBoardScroll ? ' (restore)' : ''}`}</h1>;
@@ -70,21 +74,19 @@ function cohort(id: string, startOffsetDays: number, endOffsetDays: number): Boa
 function enterBoardsEntry(permittedBoards: Board[] = []) {
   const queryClient = createTestQueryClient();
   queryClient.setQueryData(userBoardsQueryKey(USER_ID), permittedBoards);
-  const router = createMemoryRouter(
-    [
-      { path: '/boards', element: <RecentBoard /> },
-      { path: '/boards/list', element: <BoardListStub /> },
-      { path: '/board/:boardId', element: <BoardStub /> },
-    ],
-    { initialEntries: ['/boards'] },
-  );
 
   render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      {inRoutesStub(
+        [
+          { path: '/boards', Component: () => <RecentBoard /> },
+          { path: '/boards/list', Component: () => <BoardListStub /> },
+          { path: '/board/:boardId', Component: () => <BoardStub /> },
+        ],
+        { initialEntries: ['/boards'] },
+      )}
     </QueryClientProvider>,
   );
-  return router;
 }
 
 function cachedBoardId(): string | null {
@@ -106,6 +108,7 @@ function viewBoardInThisSession(boardId: string, userId = USER_ID): void {
 
 describe('/boards로 재진입한 사용자', () => {
   beforeEach(() => {
+    boardArrivalType = undefined;
     window.localStorage.clear();
     window.sessionStorage.clear();
   });
@@ -164,11 +167,11 @@ describe('/boards로 재진입한 사용자', () => {
 
   // 히스토리에 `/boards`가 남으면 뒤로가기가 `/boards`를 거쳐 곧장 같은 게시판으로 되돌린다.
   it('이동은 히스토리를 교체해 뒤로가기가 /boards로 돌아오지 않는다', async () => {
-    const router = enterBoardsEntry([cohort('board-29', -1, 10)]);
+    enterBoardsEntry([cohort('board-29', -1, 10)]);
 
     await screen.findByRole('heading');
 
-    expect(router.state.historyAction).toBe('REPLACE');
+    expect(boardArrivalType).toBe('REPLACE');
   });
 
   it('캐시가 없으면 서버 값으로 게시판을 고른다', async () => {

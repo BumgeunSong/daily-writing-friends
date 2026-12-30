@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createRerenderableRouterStub } from '@/test/utils/routerStub';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Board } from '@/board/model/Board';
 import { signInWithEmail, signOutUser } from '@/shared/auth/supabaseAuth';
@@ -23,22 +23,23 @@ const posthog = fakePosthog();
 
 function renderOnboarding() {
   const { Wrapper, queryClient } = withProviders();
-  const buildTree = () => (
-    <MemoryRouter initialEntries={['/join/onboarding']}>
-      <Wrapper>
-        <Routes>
-          <Route path='/join/onboarding' element={<OnboardingPage />} />
-          <Route path='/join/complete' element={<div>join-complete-sentinel</div>} />
-          <Route path='/boards' element={<div>boards-sentinel</div>} />
-        </Routes>
-      </Wrapper>
-    </MemoryRouter>
+  const { buildTree: buildStubTree, advanceTick } = createRerenderableRouterStub(
+    [
+      { path: '/join/onboarding', Component: () => <OnboardingPage /> },
+      { path: '/join/complete', Component: () => <div>join-complete-sentinel</div> },
+      { path: '/boards', Component: () => <div>boards-sentinel</div> },
+    ],
+    { Wrapper },
   );
+  const buildTree = () => buildStubTree(['/join/onboarding']);
   const rendered = render(buildTree());
   return {
     ...rendered,
     queryClient,
-    rerenderSameTree: () => rendered.rerender(buildTree()),
+    rerenderSameTree: () => {
+      advanceTick();
+      rendered.rerender(buildTree());
+    },
   };
 }
 

@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import PreviewBoardPage from '@/preview/components/PreviewBoardPage';
 import { signInWithEmail, signOutUser } from '@/shared/auth/supabaseAuth';
@@ -48,14 +48,10 @@ describe('저장소와 PostHog가 모두 실패해도 로그인과 신청이 진
     const user = userEvent.setup({ delay: null });
     const { Wrapper } = withProviders();
     render(
-      <MemoryRouter initialEntries={['/login']}>
-        <Wrapper>
-          <Routes>
-            <Route path='/login' element={<LoginPage />} />
-            <Route path='/boards' element={<div>boards-sentinel</div>} />
-          </Routes>
-        </Wrapper>
-      </MemoryRouter>,
+      inRoutesStub([
+          { path: '/login', Component: () => <LoginPage /> },
+          { path: '/boards', Component: () => <div>boards-sentinel</div> },
+      ], { initialEntries: ['/login'], Wrapper }),
     );
 
     await screen.findByLabelText('이메일');
@@ -71,14 +67,10 @@ describe('저장소와 PostHog가 모두 실패해도 로그인과 신청이 진
     const user = userEvent.setup({ delay: null });
     const { Wrapper: PreviewWrapper } = withProviders();
     const preview = render(
-      <MemoryRouter initialEntries={['/preview?utm_source=newsletter']}>
-        <PreviewWrapper>
-          <Routes>
-            <Route path='/preview' element={<PreviewBoardPage />} />
-            <Route path='/join' element={<div>join-sentinel</div>} />
-          </Routes>
-        </PreviewWrapper>
-      </MemoryRouter>,
+      inRoutesStub([
+          { path: '/preview', Component: () => <PreviewBoardPage /> },
+          { path: '/join', Component: () => <div>join-sentinel</div> },
+      ], { initialEntries: ['/preview?utm_source=newsletter'], Wrapper: PreviewWrapper }),
     );
     await user.click(screen.getAllByRole('button', { name: /다음 기수에 참여하기/ })[0]);
     expect(await screen.findByText('join-sentinel')).toBeInTheDocument();
@@ -86,14 +78,10 @@ describe('저장소와 PostHog가 모두 실패해도 로그인과 신청이 진
 
     const { Wrapper } = withProviders();
     render(
-      <MemoryRouter initialEntries={['/join/onboarding']}>
-        <Wrapper>
-          <Routes>
-            <Route path='/join/onboarding' element={<OnboardingPage />} />
-            <Route path='/join/complete' element={<div>join-complete-sentinel</div>} />
-          </Routes>
-        </Wrapper>
-      </MemoryRouter>,
+      inRoutesStub([
+          { path: '/join/onboarding', Component: () => <OnboardingPage /> },
+          { path: '/join/complete', Component: () => <div>join-complete-sentinel</div> },
+      ], { initialEntries: ['/join/onboarding'], Wrapper }),
     );
 
     await act(async () => {

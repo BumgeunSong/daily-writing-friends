@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { createRerenderableRouterStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initAnalytics } from '@/shared/lib/analytics';
 import { useNavigate } from '@/shared/navigation';
@@ -57,26 +57,27 @@ function ChangeSearchButton() {
 
 function renderJoin(entry: string) {
   const { Wrapper } = withProviders();
-  const buildTree = () => (
-    <MemoryRouter initialEntries={[entry]}>
-      <Wrapper>
-        <Routes>
-          <Route
-            path='/join'
-            element={
-              <>
-                <JoinIntroPage />
-                <ChangeSearchButton />
-              </>
-            }
-          />
-          <Route path='/login' element={<div>login-sentinel</div>} />
-        </Routes>
-      </Wrapper>
-    </MemoryRouter>
+  const { buildTree: buildStubTree, advanceTick } = createRerenderableRouterStub(
+    [
+      {
+        path: '/join',
+        Component: () => (
+          <>
+            <JoinIntroPage />
+            <ChangeSearchButton />
+          </>
+        ),
+      },
+      { path: '/login', Component: () => <div>login-sentinel</div> },
+    ],
+    { Wrapper },
   );
+  const buildTree = () => buildStubTree([entry]);
   const rendered = render(buildTree());
-  return { ...rendered, rerenderSameTree: () => rendered.rerender(buildTree()) };
+  return { ...rendered, rerenderSameTree: () => {
+      advanceTick();
+      rendered.rerender(buildTree());
+    } };
 }
 
 describe('/join 신청 퍼널 이벤트', () => {

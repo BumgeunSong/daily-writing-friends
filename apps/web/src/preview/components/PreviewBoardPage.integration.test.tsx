@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import PreviewBoardPage from './PreviewBoardPage';
@@ -10,7 +10,7 @@ import { withProviders } from '@/test/utils/withProviders';
  * Integration coverage for the public preview board (design doc §7, §9 step 2).
  *
  * The preview is static and read-only, so no MSW handlers are needed — the page
- * reads `PREVIEW_POSTS` directly. We mount it under a MemoryRouter at `/preview`
+ * reads `PREVIEW_POSTS` directly. We mount it under a route stub at `/preview`
  * and assert two contracts:
  *   1. navigation isolation: no rendered link escapes to a real app route, and
  *   2. a card smoke: the first post's title, author, and comment count render.
@@ -33,11 +33,12 @@ vi.mock('@/shared/hooks/useAuth', async () => {
 function renderPreviewBoard() {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={['/preview']}>
+    inRouterStub(
       <Wrapper>
         <PreviewBoardPage />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+      { initialEntries: ['/preview'] },
+    ),
   );
 }
 

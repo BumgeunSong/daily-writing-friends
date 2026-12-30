@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signOutUser } from '@/shared/auth/supabaseAuth';
 import { initAnalytics } from '@/shared/lib/analytics';
@@ -23,14 +23,10 @@ const posthog = fakePosthog();
 function renderLogin() {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={['/login']}>
-      <Wrapper>
-        <Routes>
-          <Route path='/login' element={<LoginPage />} />
-          <Route path='/boards' element={<div>boards-sentinel</div>} />
-        </Routes>
-      </Wrapper>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/login', Component: () => <LoginPage /> },
+        { path: '/boards', Component: () => <div>boards-sentinel</div> },
+    ], { initialEntries: ['/login'], Wrapper }),
   );
 }
 

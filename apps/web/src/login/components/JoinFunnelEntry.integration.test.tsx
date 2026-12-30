@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import PreviewBoardPage from '@/preview/components/PreviewBoardPage';
 import { signInWithEmail, signOutUser } from '@/shared/auth/supabaseAuth';
@@ -24,28 +24,20 @@ const posthog = fakePosthog();
 function renderPreview(entry: string) {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={[entry]}>
-      <Wrapper>
-        <Routes>
-          <Route path='/preview' element={<PreviewBoardPage />} />
-          <Route path='/join' element={<div>join-sentinel</div>} />
-        </Routes>
-      </Wrapper>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/preview', Component: () => <PreviewBoardPage /> },
+        { path: '/join', Component: () => <div>join-sentinel</div> },
+    ], { initialEntries: [entry], Wrapper }),
   );
 }
 
 function renderOnboarding() {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={['/join/onboarding']}>
-      <Wrapper>
-        <Routes>
-          <Route path='/join/onboarding' element={<OnboardingPage />} />
-          <Route path='/join/complete' element={<div>join-complete-sentinel</div>} />
-        </Routes>
-      </Wrapper>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/join/onboarding', Component: () => <OnboardingPage /> },
+        { path: '/join/complete', Component: () => <div>join-complete-sentinel</div> },
+    ], { initialEntries: ['/join/onboarding'], Wrapper }),
   );
 }
 

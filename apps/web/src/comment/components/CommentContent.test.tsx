@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { describe, it, expect } from 'vitest';
 import { CommentContent } from './CommentContent';
 import type { ProseMirrorDoc } from '@/shared/model/ProseMirror';
@@ -13,12 +13,10 @@ const mentionHtml =
 
 function renderContent(ui: ReactElement) {
   return render(
-    <MemoryRouter initialEntries={['/board']}>
-      <Routes>
-        <Route path='/board' element={ui} />
-        <Route path='/user/:userId' element={<div>profile page</div>} />
-      </Routes>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/board', Component: () => ui },
+        { path: '/user/:userId', Component: () => <div>profile page</div> },
+    ], { initialEntries: ['/board'] }),
   );
 }
 

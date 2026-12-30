@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -51,7 +51,7 @@ function countReactionRequests(rows: ReactionRowWire[]) {
 function renderCommentReactionLists(siblingText?: string) {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter>
+    inRouterStub(
       <Wrapper>
         {siblingText && <p>{siblingText}</p>}
         {COMMENTS.map((comment) => (
@@ -60,8 +60,8 @@ function renderCommentReactionLists(siblingText?: string) {
             entity={{ type: 'comment', boardId: 'b1', postId: 'p1', commentId: comment.id }}
           />
         ))}
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+    ),
   );
 }
 

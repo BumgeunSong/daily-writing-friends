@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SignupPage from './SignupPage';
 
@@ -31,13 +31,11 @@ function renderPage() {
   // 빨개진다. fireEvent를 쓸 때는 동기라서 없던 민감도다.
   const user = userEvent.setup({ delay: null });
   render(
-    <MemoryRouter initialEntries={['/signup']}>
-      <Routes>
-        <Route path="/signup" element={<><SignupPage /><PathSpy /></>} />
-        <Route path="/verify-email" element={<div>verify-email-stub</div>} />
-        <Route path="/login" element={<div>login-stub</div>} />
-      </Routes>
-    </MemoryRouter>,
+    inRoutesStub([
+        { path: '/signup', Component: () => <><SignupPage /><PathSpy /></> },
+        { path: '/verify-email', Component: () => <div>verify-email-stub</div> },
+        { path: '/login', Component: () => <div>login-stub</div> },
+    ], { initialEntries: ['/signup'] }),
   );
   return user;
 }

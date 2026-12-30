@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { inRoutesStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import JoinFormPageForActiveUser from './JoinFormPageForActiveUser';
 
@@ -28,13 +28,11 @@ vi.mock('@/shared/utils/reviewUtils', () => ({ addReviewToBoard: vi.fn() }));
 function renderPage() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/join/form/active-user']}>
-        <Routes>
-          <Route path="/join/form/active-user" element={<JoinFormPageForActiveUser />} />
-          <Route path="/join/already-applied" element={<div>already-applied-stub</div>} />
-          <Route path="/boards" element={<div>boards-stub</div>} />
-        </Routes>
-      </MemoryRouter>
+      {inRoutesStub([
+          { path: '/join/form/active-user', Component: () => <JoinFormPageForActiveUser /> },
+          { path: '/join/already-applied', Component: () => <div>already-applied-stub</div> },
+          { path: '/boards', Component: () => <div>boards-stub</div> },
+      ], { initialEntries: ['/join/form/active-user'] })}
     </QueryClientProvider>,
   );
 }

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as Sentry from '@sentry/react';
 import { http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router';
+import { inRouterStub } from '@/test/utils/routerStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import NewsletterEmailConfirmPage from './NewsletterEmailConfirmPage';
@@ -23,11 +23,12 @@ const FIRST_PAINT = { timeout: 8000 };
 function renderPage() {
   const { Wrapper } = withProviders();
   return render(
-    <MemoryRouter initialEntries={['/newsletter/email?token=t']}>
+    inRouterStub(
       <Wrapper>
         <NewsletterEmailConfirmPage />
-      </Wrapper>
-    </MemoryRouter>,
+      </Wrapper>,
+      { initialEntries: ['/newsletter/email?token=t'] },
+    ),
   );
 }
 
