@@ -11,6 +11,7 @@ export {
 export { fakePosthog, type FakePosthog, type FakePosthogScenario } from './fakePosthog';
 export { fakeRandom, type FakeRandom } from './fakeRandom';
 export { fakeResizeObserver, type FakeResizeObserver } from './fakeResizeObserver';
+export { fakeScrollIntoView, type FakeScrollIntoView } from './fakeScrollIntoView';
 export { fakeStorage, type FakeStorageScenario } from './fakeStorage';
 export { fakeUserAgent } from './fakeUserAgent';
 export { fakeViewport, type UnsupportedMatchMedia, type Viewport } from './fakeViewport';
