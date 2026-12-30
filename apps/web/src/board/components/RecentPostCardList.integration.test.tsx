@@ -76,7 +76,7 @@ function renderList(opts: { posts: PostRow[]; onPostsRequest?: (url: URL) => voi
 }
 
 describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
-  const sentinel = fakeIntersectionObserver();
+  const bottomMarker = fakeIntersectionObserver();
 
   it('renders empty state with "글 쓰러 가기" CTA when no posts exist', async () => {
     renderList({ posts: [] });
@@ -103,7 +103,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     expect(screen.queryByRole('button', { name: '글 쓰러 가기' })).not.toBeInTheDocument();
   });
 
-  it('renders first page and fetches next page with created_at cursor when sentinel intersects', async () => {
+  it('renders first page and fetches next page with created_at cursor when the bottom marker intersects', async () => {
     const requests: URL[] = [];
     const posts: PostRow[] = [
       makePostRow({ id: 'p1', title: 'Newest', created_at: '2026-01-15T00:00:00.000Z' }),
@@ -118,7 +118,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     expect(requests.length).toBeGreaterThanOrEqual(1);
     expect(requests[0].searchParams.has('created_at')).toBe(false);
 
-    act(() => sentinel.enterAll());
+    act(() => bottomMarker.enterAll());
 
     await waitFor(() => {
       const cursorCalls = requests.filter((u) => u.searchParams.get('created_at')?.startsWith('lt.'));
@@ -174,7 +174,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     });
     const resolvedButtonCount = countProfileButtons();
 
-    act(() => sentinel.enterAll());
+    act(() => bottomMarker.enterAll());
     await screen.findAllByText(SECOND_PAGE_TITLE);
 
     expect(countProfileButtons()).toBe(resolvedButtonCount);
@@ -183,8 +183,8 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
   it('does not fire any next-page fetch after hasNextPage settles to false', async () => {
     // The strongest contract for the infinite-list seam: once the cursor query
     // returns an empty page, useRecentPosts.hasNextPage flips false and NO
-    // subsequent sentinel intersection can produce a fetch — no matter how
-    // rapidly the sentinel toggles. A bound like `cursorRequestsCount <= 2`
+    // subsequent bottom marker intersection can produce a fetch — no matter how
+    // rapidly the bottom marker toggles. A bound like `cursorRequestsCount <= 2`
     // would silently accept a runaway-bug regression that bursts a few
     // duplicates before settling; the invariant we want is hard zero after
     // exhaustion.
@@ -198,7 +198,7 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
     await screen.findAllByRole('button', { name: '게시글 상세로 이동' });
 
     // Trigger the cursor fetch and wait for the empty page to settle.
-    act(() => sentinel.enterAll());
+    act(() => bottomMarker.enterAll());
     await waitFor(() => {
       const cursorCalls = requests.filter((u) => u.searchParams.get('created_at')?.startsWith('lt.'));
       expect(cursorCalls.length).toBeGreaterThanOrEqual(1);
@@ -210,11 +210,11 @@ describe('RecentPostCardList — Pattern 1 (infinite-query list)', () => {
 
     const requestsAfterExhaustion = requests.length;
 
-    // Sentinel re-enters view several times after exhaustion — must not fetch.
-    act(() => sentinel.leaveAll());
-    act(() => sentinel.enterAll());
-    act(() => sentinel.leaveAll());
-    act(() => sentinel.enterAll());
+    // The bottom marker re-enters view several times after exhaustion — must not fetch.
+    act(() => bottomMarker.leaveAll());
+    act(() => bottomMarker.enterAll());
+    act(() => bottomMarker.leaveAll());
+    act(() => bottomMarker.enterAll());
     await new Promise((resolve) => setTimeout(resolve, 30));
 
     expect(requests.length).toBe(requestsAfterExhaustion);
