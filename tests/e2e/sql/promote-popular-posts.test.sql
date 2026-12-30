@@ -65,6 +65,19 @@ SELECT pg_temp.mk_post('p-self',     'board',   interval '48 hours',          9)
 INSERT INTO public.likes (id, post_id, user_id)
 VALUES ('p-self-lself', 'p-self', 'f2000000-0000-0000-0000-000000000000');
 
+-- Author own comment: 9 others + 1 own comment is score 10 but only 9 count.
+SELECT pg_temp.mk_post('p-selfc',    'board',   interval '48 hours',          9);
+INSERT INTO public.comments (id, post_id, user_id, user_name, content)
+VALUES ('p-selfc-c', 'p-selfc', 'f2000000-0000-0000-0000-000000000000', 'Promo0', 'own comment');
+-- Author own reply: 8 likes + 1 comment by u1 + 1 own reply is score 10 but only 9 count.
+SELECT pg_temp.mk_post('p-selfr',    'board',   interval '48 hours',          8);
+INSERT INTO public.comments (id, post_id, user_id, user_name, content)
+VALUES ('p-selfr-c', 'p-selfr', 'f2000000-0000-0000-0000-000000000001', 'Promo1', 'other comment');
+INSERT INTO public.replies (id, comment_id, post_id, user_id, user_name, content)
+VALUES ('p-selfr-r', 'p-selfr-c', 'p-selfr', 'f2000000-0000-0000-0000-000000000000', 'Promo0', 'own reply');
+
+SELECT pg_temp.expect('p-selfc and p-selfr have engagement_score 10',
+  (SELECT count(*) FROM public.posts WHERE id IN ('p-selfc', 'p-selfr') AND engagement_score = 10) = 2);
 SELECT pg_temp.expect('p-self has engagement_score 10 including the self like',
   (SELECT engagement_score FROM public.posts WHERE id = 'p-self') = 10);
 
@@ -87,7 +100,9 @@ SELECT pg_temp.expect('members is untouched (no promoted_at)',
   pg_temp.vis('p-members') = 'members' AND (SELECT promoted_at IS NULL FROM public.posts WHERE id = 'p-members'));
 SELECT pg_temp.expect('posts before the since time stay board', pg_temp.vis('p-old') = 'board');
 SELECT pg_temp.expect('poodle (notice/character) post stays board', pg_temp.vis('p-poodle') = 'board');
-SELECT pg_temp.expect('author own activity is not counted', pg_temp.vis('p-self') = 'board');
+SELECT pg_temp.expect('author own like is not counted', pg_temp.vis('p-self') = 'board');
+SELECT pg_temp.expect('author own comment is not counted', pg_temp.vis('p-selfc') = 'board');
+SELECT pg_temp.expect('author own reply is not counted', pg_temp.vis('p-selfr') = 'board');
 
 SELECT pg_temp.expect('promoted_at is recorded',
   (SELECT promoted_at IS NOT NULL FROM public.posts WHERE id = 'p-ten'));
