@@ -114,6 +114,9 @@ describe('parseNotificationRow', () => {
         read: false,
       });
       expect(result.type).toBe(NotificationType.POST_PROMOTED);
+      expect(result.boardId).toBe('b1');
+      expect(result.postId).toBe('p1');
+      expect(result.fromUserId).toBe('u1');
     });
 
     it('parses MENTION_ON_COMMENT', () => {
