@@ -902,6 +902,7 @@ export type Database = {
           notice_cta_label: string | null
           notice_cta_url: string | null
           notice_pinned_at: string | null
+          promoted_at: string | null
           thumbnail_image_url: string | null
           title: string
           updated_at: string
@@ -926,6 +927,7 @@ export type Database = {
           notice_cta_label?: string | null
           notice_cta_url?: string | null
           notice_pinned_at?: string | null
+          promoted_at?: string | null
           thumbnail_image_url?: string | null
           title: string
           updated_at?: string
@@ -950,6 +952,7 @@ export type Database = {
           notice_cta_label?: string | null
           notice_cta_url?: string | null
           notice_pinned_at?: string | null
+          promoted_at?: string | null
           thumbnail_image_url?: string | null
           title?: string
           updated_at?: string
@@ -1527,6 +1530,7 @@ export type Database = {
         Args: { p_name: string }
         Returns: string
       }
+      promote_popular_posts: { Args: never; Returns: number }
       set_my_newsletter_subscription: {
         Args: { p_source: string; p_subscribed: boolean }
         Returns: string
