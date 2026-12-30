@@ -100,6 +100,16 @@ describe('parseNotificationRow', () => {
       expect(result.type).toBe(NotificationType.LIKE_ON_POST);
     });
 
+    it('parses POST_PROMOTED', () => {
+      const result = parseNotificationRow({
+        ...baseRow,
+        type: NotificationType.POST_PROMOTED,
+        comment_id: null,
+        reply_id: null,
+      });
+      expect(result.type).toBe(NotificationType.POST_PROMOTED);
+    });
+
     it('parses MENTION_ON_COMMENT', () => {
       const result = parseNotificationRow({
         ...baseRow,

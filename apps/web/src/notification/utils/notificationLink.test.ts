@@ -69,4 +69,9 @@ describe('buildNotificationLink', () => {
     const like = { ...base, type: NotificationType.LIKE_ON_POST } as Notification;
     expect(buildNotificationLink(like)).toBe('/board/board-1/post/post-1');
   });
+
+  it('links a promotion notice to the post edit page', () => {
+    const n = { ...base, type: NotificationType.POST_PROMOTED } as Notification;
+    expect(buildNotificationLink(n)).toBe('/board/board-1/edit/post-1');
+  });
 });
