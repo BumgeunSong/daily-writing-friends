@@ -4,6 +4,7 @@
  * 대상 확인, 정리, 미리보기/반영은 실제 코드가 돈다.
  */
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
+import type { MockInstance } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAEGEUL_POODLE_USER_ID } from '../notice/rules';
 
@@ -167,7 +168,7 @@ async function call(token: string, name: string, args: Record<string, unknown>) 
 const toolNames = async (token: string) => (await rpc(token, 'tools/list')).json.result?.tools?.map((t) => t.name) ?? [];
 const snapshot = () => JSON.stringify(db);
 
-let errorLog: ReturnType<typeof vi.spyOn>;
+let errorLog: MockInstance<typeof console.error>;
 beforeEach(() => {
   seed();
   clientsCreated.mockClear();
