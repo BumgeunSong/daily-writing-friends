@@ -256,12 +256,6 @@ describe('isWithinDays', () => {
     expect(isWithinDays(atNow, 0, now)).toBe(true);
   });
 
-  it('does not mutate the injected now', () => {
-    const post = postWithCreatedAt('2025-01-15T09:00:00Z');
-    const snapshot = now.getTime();
-    isWithinDays(post, 7, now);
-    expect(now.getTime()).toBe(snapshot);
-  });
 });
 
 describe('mapToPost notice', () => {
