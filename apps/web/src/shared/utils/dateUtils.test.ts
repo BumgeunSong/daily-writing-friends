@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   isWorkingDay,
   isConfigurableHoliday,
+  formatDateToKorean,
   formatDate,
   getRelativeTime,
   getDateKey,
@@ -61,6 +62,13 @@ describe('dateUtils', () => {
     });
   });
 
+
+  describe('formatDateToKorean', () => {
+    it('12시간제로 오전과 오후를 구분해 표기한다', () => {
+      expect(formatDateToKorean(new Date('2025-01-15T14:30:00'))).toMatch(/오후|PM/);
+      expect(formatDateToKorean(new Date('2025-01-15T09:30:00'))).toMatch(/오전|AM/);
+    });
+  });
 
   describe('formatDate', () => {
     it('should format date to YYYY.MM.DD format', () => {

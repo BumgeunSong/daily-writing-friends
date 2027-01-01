@@ -49,6 +49,14 @@ describe('getErrorMessage', () => {
     expect(getErrorMessage(new Error('something broke'))).toBe('something broke');
   });
 
+  it.each([
+    ['null', null, 'null'],
+    ['undefined', undefined, 'undefined'],
+    ['숫자', 404, '404'],
+  ])('%s 오류는 값을 그대로 문자열로 만든다', (_name, error, expected) => {
+    expect(getErrorMessage(error)).toBe(expected);
+  });
+
   it('handles string errors', () => {
     expect(getErrorMessage('plain string error')).toBe('plain string error');
   });

@@ -174,8 +174,24 @@ describe('sanitizeHtml', () => {
       expect(isValidHttpUrl('https://example.com')).toBe(true);
     });
 
+    it.each([
+      ['경로', 'https://example.com/a/b'],
+      ['쿼리', 'https://example.com?q=1'],
+      ['포트', 'http://localhost:3000'],
+      ['프래그먼트', 'https://example.com#top'],
+    ])('%s가 있는 URL도 링크로 받는다', (_name, url) => {
+      expect(isValidHttpUrl(url)).toBe(true);
+    });
+
     it('should return false for javascript URL', () => {
       expect(isValidHttpUrl('javascript:alert(1)')).toBe(false);
+    });
+
+    it.each([
+      ['ftp', 'ftp://example.com/file'],
+      ['file', 'file:///etc/passwd'],
+    ])('%s 프로토콜 URL은 링크로 받지 않는다', (_name, url) => {
+      expect(isValidHttpUrl(url)).toBe(false);
     });
 
     it('should return false for data URL', () => {
