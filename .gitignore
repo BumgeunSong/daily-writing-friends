@@ -72,6 +72,9 @@ blob-report/
 **/storageState.non-member.json
 **/setup-failure-screenshot.png
 
+# ESLint cache (local lint speedup; never commit)
+.eslintcache
+
 # Test Coverage
 coverage/
 data/*
