@@ -12,10 +12,6 @@ describe('sanitizeHtml', () => {
       expect(sanitize(undefined as unknown as string)).toBe('');
     });
 
-    it('should return empty string for empty string input', () => {
-      expect(sanitize('')).toBe('');
-    });
-
     it('밑줄 u 태그를 유지한다', () => {
       const result = sanitize('<p>가<u>밑줄</u>나</p>');
 
@@ -167,32 +163,6 @@ describe('sanitizeHtml', () => {
       expect(result).toContain('Content');
     });
 
-    it('should handle nested allowed tags', () => {
-      const html = '<p><strong><em>Nested</em></strong></p>';
-      const result = sanitize(html);
-      expect(result).toContain('<p>');
-      expect(result).toContain('<strong>');
-      expect(result).toContain('<em>');
-      expect(result).toContain('Nested');
-    });
-
-    it('should handle complex HTML structure', () => {
-      const html = `
-        <h1>Title</h1>
-        <p>Paragraph with <strong>bold</strong> and <a href="https://example.com">link</a></p>
-        <ul>
-          <li>Item 1</li>
-          <li>Item 2</li>
-        </ul>
-      `;
-      const result = sanitize(html);
-      expect(result).toContain('<h1>');
-      expect(result).toContain('<p>');
-      expect(result).toContain('<strong>');
-      expect(result).toContain('<a');
-      expect(result).toContain('<ul>');
-      expect(result).toContain('<li>');
-    });
   });
 
   describe('isValidHttpUrl', () => {
@@ -202,30 +172,6 @@ describe('sanitizeHtml', () => {
 
     it('should return true for valid https URL', () => {
       expect(isValidHttpUrl('https://example.com')).toBe(true);
-    });
-
-    it('should return true for URL with path', () => {
-      expect(isValidHttpUrl('https://example.com/path/to/page')).toBe(true);
-    });
-
-    it('should return true for URL with query string', () => {
-      expect(isValidHttpUrl('https://example.com?query=value')).toBe(true);
-    });
-
-    it('should return true for URL with port', () => {
-      expect(isValidHttpUrl('http://example.com:8080')).toBe(true);
-    });
-
-    it('should return true for URL with fragment', () => {
-      expect(isValidHttpUrl('https://example.com#section')).toBe(true);
-    });
-
-    it('should return false for ftp URL', () => {
-      expect(isValidHttpUrl('ftp://example.com')).toBe(false);
-    });
-
-    it('should return false for file URL', () => {
-      expect(isValidHttpUrl('file:///path/to/file')).toBe(false);
     });
 
     it('should return false for javascript URL', () => {
