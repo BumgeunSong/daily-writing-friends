@@ -120,8 +120,30 @@ describe('sanitizeAnalyticsProperties', () => {
       expect(result.properties).toEqual({
         $current_url: '/boards',
         $pathname: '/user/:id',
+        is_standalone: false,
+        platform: 'desktop',
       });
     });
+  });
+});
+
+describe('표시 모드 속성은 이벤트 수를 바꾸지 않는다', () => {
+  declareProductionAnalytics();
+  const posthog = fakePosthog();
+
+  it('captureEvent 한 번은 capture 한 번이고 identify도 늘지 않는다', async () => {
+    const { initAnalytics, captureEvent, identifyUser } = await loadAnalytics();
+    await initAnalytics();
+    identifyUser(USER_ID);
+    captureEvent('write_started', { board: 'book' });
+    captureEvent('write_submitted');
+
+    expect(posthog.sentEvents.map((sent) => sent.event)).toEqual([
+      'write_started',
+      'write_submitted',
+    ]);
+    expect(posthog.identifications).toHaveLength(1);
+    expect(posthog.personPropertyUpdates).toEqual([]);
   });
 });
 

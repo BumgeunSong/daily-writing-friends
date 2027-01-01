@@ -1,4 +1,5 @@
 import type { CaptureResult, PostHog, PostHogConfig, Properties } from 'posthog-js';
+import { readDisplayContext } from '@/shared/lib/displayContext';
 import { swallowError, swallowSync } from '@/shared/utils/swallowError';
 
 const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
@@ -90,7 +91,10 @@ export const sanitizeAnalyticsProperties = (properties: Properties): Properties 
 };
 
 const sanitizeCaptureResult = (result: CaptureResult): CaptureResult => {
-  result.properties = sanitizeAnalyticsProperties(result.properties);
+  result.properties = {
+    ...sanitizeAnalyticsProperties(result.properties),
+    ...readDisplayContext(),
+  };
   return result;
 };
 
