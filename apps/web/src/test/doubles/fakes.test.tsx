@@ -7,6 +7,7 @@ import {
   fakeConsole,
   fakeIntersectionObserver,
   fakeRandom,
+  fakeResizeObserver,
   fakeStorage,
   fakeViewport,
   respondOnlyTo,
@@ -57,6 +58,17 @@ describe('fakeClock', () => {
 describe('fakeIntersectionObserver', () => {
   const observer = fakeIntersectionObserver();
 
+  it('관찰 중인 대상의 들어오고 나감을 구동한다', () => {
+    const target = document.createElement('div');
+    const states: boolean[] = [];
+    new IntersectionObserver((entries) => {
+      states.push(entries[0].isIntersecting);
+    }).observe(target);
+    observer.enter(target);
+    observer.leave(target);
+    expect(states).toEqual([true, false]);
+  });
+
   it('한 observer의 disconnect가 다른 observer의 대상을 지우지 않는다', () => {
     const target = document.createElement('div');
     let seen = false;
@@ -68,6 +80,34 @@ describe('fakeIntersectionObserver', () => {
     other.disconnect();
     observer.enter(target);
     expect(seen).toBe(true);
+  });
+});
+
+describe('fakeIntersectionObserver 전체 구동', () => {
+  const observer = fakeIntersectionObserver();
+
+  it('관찰 중인 모든 대상의 들어오고 나감을 한꺼번에 구동한다', () => {
+    const states: boolean[] = [];
+    const watcher = new IntersectionObserver((entries) => {
+      states.push(entries[0].isIntersecting);
+    });
+    watcher.observe(document.createElement('div'));
+    watcher.observe(document.createElement('div'));
+    observer.enterAll();
+    observer.leaveAll();
+    expect(states).toEqual([true, true, false, false]);
+  });
+
+  it('관찰 중인 대상이 없으면 던진다', () => {
+    expect(() => observer.enterAll()).toThrow();
+  });
+});
+
+describe('fakeResizeObserver', () => {
+  const observer = fakeResizeObserver();
+
+  it('관찰하지 않는 대상은 던진다', () => {
+    expect(() => observer.resize(document.createElement('div'), { width: 1, height: 1 })).toThrow();
   });
 });
 
@@ -115,6 +155,15 @@ describe('Toaster', () => {
   it('앞 테스트의 토스트는 setupTest가 정리한다', () => {
     render(<Toaster />);
     expect(screen.queryByText('저장했다')).not.toBeInTheDocument();
+  });
+});
+
+describe('fakeViewport', () => {
+  fakeViewport({ width: 390, colorScheme: 'dark' });
+
+  it('색상 모드를 평가한다', () => {
+    expect(window.matchMedia('(prefers-color-scheme: dark)').matches).toBe(true);
+    expect(window.matchMedia('(prefers-color-scheme: light)').matches).toBe(false);
   });
 });
 

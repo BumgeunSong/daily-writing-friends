@@ -238,6 +238,30 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     expect(screen.getByRole('button', { name: '다음줄' })).toBeDisabled();
   });
 
+  it('submits createPost exactly once on rapid double-click of the final "제출" button', async () => {
+    const user = userEvent.setup();
+    let insertCount = 0;
+    server.use(
+      createPostHandler({
+        onInsert: () => {
+          insertCount += 1;
+        },
+      }),
+    );
+    renderPage();
+
+    await answerAndAdvance(user, '답변1');
+    await answerAndAdvance(user, '답변2');
+
+    const textarea = await findEditableTextbox();
+    await user.type(textarea, '답변3');
+    const completeButton = screen.getByRole('button', { name: '제출' });
+    await Promise.all([user.click(completeButton), user.click(completeButton)]);
+
+    await screen.findByText('게시글 상세');
+    expect(insertCount).toBe(1);
+  });
+
   it('does not call createPost twice when "제출" is clicked twice before React re-renders', async () => {
     const user = userEvent.setup();
     const onInsert = vi.fn();
