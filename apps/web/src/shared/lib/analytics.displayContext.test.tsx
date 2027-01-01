@@ -44,6 +44,26 @@ describe('모든 이벤트에 붙는 표시 모드 속성', () => {
     });
   });
 
+  describe('display-mode가 standalone인 Android 설치 앱이면', () => {
+    fakeUserAgent({ userAgent: ANDROID });
+    fakeViewport({ width: 412, height: 915, displayMode: 'standalone' });
+    const posthog = fakePosthog();
+
+    it('is_standalone true를 붙인다', async () => {
+      expect(await sendOne(posthog)).toMatchObject({ is_standalone: true, platform: 'android' });
+    });
+  });
+
+  describe('display-mode가 browser이면', () => {
+    fakeUserAgent({ userAgent: ANDROID });
+    fakeViewport({ width: 412, height: 915, displayMode: 'browser' });
+    const posthog = fakePosthog();
+
+    it('is_standalone false를 붙인다', async () => {
+      expect(await sendOne(posthog)).toMatchObject({ is_standalone: false });
+    });
+  });
+
   describe('matchMedia가 없는 환경이면', () => {
     fakeViewport({ matchMedia: 'unsupported' });
     const posthog = fakePosthog();

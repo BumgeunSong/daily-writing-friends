@@ -8,6 +8,7 @@ export interface Viewport {
   readonly width: number;
   readonly height?: number;
   readonly colorScheme?: 'light' | 'dark';
+  readonly displayMode?: 'browser' | 'standalone';
 }
 
 export interface UnsupportedMatchMedia {
@@ -26,12 +27,13 @@ export function fakeViewport(viewport: Viewport | UnsupportedMatchMedia): void {
         vi.stubGlobal('matchMedia', undefined);
         return;
       }
-      const { width, height, colorScheme } = viewport;
+      const { width, height, colorScheme, displayMode } = viewport;
       const values = {
         type: 'screen',
         width: `${width}px`,
         ...(height === undefined ? {} : { height: `${height}px` }),
         ...(colorScheme === undefined ? {} : { 'prefers-color-scheme': colorScheme }),
+        ...(displayMode === undefined ? {} : { 'display-mode': displayMode }),
       };
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: match(query, values),
