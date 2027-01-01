@@ -12,7 +12,6 @@ import {
   answerPersonalizedQuestionsHandler,
   justThreeQuestionsErrorHandler,
   justThreeQuestionsHandler,
-  justThreeQuestionsPendingHandler,
   personalizedQuestionsErrorHandler,
   personalizedQuestionsHandler,
 } from '@/test/msw/handlers/justThreeQuestions';
