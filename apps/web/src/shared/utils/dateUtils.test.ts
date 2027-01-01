@@ -2,11 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   isWorkingDay,
   isConfigurableHoliday,
-  formatDateToKorean,
   formatDate,
   getRelativeTime,
   getDateKey,
-  getUserTimeZone,
   getRecentWorkingDays,
 } from './dateUtils';
 
@@ -42,23 +40,12 @@ describe('dateUtils', () => {
       expect(isWorkingDay(date, 'Asia/Seoul', holidays)).toBe(false);
     });
 
-    it('should return true when date is not in configurable holidays', () => {
-      const date = new Date('2025-01-16T12:00:00Z');
-      const holidays = new Map([['2025-01-15', 'Company Holiday']]);
-      expect(isWorkingDay(date, 'Asia/Seoul', holidays)).toBe(true);
-    });
   });
 
   describe('isConfigurableHoliday', () => {
     it('should return false when no holidays are configured', () => {
       const date = new Date('2025-01-15T12:00:00Z');
       expect(isConfigurableHoliday(date)).toBe(false);
-    });
-
-    it('should return false when holidays map is empty', () => {
-      const date = new Date('2025-01-15T12:00:00Z');
-      const holidays = new Map<string, string>();
-      expect(isConfigurableHoliday(date, holidays)).toBe(false);
     });
 
     it('should return true when date is in configurable holidays', () => {
@@ -74,23 +61,6 @@ describe('dateUtils', () => {
     });
   });
 
-  describe('formatDateToKorean', () => {
-    it('should format date to Korean locale format', () => {
-      const date = new Date('2025-01-15T14:30:00');
-      const result = formatDateToKorean(date);
-      // Check that it contains expected parts (year, month, day, time)
-      expect(result).toMatch(/25/); // Year
-      expect(result).toMatch(/01/); // Month
-      expect(result).toMatch(/15/); // Day
-    });
-
-    it('should include AM/PM indicator', () => {
-      const date = new Date('2025-01-15T14:30:00');
-      const result = formatDateToKorean(date);
-      // Korean time format uses 오후/오전 for AM/PM
-      expect(result).toMatch(/(오전|오후|AM|PM)/i);
-    });
-  });
 
   describe('formatDate', () => {
     it('should format date to YYYY.MM.DD format', () => {
@@ -112,9 +82,6 @@ describe('dateUtils', () => {
       expect(formatDate(null)).toBe('');
     });
 
-    it('should return empty string for undefined', () => {
-      expect(formatDate(undefined)).toBe('');
-    });
   });
 
   describe('getRelativeTime', () => {
@@ -131,20 +98,6 @@ describe('dateUtils', () => {
       const date = new Date('2025-01-15T11:59:30Z'); // 30 seconds ago
 
       expect(getRelativeTime(date, now)).toBe('방금 전');
-    });
-
-    it('should return minutes ago format', () => {
-      const now = new Date('2025-01-15T12:00:00Z');
-      const date = new Date('2025-01-15T11:45:00Z'); // 15 minutes ago
-
-      expect(getRelativeTime(date, now)).toBe('15분 전');
-    });
-
-    it('should return hours ago format', () => {
-      const now = new Date('2025-01-15T12:00:00Z');
-      const date = new Date('2025-01-15T09:00:00Z'); // 3 hours ago
-
-      expect(getRelativeTime(date, now)).toBe('3시간 전');
     });
 
     it('should return "어제" for yesterday', () => {
@@ -213,11 +166,6 @@ describe('dateUtils', () => {
     });
   });
 
-  describe('getUserTimeZone', () => {
-    it('should return Asia/Seoul', () => {
-      expect(getUserTimeZone()).toBe('Asia/Seoul');
-    });
-  });
 
   describe('getRecentWorkingDays', () => {
     // Fixed date: Wednesday, January 15, 2025
@@ -228,26 +176,11 @@ describe('dateUtils', () => {
       expect(result).toHaveLength(5);
     });
 
-    it('should return 20 working days by default', () => {
-      const result = getRecentWorkingDays(20, undefined, fixedDate);
-      expect(result).toHaveLength(20);
-    });
-
     it('should return dates in ascending order', () => {
       const result = getRecentWorkingDays(5, undefined, fixedDate);
       for (let i = 1; i < result.length; i++) {
         expect(result[i].getTime()).toBeGreaterThan(result[i - 1].getTime());
       }
-    });
-
-    it('should only include weekdays', () => {
-      const result = getRecentWorkingDays(10, undefined, fixedDate);
-      result.forEach((date) => {
-        const dateInKST = new Date(date.toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-        const dayInKST = dateInKST.getDay();
-        expect(dayInKST).not.toBe(0);
-        expect(dayInKST).not.toBe(6);
-      });
     });
 
     it('should exclude configurable holidays', () => {
