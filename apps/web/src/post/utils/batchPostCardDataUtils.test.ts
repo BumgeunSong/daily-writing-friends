@@ -297,6 +297,14 @@ describe('buildPostCardDataMap', () => {
       );
       expect(result.get('u1')?.isDonator).toBe(false);
     });
+
+    it('is true even when the author has no user row', () => {
+      const result = buildPostCardDataMap(
+        baseInput({ authorIds: ['ghost'], users: [], donatorIds: new Set(['ghost']) }),
+      );
+      expect(result.get('ghost')?.isDonator).toBe(true);
+      expect(result.get('ghost')?.authorData.displayName).toBe('??');
+    });
   });
 
   it('returns a Map keyed by authorId with one entry per input id', () => {
