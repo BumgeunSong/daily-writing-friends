@@ -1,9 +1,11 @@
--- Regression test: get_app_config() (SECURITY DEFINER, reads the vault
--- service_role_key) is not executable by anon or authenticated, and stays
--- executable by service_role and its owner. Runs in a transaction and rolls back.
+-- SQL test: get_app_config() (SECURITY DEFINER, reads the vault service_role_key)
+-- is not executable by anon or authenticated, and stays executable by
+-- service_role and its owner. Runs in a transaction and rolls back.
 --
---   docker exec -i supabase_db_<project> psql -U postgres -v ON_ERROR_STOP=1 \
---     < supabase/tests/get_app_config_privileges.sql
+-- Run with:
+--   docker exec -i supabase_db_DailyWritingFriends \
+--     psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+--     < tests/e2e/sql/get-app-config-privileges.test.sql
 --
 -- Probes with a key that does not exist, so no secret is ever read.
 
