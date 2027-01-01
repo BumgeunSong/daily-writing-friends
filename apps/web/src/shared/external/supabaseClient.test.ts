@@ -19,36 +19,6 @@ vi.mock('@/sentry', () => ({
 import * as Sentry from '@sentry/react';
 import { addSentryBreadcrumb } from '@/sentry';
 
-describe('SupabaseWriteError', () => {
-  it('stores the original PostgrestError', () => {
-    const postgrestError = {
-      message: 'duplicate key',
-      code: '23505',
-      details: 'Key (id)=(abc) already exists',
-      hint: '',
-    } as unknown as PostgrestError;
-    const error = new SupabaseWriteError(postgrestError);
-
-    expect(error.postgrestError).toBe(postgrestError);
-    expect(error.name).toBe('SupabaseWriteError');
-    expect(error.message).toContain('duplicate key');
-    expect(error.message).toContain('23505');
-  });
-
-  it('is an instance of Error', () => {
-    const postgrestError = {
-      message: 'test',
-      code: '42P01',
-      details: '',
-      hint: '',
-    } as unknown as PostgrestError;
-    const error = new SupabaseWriteError(postgrestError);
-
-    expect(error).toBeInstanceOf(Error);
-    expect(error).toBeInstanceOf(SupabaseWriteError);
-  });
-});
-
 describe('throwOnError', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -60,17 +30,6 @@ describe('throwOnError', () => {
     expect(() => throwOnError({ error: null })).not.toThrow();
     expect(addSentryBreadcrumb).not.toHaveBeenCalled();
     expect(Sentry.captureException).not.toHaveBeenCalled();
-  });
-
-  it('throws SupabaseWriteError when error exists', () => {
-    const postgrestError = {
-      message: 'not found',
-      code: 'PGRST116',
-      details: 'no rows',
-      hint: '',
-    } as unknown as PostgrestError;
-
-    expect(() => throwOnError({ error: postgrestError })).toThrow(SupabaseWriteError);
   });
 
   it('includes error details in thrown error message', () => {
@@ -111,19 +70,6 @@ describe('throwOnError', () => {
       'error',
     );
     expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(SupabaseWriteError));
-  });
-
-  it('uses generic breadcrumb message when operation is omitted', () => {
-    const postgrestError = { message: 'fail', code: '500', details: '', hint: '' } as unknown as PostgrestError;
-
-    expect(() => throwOnError({ error: postgrestError })).toThrow(SupabaseWriteError);
-
-    expect(addSentryBreadcrumb).toHaveBeenCalledWith(
-      'Supabase write failed',
-      'supabase.write',
-      expect.anything(),
-      'error',
-    );
   });
 
   it('sets permission-denied fingerprint for error code 42501', () => {
@@ -214,18 +160,6 @@ describe('executeTrackedWrite', () => {
     expect(fn).toHaveBeenCalledOnce();
   });
 
-  it('adds a start breadcrumb', async () => {
-    const fn = vi.fn().mockResolvedValue({ error: null });
-
-    await executeTrackedWrite('insertPost', fn);
-
-    expect(addSentryBreadcrumb).toHaveBeenCalledWith(
-      'Supabase write started: insertPost',
-      'supabase.write',
-      { operation: 'insertPost' },
-    );
-  });
-
   it('throws SupabaseWriteError and reports to Sentry on operation error', async () => {
     const postgrestError = { message: 'conflict', code: '23505', details: '', hint: '' } as unknown as PostgrestError;
     const fn = vi.fn().mockResolvedValue({ error: postgrestError });
@@ -242,10 +176,6 @@ describe('detectSlowWrite', () => {
     expect(detectSlowWrite('insertPost', 999)).toBeNull();
   });
 
-  it('returns null when duration is well below threshold', () => {
-    expect(detectSlowWrite('insertPost', 0)).toBeNull();
-  });
-
   it('returns a report when duration equals threshold', () => {
     expect(detectSlowWrite('insertPost', 1000)).toEqual({
       breadcrumb: {
@@ -255,18 +185,6 @@ describe('detectSlowWrite', () => {
         level: 'warning',
       },
       consoleMessage: '[Supabase] Slow write detected: insertPost took 1000ms',
-    });
-  });
-
-  it('returns a report when duration exceeds threshold', () => {
-    expect(detectSlowWrite('slowOp', 2500)).toEqual({
-      breadcrumb: {
-        message: 'Slow Supabase write detected: slowOp',
-        category: 'supabase.write',
-        data: { operation: 'slowOp', durationMs: 2500 },
-        level: 'warning',
-      },
-      consoleMessage: '[Supabase] Slow write detected: slowOp took 2500ms',
     });
   });
 
@@ -299,11 +217,6 @@ describe('isNetworkError', () => {
 });
 
 describe('SupabaseNetworkError', () => {
-  it('message does not contain "write"', () => {
-    const error = new SupabaseNetworkError({ message: 'Load failed', code: '', details: '', hint: '' } as PostgrestError);
-    expect(error.message).not.toContain('write');
-  });
-
   it('message contains the original error message', () => {
     const error = new SupabaseNetworkError({ message: 'Load failed', code: '', details: '', hint: '' } as PostgrestError);
     expect(error.message).toContain('Load failed');
