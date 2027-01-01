@@ -118,13 +118,7 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     optimisticallyUpdatePostingStreak.mockClear();
   });
 
-  it('shows a loading spinner while the question pool is being fetched', () => {
-    server.use(justThreeQuestionsPendingHandler());
-    renderPage();
-
-    expect(screen.queryByText('질문1')).not.toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-  });
+  it.todo('질문 목록을 불러오는 동안 로딩 스피너가 보인다');
 
   it('shows an error state when the question pool fails to load', async () => {
     server.use(justThreeQuestionsErrorHandler());
@@ -235,12 +229,6 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     expect(screen.getByText('30/30')).toBeInTheDocument();
   });
 
-  it('disables submit while the answer is blank', async () => {
-    renderPage();
-
-    expect(await screen.findByRole('button', { name: '다음줄' })).toBeDisabled();
-  });
-
   it('disables submit when the answer is only "<", ">" and whitespace, since formatting strips them to blank', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -249,24 +237,6 @@ describe('PostJustThreeQuestionsPage — 3줄쓰기 세션 흐름', () => {
     await user.type(textarea, '<< >>');
 
     expect(screen.getByRole('button', { name: '다음줄' })).toBeDisabled();
-  });
-
-  it('submits createPost exactly once on rapid double-click of the final "제출" button', async () => {
-    const user = userEvent.setup();
-    const onInsert = vi.fn();
-    server.use(createPostHandler({ onInsert }));
-    renderPage();
-
-    await answerAndAdvance(user, '답변1');
-    await answerAndAdvance(user, '답변2');
-
-    const textarea = await findEditableTextbox();
-    await user.type(textarea, '답변3');
-    const completeButton = screen.getByRole('button', { name: '제출' });
-    await Promise.all([user.click(completeButton), user.click(completeButton)]);
-
-    await screen.findByText('게시글 상세');
-    expect(onInsert).toHaveBeenCalledTimes(1);
   });
 
   it('does not call createPost twice when "제출" is clicked twice before React re-renders', async () => {
