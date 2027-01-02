@@ -14,7 +14,7 @@ name: Deploy web to Vercel
       - .npmrc
       - .github/workflows/vercel-web-deploy.yml
   workflow_dispatch:
-# Same ordering rule as the Firebase deploy: a slow earlier run must not finish
+# Same ordering rule as the Storage rules deploy: a slow earlier run must not finish
 # after a later merge and replace newer code. Queue instead of cancel.
 concurrency:
   group: vercel-web-deploy
