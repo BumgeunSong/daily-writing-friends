@@ -17,6 +17,7 @@
     "db:types": "supabase gen types typescript --local --schema public > apps/web/src/shared/external/database.types.ts",
     "lint": "pnpm --filter web lint",
     "validate": "pnpm --filter web validate",
+    "migration-immutability:test": "node --test scripts/migration-immutability/*.test.mjs",
     "error-handling:check": "node scripts/error-handling/check-baseline.mjs",
     "error-handling:update": "node scripts/error-handling/check-baseline.mjs --update",
     "comment-law:check": "node scripts/comment-law/check-baseline.mjs",
