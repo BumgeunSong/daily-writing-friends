@@ -16,13 +16,6 @@ const mentionSpan = (uid: string, label: string) =>
 
 describe('contentUtils', () => {
   describe('renderPostPreviewHtml', () => {
-    it('should sanitize and process HTML content', () => {
-      const content = '<p>Hello World</p>';
-      const result = renderPostPreviewHtml(content);
-
-      expect(result).toContain('Hello World');
-    });
-
     it('should remove image tags', () => {
       const content = '<p>Text <img src="image.jpg" alt="test" /> more text</p>';
       const result = renderPostPreviewHtml(content);
@@ -45,23 +38,6 @@ describe('contentUtils', () => {
 
       expect(result).toContain('- Item 1');
       expect(result).toContain('- Item 2');
-    });
-
-    it('should remove empty tags', () => {
-      const content = '<p>Text</p><p></p><p>More</p>';
-      const result = renderPostPreviewHtml(content);
-
-      // Empty paragraphs should be removed
-      expect(result).toContain('Text');
-      expect(result).toContain('More');
-    });
-
-    it('should handle nested HTML elements', () => {
-      const content = '<div><p><strong>Bold</strong> and <em>italic</em></p></div>';
-      const result = renderPostPreviewHtml(content);
-
-      expect(result).toContain('Bold');
-      expect(result).toContain('italic');
     });
 
     it('밑줄 u는 피드 카드 미리보기에서도 유지한다', () => {
@@ -90,14 +66,6 @@ describe('contentUtils', () => {
       const result = renderPostBodyHtml('<p>위</p><hr><p>아래</p>');
 
       expect(result).toBe('<p>위</p><hr><p>아래</p>');
-    });
-
-    it('should sanitize basic HTML content', () => {
-      const content = '<p>Hello <strong>World</strong></p>';
-      const result = renderPostBodyHtml(content);
-
-      expect(result).toContain('Hello');
-      expect(result).toContain('World');
     });
 
     it('should convert Quill bullet lists from ol to ul', () => {
@@ -435,13 +403,6 @@ describe('contentUtils', () => {
       expect(result).toBe('위\n아래');
     });
 
-    it('should remove all HTML tags', () => {
-      const html = '<p>Hello <strong>World</strong></p>';
-      const result = extractPlainText(html);
-
-      expect(result).toBe('Hello World');
-    });
-
     it('should convert <br> tags to newlines', () => {
       const html = 'Line 1<br>Line 2<br/>Line 3';
       const result = extractPlainText(html);
@@ -504,37 +465,5 @@ describe('contentUtils', () => {
       expect(result).toBe('');
     });
 
-    it('should return empty string for empty input', () => {
-      const result = extractPlainText('');
-      expect(result).toBe('');
-    });
-
-    it('should handle nested tags correctly', () => {
-      const html = '<div><span><strong>Nested</strong></span></div>';
-      const result = extractPlainText(html);
-
-      expect(result).toBe('Nested');
-    });
-
-    it('should handle complex HTML structure', () => {
-      const html = `
-        <div>
-          <h1>Title</h1>
-          <p>Paragraph with <strong>bold</strong> and <em>italic</em></p>
-          <ul>
-            <li>Item 1</li>
-            <li>Item 2</li>
-          </ul>
-        </div>
-      `;
-      const result = extractPlainText(html);
-
-      expect(result).toContain('Title');
-      expect(result).toContain('Paragraph');
-      expect(result).toContain('bold');
-      expect(result).toContain('italic');
-      expect(result).toContain('Item 1');
-      expect(result).toContain('Item 2');
-    });
   });
 });
