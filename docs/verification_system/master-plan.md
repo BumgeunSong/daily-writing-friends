@@ -84,7 +84,7 @@ shift left가 원칙이다. 빠른 로컬 feedback이 가장 싸다. 각 법은 
 - [테스트 품질](./legislation/test-quality.md)
   - 이유: 약한 테스트는 통과해도 아무것도 증명하지 못한다.
   - 판정 방식: 결정적 검사와 의미 판단을 섞는다. 집행 층은 [집행 수단](./judiciary/enforcement-tools.md#테스트-품질-규칙의-집행)에 있다.
-  - 진행: 테스트 영역 분리와 raw `vi` 금지(경고, 기준선), 방어력 구멍 규칙 4개(부재 단언, 조건문, 수집 대조, 규칙 활성 검사), 리팩토링 내성 규칙 3개(호출 횟수와 약한 단언, 가짜 입력 타입 단언, ByTestId), 증적과 리뷰 렌즈 규칙 4개(mutation test, 호출 단언 사유, 입력의 가시성, 훅의 SUT)까지 확정했다. mutation test는 LLM이 skill 절차로 하고 commit hook이 trailer를 집행한다. 위반을 줄이는 이행과 error 승격이 남았다.
+  - 진행: 테스트 영역 분리와 raw `vi` 금지(경고, 기준선), 방어력 구멍 규칙(부재 단언, 조건문, 수집 대조, 규칙 활성 검사), 리팩토링 내성 규칙(호출 횟수와 약한 단언, 가짜 입력 타입 단언, ByTestId), 증적과 리뷰 렌즈 규칙(mutation test, 호출 단언 사유, 입력의 가시성, 훅의 SUT), 테스트 감사에서 나온 남기는 기준, 공인 double 계약 테스트, 같은 SUT 중복 파일 규칙까지 확정했다. mutation test는 LLM이 skill 절차로 하고 commit hook이 trailer를 집행한다. 위반을 줄이는 이행과 error 승격이 남았다.
 - [UI와 디자인 시스템](./legislation/ui-design-system.md)
   - 이유: 디자이너 수준의 일관성은 사람 눈 없이는 무너지기 쉽다.
   - 판정 방식: 토큰 사용은 결정적, 시각 판단은 의미. 세부 `미정`.
@@ -204,6 +204,12 @@ shift left가 원칙이다. 빠른 로컬 feedback이 가장 싸다. 각 법은 
 - 법 개정별로 codebase를 옮긴다.
 - 이유: 개정과 정비를 짝지으면 법과 codebase의 간극이 쌓이지 않는다.
 - 세부: [migration](./administration/migration.md)
+
+### 테스트 감사
+
+- 남기는 기준에 맞지 않는 테스트 케이스를 가려내고 owner가 승인한 것만 지운다.
+- 이유: 지킬 이유가 없는 케이스가 남으면 테스트가 많다는 사실이 안전의 근거가 되지 못한다.
+- 세부: [테스트 감사](./administration/test-audit.md)
 
 ### 기준선 감축
 
