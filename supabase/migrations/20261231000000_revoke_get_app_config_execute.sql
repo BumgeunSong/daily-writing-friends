@@ -1,0 +1,12 @@
+-- get_app_config() is SECURITY DEFINER and reads `service_role_key` from vault.
+-- It must be callable only by the function owner and service_role.
+--
+-- 20260326000000 revoked EXECUTE from PUBLIC, anon and authenticated. Then
+-- 20260611000000 ran `GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO anon,
+-- authenticated, service_role` and handed it back, so a replay from empty
+-- leaves the function open to anon over PostgREST RPC.
+--
+-- Production already has this REVOKE applied by hand. This migration makes the
+-- repository match production and keeps a replay from reopening the function.
+-- The notify_* triggers are unaffected: they run as the function owner.
+REVOKE EXECUTE ON FUNCTION public.get_app_config(text) FROM PUBLIC, anon, authenticated;
