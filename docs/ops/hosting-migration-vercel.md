@@ -21,14 +21,14 @@
 - 빌드 환경변수(Production, Preview): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FIREBASE_{API_KEY,AUTH_DOMAIN,PROJECT_ID,STORAGE_BUCKET,MESSAGING_SENDER_ID,APP_ID}`. 값은 GitHub secrets와 같다(Supabase 값은 prod 번들에서 일치를 확인했다). 모두 브라우저에 노출되는 공개 값이라 `config` 타입으로 넣었다.
   - 코드가 읽지만 CI에도 없는 변수: `VITE_FIREBASE_MEASUREMENT_ID`, `VITE_SENTRY_TRACES_SAMPLE_RATE`, `VITE_USE_*`, `VITE_EMULATOR_*`. 현재 prod와 같게 비워 둔다.
   - `SENTRY_AUTH_TOKEN`은 Vercel에 넣지 않는다. 아래 Sentry 절 참고.
-- 검증 도구: `scripts/hosting-migration/compare-headers.mjs`, `smoke.mjs`. 프리뷰 보호 우회(`VERCEL_BYPASS_SECRET`) 코드는 뺐다(아래 "전환 후 정리").
+- 검증 도구: 전환 전 헤더 비교와 smoke 스크립트를 썼다(아래 "전환 후 정리"에서 삭제). 프리뷰 보호 우회(`VERCEL_BYPASS_SECRET`) 코드는 뺐다.
 
 ## 헤더 동작 차이 (중요)
 
-현재 prod는 `firebase.json`의 의도와 다르게 동작한다. 모든 경로가 `max-age=0, must-revalidate`다. `/assets/*`와 이미지도 마찬가지다. 마지막 `**` 규칙이 앞 규칙을 덮어쓴다.
+당시 Firebase Hosting prod는 `firebase.json`의 의도와 다르게 동작했다. 모든 경로가 `max-age=0, must-revalidate`였다. `/assets/*`와 이미지도 마찬가지였다. 마지막 `**` 규칙이 앞 규칙을 덮어썼다.
 `vercel.json`은 의도대로 동작하도록 세 규칙이 서로 겹치지 않게 썼다.
 
-| 경로 | 현재 prod | Vercel |
+| 경로 | 당시 Firebase Hosting prod | Vercel |
 |---|---|---|
 | `/assets/*` | max-age=0 | 1년 immutable |
 | 이미지 확장자(`jpg jpeg gif png webp svg`) | max-age=0 | 1년 |
@@ -91,10 +91,10 @@ GoDaddy에서 apex `A`와 `www CNAME`의 TTL을 600에서 300으로 낮춘다(Go
 권장: 트래픽이 가장 낮은 시간대(새벽). 담당자 한 명이 즉시 롤백할 수 있어야 한다.
 
 1. Vercel 프로젝트에 도메인 `dailywritingfriends.com`과 `www`를 추가한다(이 시점에는 DNS가 Firebase를 가리키므로 서비스 영향 없음).
-2. 최신 main으로 production 배포를 올리고 `*.vercel.app` 주소에서 `compare-headers.mjs`와 `smoke.mjs`를 다시 돌린다.
+2. 최신 main으로 production 배포를 올리고 `*.vercel.app` 주소에서 헤더 비교와 smoke를 다시 돌린다.
 3. GoDaddy에서 apex `A`를 Vercel이 안내하는 값(보통 `76.76.21.21`)으로, `www CNAME`을 `cname.vercel-dns.com.`으로 바꾼다. 정확한 값은 Vercel 프로젝트의 Domains 화면이 보여 주는 값을 쓴다.
 4. 인증서는 DNS가 Vercel을 가리킨 뒤 발급된다. 전환 직후 수 분은 인증서 오류가 날 수 있다(발급 소요 시간은 미검증).
-5. `dig`로 전파를 보고, `compare-headers.mjs https://dailywritingfriends.com <vercel 주소>`로 `x-vercel-id` 응답을 확인한다.
+5. `dig`로 전파를 보고, production 응답의 `x-vercel-id` 헤더로 Vercel이 응답하는지 확인한다.
 6. smoke: 로그인, 글 목록, 글 상세 딥링크 새로고침, 글쓰기, 이미지 업로드, 알림 이동.
 
 ### 롤백
@@ -106,10 +106,10 @@ GoDaddy에서 apex `A`와 `www CNAME`의 TTL을 600에서 300으로 낮춘다(Go
 ### 전환 후 정리 (베이킹 뒤)
 
 - `firebase-hosting-merge.yml`에서 Hosting 배포 step을 제거하고, Storage rules 배포를 `.github/workflows/firebase-storage-rules-deploy.yml`(workflow 이름 `Deploy Storage Rules on merge`)로 분리했다. `concurrency: firebase-prod-deploy`와 "main의 tip일 때만 배포" 검사를 그대로 옮겼다.
-- `firebase.json`의 `hosting`, `emulators.hosting` 블록 제거는 하지 않았다. `storage`와 `extensions`는 남긴다.
-- `firebase/cors.json`의 `https://artico-app-4f9d4.web.app` origin은 Hosting을 끄면 불필요해진다. 이 변경은 실제 버킷 CORS에 `gsutil`로 적용해야 하므로 별도 판단한다.
+- `firebase.json`에서 `hosting`과 `emulators.hosting` 블록을 제거했다. Storage rules 배포와 Storage 에뮬레이터가 `storage` 설정을 쓰므로 `storage`와 `extensions`는 남긴다.
+- `firebase/cors.json`의 `https://artico-app-4f9d4.web.app` origin은 Hosting을 끄면 불필요해진다. 이 파일을 읽는 코드나 workflow는 없고, 실제 버킷 CORS는 `gsutil`로 따로 적용한다. 레거시 도메인이 아직 서빙되는지 확인하지 않았으므로 origin은 지우지 않고 owner 판단으로 남긴다.
 - 보호 우회 비밀(자동화용): 스크립트에서 `VERCEL_BYPASS_SECRET` 헤더 코드를 제거했다. Vercel 프로젝트 보호 우회 비밀 자체는 owner가 Vercel에서 폐기한다. 값은 저장소에 없다.
-- `scripts/hosting-migration/`의 두 스크립트는 남겨 두었다. Hosting 배포가 없어져 `compare-headers.mjs`는 비교할 기준 배포가 없고, `smoke.mjs`는 기존 Playwright e2e와 겹친다. 삭제를 제안하며 owner 판단으로 남긴다.
+- 호스팅 이전용 스크립트(헤더 비교, smoke)는 삭제했다. Hosting 배포가 없어져 헤더 비교는 비교할 기준 배포가 없고, smoke는 기존 Playwright e2e와 겹친다. 삭제 전에 `package.json`, workflow, 문서에서 참조가 없는지 확인했다.
 
 ## 1차 검증 결과 요약
 
@@ -122,7 +122,7 @@ GoDaddy에서 apex `A`와 `www CNAME`의 TTL을 600에서 300으로 낮춘다(Go
 `.github/workflows/vercel-web-deploy.yml`이 main push와 `workflow_dispatch`에서 위 파이프라인(`vercel pull`, `build --prod`, `deploy --prebuilt --prod`)을 돈다.
 
 - secrets(`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`)가 하나라도 없으면 첫 step이 notice를 남기고 나머지를 건너뛴다. job은 성공으로 끝난다.
-- 배포 대상은 production 환경이다. 이 프로젝트에는 production 도메인이 없으므로 `*.vercel.app`에만 올라간다. 도메인 연결은 owner가 전환 시각에 한다.
+- 배포 대상은 production 환경이다. DNS 전환으로 apex `A`와 `www` `CNAME`이 Vercel을 가리킨다.
 - 베이킹 기간(최소 1주) 동안은 `firebase-hosting-merge.yml`이 Firebase Hosting에도 이중 배포했다. 지금은 Hosting 배포를 제거해 Vercel에만 배포한다(아래 "전환 후 정리").
 - Vercel CLI는 프리뷰 검증에 쓴 `69.1.0`으로 고정했다.
 - `vercel build`가 `vercel.json`(rewrite, 헤더)을 따르고 Vite 빌드 안에서 Sentry 플러그인이 도는 것은 로컬에서 확인했다. Actions 러너에서의 첫 실행은 secrets 등록 뒤 `workflow_dispatch`로 확인한다(기본 브랜치에 파일이 있어야 dispatch가 된다).

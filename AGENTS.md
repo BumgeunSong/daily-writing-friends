@@ -12,7 +12,7 @@ Daily Writing Friends. 기수(cohort) 기반 커뮤니티에서 매일 글쓰기
 - MCP 서버: `apps/mcp`
 - 서버리스 로직: Supabase Edge Functions (Deno)
 - DB, 인증: Supabase (Postgres, Google OAuth)
-- 파일 저장: Firebase Storage. 호스팅 배포도 Firebase Hosting이다
+- 파일 저장: Firebase Storage. 웹 배포는 Vercel이다
 - 패키지 매니저: pnpm 워크스페이스. 명령은 루트 `package.json`에서 실행한다
 
 ## 웹 앱 구조 규칙

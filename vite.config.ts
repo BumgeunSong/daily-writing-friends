@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => {
     if (env[key]) {
       return env[key];
     }
-    // 없으면 process.env에서 가져옴 (GitHub Actions/Firebase Hosting)
+    // 없으면 process.env에서 가져옴 (GitHub Actions/Vercel)
     return process.env[key] || '';
   };
   
