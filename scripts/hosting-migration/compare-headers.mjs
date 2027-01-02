@@ -1,5 +1,4 @@
 // 사용: node scripts/hosting-migration/compare-headers.mjs <기준 URL> <대상 URL>
-// 보호된 프리뷰는 VERCEL_BYPASS_SECRET 환경변수로 우회한다. 값은 출력하지 않는다.
 const [baseUrl, targetUrl] = process.argv.slice(2);
 if (!baseUrl || !targetUrl) {
   console.error('usage: compare-headers.mjs <base-url> <target-url>');
@@ -7,13 +6,9 @@ if (!baseUrl || !targetUrl) {
 }
 
 const COMPARED_HEADERS = ['cache-control', 'content-type'];
-const bypass = process.env.VERCEL_BYPASS_SECRET;
 
 async function fetchText(origin, path) {
-  const res = await fetch(origin + path, {
-    redirect: 'manual',
-    headers: bypass && origin === targetUrl ? { 'x-vercel-protection-bypass': bypass } : {},
-  });
+  const res = await fetch(origin + path, { redirect: 'manual' });
   return { res, body: await res.text() };
 }
 
