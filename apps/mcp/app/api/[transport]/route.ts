@@ -11,6 +11,7 @@ import {
   getPostContent,
   searchPosts,
 } from '@/lib/app/queries';
+import { serverInfo } from '@/lib/app/server-info';
 import { stripHtml } from '@/lib/app/preview';
 import { isAdminAuth } from '@/lib/admin/admin';
 import { registerNewsletterTools } from '@/lib/admin/register-newsletter-tools';
@@ -141,10 +142,7 @@ function registerReadTools(server: McpServer) {
 }
 
 const handlerConfig = {
-  serverInfo: {
-    name: 'daily-writing-friends',
-    version: '2.0.0',
-  },
+  serverInfo,
   capabilities: {
     tools: {},
   },
