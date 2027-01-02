@@ -59,3 +59,12 @@ test('HTML 주석 안의 예외 줄은 보지 않는다', () => {
 test('코드 펜스 안의 예외 줄은 보지 않는다', () => {
   assert.equal(checkMigrationDiff(MODIFIED, '```\n마이그레이션 불변 예외: 예시\n```').ok, false);
 });
+
+test('코드 펜스 안의 HTML 주석 예시가 뒤의 예외 줄을 가리지 않는다', () => {
+  const body = '```html\n<!-- 예시\n```\n\n마이그레이션 불변 예외: 정당한 사유';
+  assert.equal(checkMigrationDiff(MODIFIED, body).ok, true);
+});
+
+test('닫히지 않은 HTML 주석 뒤의 예외 줄은 보지 않는다', () => {
+  assert.equal(checkMigrationDiff(MODIFIED, '<!--\n마이그레이션 불변 예외: 숨김').ok, false);
+});
