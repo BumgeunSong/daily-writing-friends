@@ -1,0 +1,12 @@
+{
+  "security_definer_view_public_posts_detail": "글 주소로 들어와 한 글을 읽는 경로다. 보는 사람의 권한이 아니라 뷰 소유자 권한으로 읽어야 공개 단계와 보드 접근을 뷰의 WHERE가 한 곳에서 판정한다. authenticated에게만 SELECT를 준다.",
+  "security_definer_view_public_posts_feed": "목록 읽기 경로다. 뷰가 RLS를 우회하도록 의도했고 보드 접근 규칙은 뷰의 WHERE가 정책과 같은 결과로 판정한다. 규칙은 정책과 뷰에 두 번 쓴다.",
+  "security_definer_view_public_donator_status": "후원 기록 테이블은 직접 읽지 못한다. 뷰가 활성 후원자의 user_id만 열어 주고 시각과 횟수는 숨긴다.",
+  "unindexed_foreign_keys_public_drafts_drafts_board_id_fkey": "게이트를 도입할 때 이미 있던 인덱스 없는 FK다. 기존 부채로 기록한다. 이 FK로 조회하거나 부모 삭제가 잦아지면 인덱스를 만들고 항목을 지운다.",
+  "unindexed_foreign_keys_public_notifications_notifications_actor_id_fkey": "게이트를 도입할 때 이미 있던 인덱스 없는 FK다. 기존 부채로 기록한다. 이 FK로 조회하거나 부모 삭제가 잦아지면 인덱스를 만들고 항목을 지운다.",
+  "unindexed_foreign_keys_public_notifications_notifications_board_id_fkey": "게이트를 도입할 때 이미 있던 인덱스 없는 FK다. 기존 부채로 기록한다. 이 FK로 조회하거나 부모 삭제가 잦아지면 인덱스를 만들고 항목을 지운다.",
+  "unindexed_foreign_keys_public_notifications_notifications_comment_id_fkey": "게이트를 도입할 때 이미 있던 인덱스 없는 FK다. 기존 부채로 기록한다. 이 FK로 조회하거나 부모 삭제가 잦아지면 인덱스를 만들고 항목을 지운다.",
+  "unindexed_foreign_keys_public_notifications_notifications_post_id_fkey": "게이트를 도입할 때 이미 있던 인덱스 없는 FK다. 기존 부채로 기록한다. 이 FK로 조회하거나 부모 삭제가 잦아지면 인덱스를 만들고 항목을 지운다.",
+  "unindexed_foreign_keys_public_notifications_notifications_reply_id_fkey": "게이트를 도입할 때 이미 있던 인덱스 없는 FK다. 기존 부채로 기록한다. 이 FK로 조회하거나 부모 삭제가 잦아지면 인덱스를 만들고 항목을 지운다.",
+  "unindexed_foreign_keys_public_users_users_known_buddy_uid_fkey": "게이트를 도입할 때 이미 있던 인덱스 없는 FK다. 기존 부채로 기록한다. 이 FK로 조회하거나 부모 삭제가 잦아지면 인덱스를 만들고 항목을 지운다."
+}

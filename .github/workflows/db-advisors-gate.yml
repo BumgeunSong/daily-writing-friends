@@ -1,0 +1,44 @@
+name: DB Advisors Gate
+
+# 로컬 DB에 마이그레이션을 재생한 뒤 supabase db advisors의 ERROR와 인덱스 없는 FK를 막는다.
+# 의도한 예외는 scripts/db-advisors/allowlist.json에 이유와 함께 둔다.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/config.toml'
+      - 'scripts/db-advisors/**'
+      - '.github/workflows/db-advisors-gate.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: db-advisors-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  db-advisors-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.23.1
+      - name: Rule tests
+        run: pnpm db-advisors:test
+      # db advisors는 2.75.0에 없다. 로컬에서 확인한 버전으로 고정한다.
+      - name: Install Supabase CLI (pinned)
+        uses: supabase/setup-cli@v2
+        with:
+          version: 2.121.0
+      - name: Start Supabase (minimal)
+        run: supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,realtime
+      - name: Check advisors
+        run: pnpm db-advisors:check
