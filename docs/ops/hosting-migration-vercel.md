@@ -1,6 +1,6 @@
 # 웹 호스팅 이전 계획: Firebase Hosting에서 Vercel로
 
-이슈 #903. 이 문서는 1차 범위의 산출물이다. DNS, production 도메인 연결, `firebase-hosting-merge.yml` 변경은 owner 승인 전에 하지 않았다.
+이슈 #903. 이 문서는 1차 범위의 산출물이다. DNS와 production 도메인 연결은 owner 승인 전에 하지 않았다. 베이킹 뒤 Hosting 배포 제거는 아래 "전환 후 정리" 절에 있다.
 
 ## 현재 상태 (2026-12-26 측정)
 
@@ -21,7 +21,7 @@
 - 빌드 환경변수(Production, Preview): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_FIREBASE_{API_KEY,AUTH_DOMAIN,PROJECT_ID,STORAGE_BUCKET,MESSAGING_SENDER_ID,APP_ID}`. 값은 GitHub secrets와 같다(Supabase 값은 prod 번들에서 일치를 확인했다). 모두 브라우저에 노출되는 공개 값이라 `config` 타입으로 넣었다.
   - 코드가 읽지만 CI에도 없는 변수: `VITE_FIREBASE_MEASUREMENT_ID`, `VITE_SENTRY_TRACES_SAMPLE_RATE`, `VITE_USE_*`, `VITE_EMULATOR_*`. 현재 prod와 같게 비워 둔다.
   - `SENTRY_AUTH_TOKEN`은 Vercel에 넣지 않는다. 아래 Sentry 절 참고.
-- 검증 도구: `scripts/hosting-migration/compare-headers.mjs`, `smoke.mjs`.
+- 검증 도구: `scripts/hosting-migration/compare-headers.mjs`, `smoke.mjs`. 프리뷰 보호 우회(`VERCEL_BYPASS_SECRET`) 코드는 뺐다(아래 "전환 후 정리").
 
 ## 헤더 동작 차이 (중요)
 
@@ -100,15 +100,16 @@ GoDaddy에서 apex `A`와 `www CNAME`의 TTL을 600에서 300으로 낮춘다(Go
 ### 롤백
 
 - 방법: apex `A`를 `199.36.158.100`, `www CNAME`을 `artico-app-4f9d4.web.app.`으로 되돌린다. TTL이 300이면 약 5분 안에 대부분 복귀한다.
-- 조건: 롤백 대상이 낡지 않도록 **베이킹 기간(최소 1주) 동안 `firebase-hosting-merge.yml`의 Hosting 배포를 유지하고 Vercel에도 같이 배포한다.** Hosting 제거는 베이킹이 끝난 뒤 별도 PR이다.
+- 조건: 롤백 대상이 낡지 않도록 **베이킹 기간(최소 1주) 동안 `firebase-hosting-merge.yml`의 Hosting 배포를 유지하고 Vercel에도 같이 배포했다.** 베이킹 뒤 Hosting 배포를 제거했으므로 지금 Firebase로 되돌리면 마지막 Hosting 배포 시점 코드로 돌아간다.
 - 판단 기준(예: smoke 실패, Sentry 오류율 급증)은 owner가 전환 시각에 정한다.
 
-### 전환 후 (베이킹 뒤, 별도 PR)
+### 전환 후 정리 (베이킹 뒤)
 
-- `firebase-hosting-merge.yml`에서 Hosting 배포 step 제거. Storage rules 배포 step은 별도 workflow로 분리해 남긴다. `concurrency: firebase-prod-deploy`와 "main의 tip일 때만 배포" 검사를 그대로 옮긴다.
-- `firebase.json`의 `hosting`, `emulators.hosting` 블록 제거. `storage`와 `extensions`는 남긴다.
+- `firebase-hosting-merge.yml`에서 Hosting 배포 step을 제거하고, Storage rules 배포를 `.github/workflows/firebase-storage-rules-deploy.yml`(workflow 이름 `Deploy Storage Rules on merge`)로 분리했다. `concurrency: firebase-prod-deploy`와 "main의 tip일 때만 배포" 검사를 그대로 옮겼다.
+- `firebase.json`의 `hosting`, `emulators.hosting` 블록 제거는 하지 않았다. `storage`와 `extensions`는 남긴다.
 - `firebase/cors.json`의 `https://artico-app-4f9d4.web.app` origin은 Hosting을 끄면 불필요해진다. 이 변경은 실제 버킷 CORS에 `gsutil`로 적용해야 하므로 별도 판단한다.
-- 프로젝트 보호 우회 비밀(자동화용)을 폐기한다.
+- 보호 우회 비밀(자동화용): 스크립트에서 `VERCEL_BYPASS_SECRET` 헤더 코드를 제거했다. Vercel 프로젝트 보호 우회 비밀 자체는 owner가 Vercel에서 폐기한다. 값은 저장소에 없다.
+- `scripts/hosting-migration/`의 두 스크립트는 남겨 두었다. Hosting 배포가 없어져 `compare-headers.mjs`는 비교할 기준 배포가 없고, `smoke.mjs`는 기존 Playwright e2e와 겹친다. 삭제를 제안하며 owner 판단으로 남긴다.
 
 ## 1차 검증 결과 요약
 
@@ -122,7 +123,7 @@ GoDaddy에서 apex `A`와 `www CNAME`의 TTL을 600에서 300으로 낮춘다(Go
 
 - secrets(`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`)가 하나라도 없으면 첫 step이 notice를 남기고 나머지를 건너뛴다. job은 성공으로 끝난다.
 - 배포 대상은 production 환경이다. 이 프로젝트에는 production 도메인이 없으므로 `*.vercel.app`에만 올라간다. 도메인 연결은 owner가 전환 시각에 한다.
-- `firebase-hosting-merge.yml`은 그대로다. 베이킹 기간(최소 1주) 동안 두 곳에 이중 배포한다.
+- 베이킹 기간(최소 1주) 동안은 `firebase-hosting-merge.yml`이 Firebase Hosting에도 이중 배포했다. 지금은 Hosting 배포를 제거해 Vercel에만 배포한다(아래 "전환 후 정리").
 - Vercel CLI는 프리뷰 검증에 쓴 `69.1.0`으로 고정했다.
 - `vercel build`가 `vercel.json`(rewrite, 헤더)을 따르고 Vite 빌드 안에서 Sentry 플러그인이 도는 것은 로컬에서 확인했다. Actions 러너에서의 첫 실행은 secrets 등록 뒤 `workflow_dispatch`로 확인한다(기본 브랜치에 파일이 있어야 dispatch가 된다).
 
@@ -134,4 +135,4 @@ Hobby 팀은 API 배포가 24시간에 100건으로 제한된다. `daily-writing
 - `ignoreCommand`는 직전 커밋과 비교해 앱 디렉터리, 루트 `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package.json`, `.npmrc`, `packages/`에 변경이 없으면 빌드를 건너뛴다(종료 코드 0). 비교가 실패하면(얕은 클론에 `HEAD^`가 없을 때 등) 0이 아니므로 빌드한다. 의존 경로를 늘릴 때는 두 파일을 같이 고친다.
 - `HEAD^`와 `HEAD`만 비교한다. main은 squash 머지만 허용하므로 main에서는 커밋 하나가 변경 전체다. PR 브랜치에서 여러 커밋을 한 번에 push하면 마지막 커밋만 본다. 앞 커밋이 앱을 바꿨고 마지막이 안 바꿨으면 프리뷰가 건너뛰어진다. production에는 영향이 없다.
 - `vercel-web-deploy.yml`은 `apps/web`, `packages`, 루트 의존 파일, 이 workflow 파일이 바뀐 main push에서만 돈다. 걸러진 push는 run이 만들어지지 않아 실패로 보이지 않는다. `workflow_dispatch`는 그대로다.
-- Firebase Hosting 배포(`firebase-hosting-merge.yml`)는 GitHub Actions에서 Firebase로 올리므로 Vercel 배포 건수와 무관하다. 변경하지 않았다.
+- Firebase Hosting 배포(`firebase-hosting-merge.yml`)는 GitHub Actions에서 Firebase로 올리므로 Vercel 배포 건수와 무관했다. 지금은 제거했다.

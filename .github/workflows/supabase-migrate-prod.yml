@@ -2,7 +2,7 @@ name: Deploy Migrations to Production
 
 # Applies pending Supabase migrations to the production database when they land
 # on main. The frontend already auto-deploys on merge (see
-# firebase-hosting-merge.yml), but migrations were applied by hand — so a
+# vercel-web-deploy.yml), but migrations were applied by hand — so a
 # schema-dependent code change could deploy while its migration was still
 # unapplied, and every affected query failed in production with
 # "column ... does not exist". This job closes that gap by pushing migrations
@@ -12,7 +12,7 @@ name: Deploy Migrations to Production
 # in the production `supabase_migrations.schema_migrations` table, so re-runs
 # and merges that touch no migrations are safe no-ops.
 #
-# Ordering note: this runs in parallel with the hosting deploy, not before it.
+# Ordering note: this runs in parallel with the web deploy, not before it.
 # That is safe as long as migrations stay backward-compatible (expand-contract:
 # add nullable columns first, read them in a later release, drop/rename last) so
 # neither deploy order breaks the other during the rollout window.

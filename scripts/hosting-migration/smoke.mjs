@@ -1,4 +1,4 @@
-// 사용: VERCEL_BYPASS_SECRET=... node scripts/hosting-migration/smoke.mjs <URL> [스크린샷 디렉터리]
+// 사용: node scripts/hosting-migration/smoke.mjs <URL> [스크린샷 디렉터리]
 // 라우팅(딥링크 새로고침), 로그인 화면, 이미지 로딩, 콘솔 에러, Supabase 요청을 확인한다.
 import { chromium } from '@playwright/test';
 
@@ -7,7 +7,6 @@ if (!origin) {
   console.error('usage: smoke.mjs <url> [out-dir]');
   process.exit(2);
 }
-const bypass = process.env.VERCEL_BYPASS_SECRET;
 const results = [];
 const record = (name, ok, detail = '') => {
   results.push({ name, ok, detail });
@@ -27,13 +26,6 @@ for (const [label, viewport] of [['mobile-390', { width: 390, height: 844 }], ['
     if (r.url().includes('.supabase.co')) supabaseCalls.push(r.status());
     if (r.url().startsWith(origin) && r.status() >= 400) failedRequests.push(`${r.url()} ${r.status()}`);
   });
-
-  // 헤더는 프리뷰 오리진에만 붙인다. 다른 오리진에 붙이면 CORS preflight가 깨진다.
-  if (bypass) {
-    await context.route(`${origin}/**`, (route) =>
-      route.continue({ headers: { ...route.request().headers(), 'x-vercel-protection-bypass': bypass } }),
-    );
-  }
 
   await page.goto(`${origin}/login`, { waitUntil: 'networkidle' });
   await page.locator('#root > *').first().waitFor({ timeout: 15000 }).catch(() => {});
