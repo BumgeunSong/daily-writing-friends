@@ -1,0 +1,38 @@
+name: Migration Immutability Gate
+
+# base에 있던 supabase/migrations 파일의 수정, 삭제, 이름 변경을 막는다. 새 파일 추가는 통과한다.
+# 정당한 예외는 PR 본문에 `마이그레이션 불변 예외: <사유>` 줄을 남긴다.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+    branches: [main, develop]
+
+concurrency:
+  group: migration-immutability-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  migration-immutability-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.23.1
+      - name: Rule tests
+        run: pnpm migration-immutability:test
+      - name: Check applied migrations are immutable
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/migration-immutability/check.mjs
