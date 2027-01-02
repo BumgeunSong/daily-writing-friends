@@ -18,6 +18,8 @@
     "lint": "pnpm --filter web lint",
     "validate": "pnpm --filter web validate",
     "migration-immutability:test": "node --test scripts/migration-immutability/*.test.mjs",
+    "db-advisors:test": "node --test scripts/db-advisors/*.test.mjs",
+    "db-advisors:check": "node scripts/db-advisors/check.mjs",
     "error-handling:check": "node scripts/error-handling/check-baseline.mjs",
     "error-handling:update": "node scripts/error-handling/check-baseline.mjs --update",
     "comment-law:check": "node scripts/comment-law/check-baseline.mjs",
